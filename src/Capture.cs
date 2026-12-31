@@ -29,6 +29,19 @@ static unsafe class Capture
         return Gdi(screen);
     }
 
+    /// All monitors in one picture, each with its own correct colors. Places without a monitor are black.
+    public static Bitmap TakeAll()
+    {
+        var all = Screen.AllScreens; var r = all.Select(s => s.Bounds).Aggregate(Rectangle.Union); string error = null;
+        var bmp = new Bitmap(r.Width, r.Height, PixelFormat.Format32bppPArgb); using var g = Graphics.FromImage(bmp); g.Clear(Color.Black); g.CompositingMode = System.Drawing.Drawing2D.CompositingMode.SourceCopy;
+        foreach (var s in all)
+        {
+            using var one = Take(s); error ??= LastError;
+            g.DrawImage(one, new Rectangle(s.Bounds.X - r.X, s.Bounds.Y - r.Y, one.Width, one.Height), 0, 0, one.Width, one.Height, GraphicsUnit.Pixel);
+        }
+        LastError = error; return bmp;
+    }
+
     public static Bitmap Gdi(Screen screen)
     {
         var b = screen.Bounds;

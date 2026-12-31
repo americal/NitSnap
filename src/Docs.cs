@@ -12,7 +12,7 @@ static class Docs
 
     public static int Make(string dir, string lang)
     {
-        SelfTest.Active = true; L.Use(lang);
+        SelfTest.Active = true; Program.Settings = new Settings(); L.Use(lang);
         Directory.CreateDirectory(dir);
         void Save(Bitmap b, string n) { using (b) b.Save(Path.Combine(dir, n + ".png"), ImageFormat.Png); }
         void Shot(string name, Rectangle crop, Action<Driver> act)
@@ -51,7 +51,7 @@ static class Docs
         using (var f = new Overlay(Off, Scene()))
         {
             var d = new Driver(f); var files = new List<string>();
-            string tmp = Path.Combine(Path.GetTempPath(), "nitsnap-docs"); Directory.CreateDirectory(tmp);
+            string tmp = Path.Combine(Path.GetTempPath(), "nitsnap-docs-" + lang); Directory.CreateDirectory(tmp);
             var parts = new[] { new Rectangle(330, 150, 940, 550), new Rectangle(360, 330, 300, 170), new Rectangle(560, 320, 380, 250), new Rectangle(950, 380, 290, 260), new Rectangle(0, 0, W, H), new Rectangle(330, 150, 940, 170) };
             using (var s = Scene()) for (int i = 0; i < parts.Length; i++) { string p = Path.Combine(tmp, i + ".png"); using var c = s.Clone(parts[i], PixelFormat.Format24bppRgb); c.Save(p, ImageFormat.Png); files.Add(p); }
             using (var h = new HistoryWindow((_, _) => { }, () => files.ToArray()) { ClientSize = new Size(770, 480) }) Save(Framed(h, 850, 590), "history");

@@ -48,6 +48,42 @@ class Shape
         return new RectangleF(P[0].X, P[0].Y, s.Width, Math.Max(s.Height, line * text.Split('\n').Length));
     }
 
+    public Shape Clone() { var s = (Shape)MemberwiseClone(); s.P = new(P); return s; }
+    public bool IsLine => Tool is Tool.Line or Tool.Arrow;
+    /// The object itself, without the thickness of its lines.
+    public Rectangle Box
+    {
+        get
+        {
+            if (Tool == Tool.Text) return Rectangle.Ceiling(TextBox(Text));
+            int l = P.Min(p => p.X), t = P.Min(p => p.Y), q = Tool == Tool.Step ? (int)StepR : 0;
+            return Rectangle.FromLTRB(l - q, t - q, P.Max(p => p.X) + q, P.Max(p => p.Y) + q);
+        }
+    }
+    /// How far the frame around the object stands from Box.
+    public int Rim => 5 + (Tool is Tool.Pencil or Tool.Marker or Tool.Rect ? (int)(Stroke / 2) : 0);
+
+    public void Carry(Shape from, int dx, int dy) { for (int i = 0; i < P.Count; i++) P[i] = new(from.P[i].X + dx, from.P[i].Y + dy); }
+    /// Pulls an end of a line (0 or 1), or a corner or a side of the frame (0 is the top left corner, then clockwise).
+    /// "even" keeps the proportions, or the angle of a line.
+    public void Pull(Shape from, int id, int dx, int dy, bool even)
+    {
+        if (IsLine) { var p = new Point(from.P[id].X + dx, from.P[id].Y + dy); P[id] = even ? Overlay.Snap(P[1 - id], p, Tool) : p; return; }
+        bool left = id is 0 or 6 or 7, right = id is 2 or 3 or 4, top = id is 0 or 1 or 2, low = id is 4 or 5 or 6;
+        double w = from.Box.Width, h = from.Box.Height, ax = left ? -dx : right ? dx : 0, ay = top ? -dy : low ? dy : 0, both = 1 + (ax * w + ay * h) / Math.Max(1, w * w + h * h);
+        var b = from.Box;
+        if (Tool == Tool.Step) { Width = (float)((U.Clamp(from.StepR * (1 + (both - 1) * 2), 8, 200) - 11) / 1.5); return; } // the center stays
+        if (Tool == Tool.Text)
+        {
+            Width = (float)((U.Clamp((12 + from.Width * 3) * both, 10, 400) - 12) / 3); var now = TextBox(Text);
+            P[0] = new(left ? (int)(b.Right - now.Width) : b.Left, top ? (int)(b.Bottom - now.Height) : b.Top); return;
+        }
+        double kx = w > 0 ? Math.Max(w + ax, Math.Min(w, 4)) / w : 1, ky = h > 0 ? Math.Max(h + ay, Math.Min(h, 4)) / h : 1;
+        if (even && (left || right) && (top || low)) kx = ky = Math.Max(both, 4 / Math.Max(4, Math.Min(w, h)));
+        double x = left ? b.Right - w * kx : b.Left, y = top ? b.Bottom - h * ky : b.Top;
+        for (int i = 0; i < P.Count; i++) P[i] = new((int)Math.Round(x + (from.P[i].X - b.Left) * kx), (int)Math.Round(y + (from.P[i].Y - b.Top) * ky));
+    }
+
     /// Does a circle of radius r around p touch this object?
     public bool Hit(Point p, float r)
     {

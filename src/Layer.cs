@@ -50,6 +50,16 @@ sealed unsafe class Layer : IDisposable
         for (int y = r.Top; y < r.Bottom; y++) Buffer.MemoryCopy(Bits + (long)y * W + r.X, to.Bits + (long)y * W + r.X, n, n);
     }
     public void CopyTo(IntPtr to, Rectangle r) => BitBlt(to, r.X, r.Y, r.Width, r.Height, dc, r.X, r.Y, 0xCC0020);
+    [DllImport("gdi32.dll")] static extern bool StretchBlt(IntPtr d, int x, int y, int w, int h, IntPtr s, int sx, int sy, int sw, int sh, uint rop);
+    [DllImport("gdi32.dll")] static extern int SetStretchBltMode(IntPtr dc, int mode);
+    [DllImport("gdi32.dll")] static extern bool SetBrushOrgEx(IntPtr dc, int x, int y, IntPtr old);
+    public IntPtr Dc => dc;
+    /// The whole picture in another size.
+    public void StretchTo(IntPtr to, int w, int h, bool smooth)
+    {
+        if (w == W && h == H) { CopyTo(to, new Rectangle(0, 0, W, H)); return; }
+        SetStretchBltMode(to, smooth ? 4 : 3); if (smooth) SetBrushOrgEx(to, 0, 0, IntPtr.Zero); StretchBlt(to, 0, 0, w, h, dc, 0, 0, W, H, 0xCC0020);
+    }
     public void Dispose() { Image.Dispose(); SelectObject(dc, old); DeleteObject(bmp); DeleteDC(dc); }
 
     /// The whole screenshot blurred beyond reading. Large averaged cells, then the neighbors are mixed up and get random noise:

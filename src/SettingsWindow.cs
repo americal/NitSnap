@@ -10,12 +10,12 @@ static class About
     public static void Open(string what) { try { Process.Start(new ProcessStartInfo(what) { UseShellExecute = true }); } catch (Exception ex) { Program.Log("open: " + ex.Message); } }
 }
 
-/// A dark window that scales with the monitor. Sizes in it are written for 100 %.
-class DarkForm : Form
+/// A window in the colors of the theme that scales with the monitor. Sizes in it are written for 100 %.
+class ThemedForm : Form
 {
     protected int S(int v) => v * DeviceDpi / 96;
     protected static Font F(float size, bool bold = false) => new("Segoe UI", size, bold ? FontStyle.Bold : FontStyle.Regular);
-    protected DarkForm(string title)
+    protected ThemedForm(string title)
     {
         Text = title; Font = F(10); BackColor = Theme.Back; ForeColor = Theme.Ink; KeyPreview = true; ShowIcon = false; AutoScaleMode = AutoScaleMode.None;
         StartPosition = FormStartPosition.CenterScreen; FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; MinimizeBox = false;
@@ -23,7 +23,7 @@ class DarkForm : Form
         Shown += (_, _) => { if (!SelfTest.Active) Activate(); };
     }
     protected override bool ShowWithoutActivation => SelfTest.Active;
-    protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Theme.DarkTitle(this); }
+    protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Theme.Title(this); }
     protected Label Txt(Control to, string text, int x, int y, int w, int h, Font f = null, Color? c = null, ContentAlignment a = ContentAlignment.MiddleLeft)
     {
         var l = new Label { Text = text, AutoSize = false, Bounds = new Rectangle(S(x), S(y), S(w), S(h)), Font = f ?? Font, ForeColor = c ?? Theme.Ink, TextAlign = a, UseMnemonic = false };
@@ -36,24 +36,24 @@ class DarkForm : Form
     }
 }
 
-class AboutWindow : DarkForm
+class AboutWindow : ThemedForm
 {
     public AboutWindow() : base(L.T("About NitSnap", "О программе NitSnap"))
     {
-        ClientSize = new Size(S(440), S(214)); TopMost = true;
+        ClientSize = new Size(S(440), S(232)); TopMost = true;
         Controls.Add(new PictureBox { Bounds = new Rectangle(S(24), S(24), S(84), S(84)), SizeMode = PictureBoxSizeMode.Zoom, Image = new Icon(typeof(AboutWindow).Assembly.GetManifestResourceStream("nitsnap.ico"), 256, 256).ToBitmap() });
         Txt(this, "NitSnap", 124, 18, 300, 36, F(17, true));
         Txt(this, L.T("Version ", "Версия ") + About.Version, 126, 54, 300, 22, c: Theme.Muted);
         Txt(this, L.T("Author: ", "Автор: ") + About.Author, 126, 76, 300, 22);
-        Txt(this, L.T("Free, MIT license. Text recognition: Tesseract, Apache 2.0", "Бесплатно, лицензия MIT. Распознавание текста: Tesseract, Apache 2.0"), 126, 98, 300, 40, F(9), Theme.Muted);
-        Btn(this, L.T("Open on GitHub", "Открыть на GitHub"), true, 126, 158, 170, 34, () => About.Open(About.Site));
-        CancelButton = Btn(this, L.T("Close", "Закрыть"), false, 306, 158, 110, 34, Close);
+        Txt(this, L.T("Free software under the GNU GPL version 3, without any warranty.\nText recognition: Tesseract, Apache 2.0", "Свободная программа, лицензия GNU GPL версии 3, без каких-либо гарантий.\nРаспознавание текста: Tesseract, Apache 2.0"), 126, 100, 300, 60, F(9), Theme.Muted);
+        Btn(this, L.T("Open on GitHub", "Открыть на GitHub"), true, 126, 176, 170, 34, () => About.Open(About.Site));
+        CancelButton = Btn(this, L.T("Close", "Закрыть"), false, 306, 176, 110, 34, Close);
     }
 }
 
-class SettingsWindow : DarkForm
+class SettingsWindow : ThemedForm
 {
-    /// A drop-down list in the dark style.
+    /// A drop-down list in the colors of the theme.
     class Drop : ComboBox
     {
         public Drop() { DropDownStyle = ComboBoxStyle.DropDownList; FlatStyle = FlatStyle.Flat; DrawMode = DrawMode.OwnerDrawFixed; BackColor = Theme.Card; ForeColor = Theme.Ink; }
@@ -88,7 +88,7 @@ class SettingsWindow : DarkForm
             using (var p = new GraphicsPath())
             {
                 p.AddArc(1, y, h, h, 90, 180); p.AddArc(1 + w - h, y, h, h, 270, 180); p.CloseFigure();
-                using var b = new SolidBrush(!Enabled ? Theme.Card : Checked ? Theme.Accent : Color.FromArgb(88, 91, 98)); g.FillPath(b, p);
+                using var b = new SolidBrush(!Enabled ? Theme.Card : Checked ? Theme.Accent : Theme.Off); g.FillPath(b, p);
             }
             using (var k = new SolidBrush(Enabled ? Color.White : Theme.Muted)) g.FillEllipse(k, Checked ? 1 + w - h + 3 : 4, y + 3, d, d);
             if (Focused && ShowFocusCues) { using var f = new Pen(Theme.Accent); g.DrawRectangle(f, 0, 0, Width - 1, Height - 1); }
@@ -104,7 +104,7 @@ class SettingsWindow : DarkForm
         this.tray = tray;
         int height = Math.Min(690, Screen.FromPoint(Cursor.Position).WorkingArea.Height * 96 / DeviceDpi - 60);
         ClientSize = new Size(S(600), S(height));
-        page = new Panel { Bounds = new Rectangle(0, 0, ClientSize.Width, S(height - 38)), AutoScroll = true }; Controls.Add(page); Theme.DarkScroll(page);
+        page = new Panel { Bounds = new Rectangle(0, 0, ClientSize.Width, S(height - 38)), AutoScroll = true }; Controls.Add(page); Theme.Scroll(page);
         Txt(this, "NitSnap " + About.Version + ", " + L.T("author ", "автор ") + About.Author, 24, height - 34, 400, 28, F(9), Theme.Muted);
         var link = Txt(this, L.T("About", "О программе"), 456, height - 34, 120, 28, F(9), Theme.Accent, ContentAlignment.MiddleRight); link.Cursor = Cursors.Hand; link.Click += (_, _) => { using var a = new AboutWindow(); a.ShowDialog(this); };
         Build();
@@ -132,22 +132,38 @@ class SettingsWindow : DarkForm
         refresh.Clear();
         var st = Program.Settings; int y = 16;
         Head(L.T("General", "Основное"), y); y += 38;
-        Line(L.T("Screenshot key", "Клавиша снимка"), y); Pick(y, Tray.Choices, st.Hotkey, id => { st.Hotkey = id; st.Save(); tray?.Register(true); }); y += 40;
+        Line(L.T("Key for an area", "Снимок области"), y); Pick(y, Tray.Choices, st.Hotkey, id => { st.Hotkey = id; st.Save(); tray?.Register(1); }); y += 40;
+        // The same key cannot do two things: choosing it for one takes it from the other.
+        Drop one = null, all = null; var keys = Tray.MoreChoices; int At(string id) => Math.Max(0, Array.FindIndex(keys, k => k.Id == id));
+        Line(L.T("Key for this monitor", "Снимок всего экрана"), y);
+        one = Pick(y, keys, st.ScreenHotkey, id => { var was = st.ScreenHotkey; if (id == was) return; st.ScreenHotkey = id; if (id != "" && st.AllHotkey == id) { st.AllHotkey = was; all.SelectedIndex = At(was); } st.Save(); tray?.Register(2); }); y += 40;
+        Line(L.T("Key for all monitors", "Снимок всех экранов"), y);
+        all = Pick(y, keys, st.AllHotkey, id => { var was = st.AllHotkey; if (id == was) return; st.AllHotkey = id; if (id != "" && st.ScreenHotkey == id) { st.ScreenHotkey = was; one.SelectedIndex = At(was); } st.Save(); tray?.Register(3); }); y += 40;
         Line(L.T("Language", "Язык программы"), y);
         Pick(y, new[] { ("auto", L.T("Same as Windows", "Как в Windows")), ("en", "English"), ("ru", "Русский") }, st.Language, id =>
         {
             st.Language = id; st.Save(); L.Use(id); tray?.Retitle();
             BeginInvoke(new Action(() => tray?.ShowSettings(true)));
         }); y += 40;
-        Line(L.T("Screenshots folder", "Папка снимков"), y);
-        var folder = Txt(page, st.SaveFolder, 240, y, 196, 30, c: Theme.Muted); folder.AutoEllipsis = true; tip.SetToolTip(folder, st.SaveFolder);
+        Line(L.T("Theme", "Тема"), y);
+        Pick(y, new[] { ("auto", L.T("Same as Windows", "Как в Windows")), ("dark", L.T("Dark", "Тёмная")), ("light", L.T("Light", "Светлая")) }, st.Theme, id =>
+        {
+            st.Theme = id; st.Save(); if (Theme.Update() && tray != null) BeginInvoke(new Action(tray.Restyle));
+        }); y += 40;
+        Turn(L.T("Start with Windows", "Запускать вместе с Windows"), 24, y, 516, Autostart.On, s => { try { Autostart.Set(s.Checked); } catch (Exception ex) { Program.Log("autostart: " + ex.Message); } s.Checked = Autostart.On; }); y += 50;
+
+        Head(L.T("Saving", "Сохранение"), y); y += 36;
+        Turn(L.T("Save every screenshot to the folder", "Сохранять каждый снимок в папку"), 24, y, 516, st.AutoSave, s => { st.AutoSave = s.Checked; st.AutoTold = true; st.Save(); }); y += 36;
+        Txt(page, L.T("Folder", "Папка"), 24, y, 80, 30);
+        var folder = Txt(page, st.Folder, 110, y, 326, 30, c: Theme.Muted, a: ContentAlignment.MiddleRight); folder.AutoEllipsis = true; tip.SetToolTip(folder, st.Folder);
         Btn(page, L.T("Change…", "Изменить…"), false, 442, y, 98, 30, () =>
         {
-            using var d = new FolderBrowserDialog { SelectedPath = st.SaveFolder, Description = L.T("Folder for screenshots", "Папка для снимков") };
+            using var d = new FolderBrowserDialog { SelectedPath = st.Folder, Description = L.T("Folder for screenshots", "Папка для снимков") };
             if (d.ShowDialog(this) != DialogResult.OK) return;
-            st.SaveFolder = d.SelectedPath; st.Save(); folder.Text = st.SaveFolder; tip.SetToolTip(folder, st.SaveFolder);
-        }); y += 44;
-        Turn(L.T("Start with Windows", "Запускать вместе с Windows"), 24, y, 516, Autostart.On, s => { try { Autostart.Set(s.Checked); } catch (Exception ex) { Program.Log("autostart: " + ex.Message); } s.Checked = Autostart.On; }); y += 34;
+            st.Folder = d.SelectedPath; st.SaveFolder = ""; st.Save(); folder.Text = st.Folder; tip.SetToolTip(folder, st.Folder);
+        }); y += 40;
+        Line(L.T("File format", "Формат файлов"), y); Pick(y, Output.Formats, st.Format, id => { st.Format = id; st.SaveFormat = ""; st.Save(); }); y += 34;
+        Txt(page, L.T("Each day gets its own subfolder. These files stay until you delete them yourself. If the folder is synchronized with a cloud, they go there too.", "Для каждого дня создаётся своя подпапка. Эти файлы остаются, пока вы не удалите их сами. Если папка синхронизируется с облаком, они попадут и туда."), 24, y, 516, 40, F(9), Theme.Muted); y += 46;
         Turn(L.T($"Keep the last {Output.Keep} screenshots in the history", $"Хранить последние {Output.Keep} снимков в истории"), 24, y, 516, st.KeepHistory, s => { st.KeepHistory = s.Checked; st.Save(); if (!s.Checked) AskHistory(); }); y += 40;
         Line(L.T("Light mode", "Облегчённый режим"), y);
         Pick(y, new[] { ("auto", L.T("Offer it if drawing is slow", "Предложить, если тормозит")), ("on", L.T("On", "Включён")), ("off", L.T("Off", "Выключен")) }, st.LightMode, id => { st.LightMode = id; st.Save(); }); y += 32;
@@ -164,7 +180,7 @@ class SettingsWindow : DarkForm
     void AskHistory()
     {
         var old = Output.History(); if (old.Length == 0) return;
-        if (MessageBox.Show(this, L.T($"New screenshots will not be kept. Also delete those already in the history ({old.Length})? Files you saved yourself will stay.", $"Новые снимки сохраняться не будут. Удалить и те, что уже есть в истории ({old.Length})? Сохранённые вами файлы останутся."), L.T("History", "История"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        if (MessageBox.Show(this, L.T($"New screenshots will not be kept. Also delete those already in the history ({old.Length})? Files in folders will stay.", $"Новые снимки сохраняться не будут. Удалить и те, что уже есть в истории ({old.Length})? Файлы в папках останутся."), L.T("History", "История"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
         foreach (var f in old) try { File.Delete(f); } catch (IOException) { }
     }
     void Refresh_() { if (!IsDisposed) foreach (var r in refresh) r(); }
@@ -199,7 +215,7 @@ class SettingsWindow : DarkForm
             note.Text = L.T($"Turn on up to {Languages.Most} languages. Now: ", $"Включите до {Languages.Most} языков. Сейчас: ") + string.Join(", ", c.Select(x => x.Title)) + ".\n" + L.T("Recognition works offline, only the Download button uses the internet.", "Распознавание работает без интернета, он нужен только для кнопки «Скачать».");
         });
     }
-    void Say(string text) { note.Text = text; note.ForeColor = Color.FromArgb(255, 179, 64); }
+    void Say(string text) { note.Text = text; note.ForeColor = Theme.Warn; }
 
     /// Downloads a language and turns it on if there is room for it.
     public async Task Fetch(Language l)

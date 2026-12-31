@@ -10,8 +10,21 @@ namespace NitSnap;
 class Settings
 {
     public string Hotkey { get; set; } = "PrintScreen";
+    /// Keys for the whole monitor and for all monitors, "" for none.
+    public string ScreenHotkey { get; set; } = "Ctrl+PrintScreen";
+    public string AllHotkey { get; set; } = "Ctrl+Shift+PrintScreen";
     public string Language { get; set; } = "auto";
-    public string SaveFolder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Screenshots");
+    /// "auto" is the theme of Windows, "dark", "light".
+    public string Theme { get; set; } = "auto";
+    /// Every finished screenshot is saved here, in a folder for each day.
+    public bool AutoSave { get; set; } = true;
+    public string Folder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "NitSnap");
+    public string Format { get; set; } = "png";
+    /// The first automatic file was announced.
+    public bool AutoTold { get; set; }
+    /// What "Save to file" used last, "" for the folder and the format above.
+    public string SaveFolder { get; set; } = "";
+    public string SaveFormat { get; set; } = "";
     public int ColorArgb { get; set; } = Color.FromArgb(255, 59, 48).ToArgb();
     public int Thickness { get; set; } = 3;
     public bool KeepHistory { get; set; } = true;
@@ -62,7 +75,7 @@ static class Program
         if (args.Length > 1 && args[0] == "--bench") return Bench.Run(args[1], args.Contains("light"));
         if (args.Length > 1 && args[0] == "--smooth") return Bench.Smooth(args[1], args.Contains("light"));
         if (args.Length > 1 && args[0] == "--selftest") return SelfTest.Run(args[1], true);
-        if (args.Length > 1 && args[0] == "--uitest") return SelfTest.Run(args[1], false);
+        if (args.Length > 1 && args[0] == "--uitest") return SelfTest.Run(args[1], false, args.Length > 2 ? args[2] : "all");
 
         if (args.Contains("--autostart")) Autostart.Set(true);
 
@@ -113,23 +126,40 @@ class Tray : NativeWindow, IDisposable
 
     public static (string Id, string Title)[] Choices => Keys_.Select(k => (k.Id, k.Title)).ToArray();
 
+    static readonly (string Id, string Title, uint Mod, Keys Key)[] More =
+    {
+        ("Ctrl+PrintScreen", "Ctrl + Print Screen", 2, Keys.PrintScreen),
+        ("Ctrl+Shift+PrintScreen", "Ctrl + Shift + Print Screen", 6, Keys.PrintScreen),
+        ("Shift+PrintScreen", "Shift + Print Screen", 4, Keys.PrintScreen),
+        ("Ctrl+Alt+PrintScreen", "Ctrl + Alt + Print Screen", 3, Keys.PrintScreen),
+        ("Shift+Pause", "Shift + Pause", 4, Keys.Pause),
+        ("Shift+ScrollLock", "Shift + Scroll Lock", 4, Keys.Scroll),
+    };
+    /// Keys for the whole monitor and for all monitors.
+    public static (string Id, string Title)[] MoreChoices => new[] { ("", L.T("No key", "Без клавиши")) }.Concat(More.Select(k => (k.Id, k.Title))).ToArray();
+
     readonly NotifyIcon icon = new();
     readonly System.Windows.Forms.Timer retry = new() { Interval = 3000 };
     readonly RegisteredWaitHandle wait, waitQuit;
-    bool registered, busy;
+    readonly bool[] registered = new bool[4]; bool busy; Toast toast; // 1: an area, 2: the monitor, 3: all monitors
+    readonly ToolStripMenuItem[] shots = new ToolStripMenuItem[4];
 
     ContextMenuStrip MakeMenu()
     {
         var menu = Theme.Menu();
         // Wait for the menu to close so that it is not in the picture.
-        menu.Items.Add(L.T("Take a screenshot", "Сделать снимок"), null, async (_, _) => { await Task.Delay(250); Shoot(); });
+        void Shot(int id, string title, Action act) { shots[id] = new ToolStripMenuItem(title, null, async (_, _) => { await Task.Delay(250); act(); }); menu.Items.Add(shots[id]); }
+        Shot(1, L.T("Capture an area", "Снимок области"), Shoot);
+        Shot(2, L.T("Capture this monitor", "Снимок этого экрана"), () => Whole(false));
+        Shot(3, L.T("Capture all monitors", "Снимок всех экранов"), () => Whole(true));
+        menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(L.T("Recent screenshots", "Последние снимки"), null, (_, _) => ShowHistory());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(L.T("Settings", "Настройки"), null, (_, _) => ShowSettings(false));
         menu.Items.Add(L.T("Open screenshots folder", "Открыть папку снимков"), null, (_, _) =>
         {
-            Directory.CreateDirectory(Program.Settings.SaveFolder);
-            Process.Start(new ProcessStartInfo(Program.Settings.SaveFolder) { UseShellExecute = true });
+            try { Directory.CreateDirectory(Program.Settings.Folder); Process.Start(new ProcessStartInfo(Program.Settings.Folder) { UseShellExecute = true }); }
+            catch (Exception ex) { Program.Log("folder: " + ex.Message); icon.ShowBalloonTip(5000, L.T("The folder cannot be opened", "Папка не открывается"), ex.Message, ToolTipIcon.Warning); }
         });
         menu.Items.Add(L.T("About NitSnap", "О программе"), null, (_, _) => { if (about is { IsDisposed: false }) about.Activate(); else { about = new AboutWindow(); about.Show(); } });
         menu.Items.Add(new ToolStripSeparator());
@@ -139,15 +169,15 @@ class Tray : NativeWindow, IDisposable
 
     public Tray(EventWaitHandle signal, EventWaitHandle quit)
     {
-        CreateHandle(new CreateParams());
+        CreateHandle(new CreateParams()); Theme.Update();
         icon.Icon = new Icon(typeof(Tray).Assembly.GetManifestResourceStream("nitsnap.ico"), SystemInformation.SmallIconSize);
         icon.ContextMenuStrip = MakeMenu();
         icon.MouseClick += async (_, e) => { if (e.Button == MouseButtons.Left) { await Task.Delay(150); Shoot(); } };
         icon.BalloonTipClicked += (_, _) => { var act = onBalloon; onBalloon = null; act?.Invoke(); }; icon.BalloonTipClosed += (_, _) => onBalloon = null;
         icon.Visible = true;
 
-        retry.Tick += (_, _) => Register(false);
-        Register(true);
+        retry.Tick += (_, _) => Take();
+        Register(1);
         // Warm-up: the first screenshot must not wait for the graphics driver.
         try { foreach (var s in Screen.AllScreens) Capture.Take(s).Dispose(); } catch (Exception ex) { Program.Log("warm-up: " + ex.Message); }
         wait = ThreadPool.RegisterWaitForSingleObject(signal, (_, _) => PostMessage(Handle, WM_APP_CAPTURE, IntPtr.Zero, IntPtr.Zero), null, -1, false);
@@ -165,22 +195,42 @@ class Tray : NativeWindow, IDisposable
         }
         settings = new SettingsWindow(this); settings.Show();
     }
-    /// After a change of the interface language.
-    public void Retitle() { icon.ContextMenuStrip = MakeMenu(); Register(false); }
-
-    public void Register(bool notify)
+    /// After a change of the theme: open windows are built again. Menus take the new colors when they open.
+    public void Restyle()
     {
-        if (registered) UnregisterHotKey(Handle, 1);
-        var k = Keys_.FirstOrDefault(x => x.Id == Program.Settings.Hotkey);
-        if (k.Id == null) k = Keys_[0];
-        registered = RegisterHotKey(Handle, 1, 0x4000 /* NOREPEAT */, (uint)k.Key);
-        icon.Text = registered ? "NitSnap" : L.T($"NitSnap: {k.Title} is taken", $"NitSnap: клавиша {k.Title} занята");
-        retry.Enabled = !registered; // take the key as soon as it is released
-        if (!registered && notify)
+        if (settings is { IsDisposed: false }) ShowSettings(true);
+        if (history is { IsDisposed: false }) { var old = history; history = new HistoryWindow(Pin) { StartPosition = FormStartPosition.Manual, Bounds = old.Bounds }; history.Show(); old.Close(); }
+        if (about is { IsDisposed: false }) { var old = about; about = new AboutWindow { StartPosition = FormStartPosition.Manual, Location = old.Location }; about.Show(); old.Close(); }
+    }
+    /// After a change of the interface language.
+    public void Retitle() { icon.ContextMenuStrip = MakeMenu(); Take(); }
+
+    /// The key for a kind of screenshot; the title is null if there is none.
+    static (string Title, uint Mod, Keys Key) KeyFor(int id)
+    {
+        if (id == 1) { var k = Keys_.FirstOrDefault(x => x.Id == Program.Settings.Hotkey); if (k.Id == null) k = Keys_[0]; return (k.Title, 0, k.Key); }
+        var m = More.FirstOrDefault(x => x.Id == (id == 2 ? Program.Settings.ScreenHotkey : Program.Settings.AllHotkey)); return (m.Title, m.Mod, m.Key);
+    }
+    /// Takes the keys that are free. The others are tried again until another program releases them.
+    void Take()
+    {
+        bool missing = false;
+        for (int id = 1; id <= 3; id++)
         {
-            Program.Log($"hotkey {k.Id} busy");
-            icon.ShowBalloonTip(5000, L.T("The key is taken", "Клавиша занята"), L.T($"Another program uses {k.Title}. Pick another key in the settings or close that program.", $"{k.Title} сейчас использует другая программа. Выберите другую клавишу в настройках или закройте ту программу."), ToolTipIcon.Warning);
+            var k = KeyFor(id); if (k.Title == null) { shots[id].ShortcutKeyDisplayString = ""; continue; }
+            if (!registered[id]) registered[id] = RegisterHotKey(Handle, id, k.Mod | 0x4000 /* NOREPEAT */, (uint)k.Key);
+            missing |= !registered[id]; shots[id].ShortcutKeyDisplayString = registered[id] ? k.Title : L.T($"{k.Title} is taken", $"{k.Title} занята");
         }
+        icon.Text = registered[1] ? "NitSnap" : L.T($"NitSnap: {KeyFor(1).Title} is taken", $"NitSnap: клавиша {KeyFor(1).Title} занята");
+        if (retry.Enabled != missing) retry.Enabled = missing;
+    }
+    /// After a change of the keys; says so if key number "about" is taken by another program.
+    public void Register(int about)
+    {
+        for (int id = 1; id <= 3; id++) if (registered[id]) { UnregisterHotKey(Handle, id); registered[id] = false; }
+        Take(); var k = KeyFor(about); if (registered[about] || k.Title == null) return;
+        Program.Log($"hotkey {k.Title} busy");
+        icon.ShowBalloonTip(5000, L.T("The key is taken", "Клавиша занята"), L.T($"Another program uses {k.Title}. Pick another key in the settings or close that program.", $"{k.Title} сейчас использует другая программа. Выберите другую клавишу в настройках или закройте ту программу."), ToolTipIcon.Warning);
     }
 
     HistoryWindow history;
@@ -209,15 +259,11 @@ class Tray : NativeWindow, IDisposable
         {
             var screen = Screen.FromPoint(Cursor.Position);
             var shot = Capture.Take(screen);
-            if (Capture.LastError != null)
-            {
-                Program.Log("HDR capture failed: " + Capture.LastError);
-                icon.ShowBalloonTip(5000, L.T("Colors may be too bright", "Цвета могут быть ярче"), L.T("HDR capture failed, so an ordinary screenshot was taken.", "Не удалось снять HDR-картинку, снимок сделан обычным способом."), ToolTipIcon.Warning);
-            }
+            CheckHdr();
             using var f = new Overlay(screen.Bounds, shot);
             f.ShowDialog();
-            if (f.CopyImage != null) using (f.CopyImage) Output.CopyAndRemember(f.CopyImage);
-            if (f.PinImage != null) Pin(f.PinImage, f.PinAt);
+            if (f.CopyImage != null) using (f.CopyImage) Saved(Output.Finish(f.CopyImage, true).File);
+            if (f.PinImage != null) { Pin(f.PinImage, f.PinAt); Saved(Output.Finish(f.PinImage, false).File); }
             if (f.OpenHistory) ShowHistory();
             if (f.OcrText != null)
             {
@@ -227,18 +273,49 @@ class Tray : NativeWindow, IDisposable
             }
             if (f.Slow) OfferLight();
         }
-        catch (Exception ex)
-        {
-            Program.Log(ex.ToString());
-            icon.ShowBalloonTip(5000, L.T("The screenshot failed", "Снимок не получился"), ex.Message, ToolTipIcon.Error);
-        }
+        catch (Exception ex) { Failed(ex); }
         finally { busy = false; }
+    }
+    void Failed(Exception ex) { Program.Log(ex.ToString()); icon.ShowBalloonTip(5000, L.T("The screenshot failed", "Снимок не получился"), ex.Message, ToolTipIcon.Error); }
+    void CheckHdr()
+    {
+        if (Capture.LastError == null) return;
+        Program.Log("HDR capture failed: " + Capture.LastError);
+        icon.ShowBalloonTip(5000, L.T("Colors may be too bright", "Цвета могут быть ярче"), L.T("HDR capture failed, so an ordinary screenshot was taken.", "Не удалось снять HDR-картинку, снимок сделан обычным способом."), ToolTipIcon.Warning);
+    }
+    /// The first automatic file is announced, so that nobody is surprised by the folder. A folder that cannot be written is announced too.
+    void Saved(string file)
+    {
+        var s = Program.Settings;
+        if (Output.SaveError != null) { onBalloon = () => ShowSettings(false); icon.ShowBalloonTip(6000, L.T("Not saved to the folder", "Снимок не сохранён в папку"), Output.SaveError, ToolTipIcon.Warning); return; }
+        if (file == null || s.AutoTold) return;
+        s.AutoTold = true; s.Save(); onBalloon = () => ShowSettings(false);
+        icon.ShowBalloonTip(10000, L.T("Screenshots are saved to a folder", "Снимки сохраняются в папку"), s.Folder + "\n" + L.T("Click here to change the folder or turn this off.", "Нажмите сюда, чтобы сменить папку или отключить это."), ToolTipIcon.Info);
+    }
+
+    /// The whole monitor or all monitors at once: no window opens, the picture goes straight to the clipboard.
+    async void Whole(bool all)
+    {
+        if (busy) return;
+        busy = true; Bitmap shot = null;
+        try
+        {
+            toast?.Close(); var screen = Screen.FromPoint(Cursor.Position);
+            shot = all ? Capture.TakeAll() : Capture.Take(screen); CheckHdr();
+            var png = await Task.Run(() => Output.Png(shot)); // seconds of work on a large desktop must not stop the program
+            var (copied, file) = Output.Finish(shot, true, png); Saved(file);
+            if (copied || file != null) { toast = new Toast(shot, screen, copied, file, all); toast.Show(); shot = null; }
+        }
+        catch (Exception ex) { Failed(ex); }
+        finally { shot?.Dispose(); busy = false; }
     }
 
     protected override void WndProc(ref Message m)
     {
+        if (m.Msg == WM_HOTKEY && (int)m.WParam > 1) { Whole((int)m.WParam == 3); return; }
         if (m.Msg == WM_HOTKEY || m.Msg == WM_APP_CAPTURE) { Shoot(); return; }
         if (m.Msg == WM_APP_QUIT) { Application.Exit(); return; }
+        if (m.Msg == 0x1A && m.LParam != IntPtr.Zero && Marshal.PtrToStringUni(m.LParam) == "ImmersiveColorSet" && Theme.Update()) Restyle(); // the theme of Windows was changed
         base.WndProc(ref m);
     }
 
@@ -246,7 +323,7 @@ class Tray : NativeWindow, IDisposable
     {
         wait.Unregister(null); waitQuit.Unregister(null);
         icon.Visible = false; icon.Dispose(); retry.Dispose();
-        UnregisterHotKey(Handle, 1);
+        for (int id = 1; id <= 3; id++) if (registered[id]) UnregisterHotKey(Handle, id);
         DestroyHandle();
     }
 }

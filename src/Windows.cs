@@ -3,22 +3,44 @@ using System.Runtime.InteropServices;
 
 namespace NitSnap;
 
-/// The dark style shared by menus and windows.
+/// The dark or light style shared by menus, windows and the editor.
 static class Theme
 {
-    public static readonly Color Back = Color.FromArgb(32, 33, 36), Card = Color.FromArgb(45, 47, 51), Hot = Color.FromArgb(62, 65, 71),
-        Ink = Color.FromArgb(236, 237, 240), Muted = Color.FromArgb(160, 163, 170), Accent = Color.FromArgb(76, 141, 255);
+    public static bool Dark = true;
+    static Color Of(int dark, int light) => Color.FromArgb(255, Color.FromArgb(Dark ? dark : light));
+    public static readonly Color Accent = Color.FromArgb(76, 141, 255);
+    public static Color Back => Of(0x202124, 0xF9FAFC);
+    public static Color Card => Of(0x2D2F33, 0xE8EAEE);
+    public static Color Hot => Of(0x3E4147, 0xD6DAE2);
+    public static Color Ink => Of(0xECEDF0, 0x26282D);
+    public static Color Strong => Of(0xFFFFFF, 0x141518);
+    public static Color Muted => Of(0xA0A3AA, 0x62656C);
+    public static Color Off => Of(0x5A5C62, 0xB6B9C0);
+    public static Color Warn => Of(0xFFB340, 0xA85A00);
+    /// Lines and light spots on a panel.
+    public static Color Soft(int alpha) => Dark ? Color.FromArgb(alpha, 255, 255, 255) : Color.FromArgb(alpha * 7 / 10, 0, 0, 0);
+
+    /// Takes the theme from the settings. "auto" is the theme of Windows, and dark if Windows does not tell. Returns true after a change.
+    public static bool Update()
+    {
+        bool was = Dark; Dark = Program.Settings.Theme switch { "light" => false, "dark" => true, _ => WindowsIsDark() }; return was != Dark;
+    }
+    static bool WindowsIsDark()
+    {
+        try { return Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", null) is not 1; }
+        catch (Exception ex) { Program.Log("theme: " + ex.Message); return true; }
+    }
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int size);
 
-    public static void DarkTitle(Form f) { int on = 1; DwmSetWindowAttribute(f.Handle, 20, ref on, 4); }
+    public static void Title(Form f) { int on = Dark ? 1 : 0; DwmSetWindowAttribute(f.Handle, 20, ref on, 4); }
     public static void RoundCorners(IntPtr h) { int round = 2; DwmSetWindowAttribute(h, 33, ref round, 4); }
 
     [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)] static extern int SetWindowTheme(IntPtr h, string app, string ids);
     [DllImport("uxtheme.dll", EntryPoint = "#135")] static extern int SetPreferredAppMode(int mode);
     /// Dark scroll bars. Windows has no documented way, so a failure is not an error.
-    public static void DarkScroll(Control c)
+    public static void Scroll(Control c)
     {
-        void Set() { try { if (Environment.OSVersion.Version.Build >= 18362) SetPreferredAppMode(2); SetWindowTheme(c.Handle, "DarkMode_Explorer", null); } catch (EntryPointNotFoundException) { } }
+        void Set() { try { if (Environment.OSVersion.Version.Build >= 18362) SetPreferredAppMode(Dark ? 2 : 3); SetWindowTheme(c.Handle, Dark ? "DarkMode_Explorer" : "Explorer", null); } catch (EntryPointNotFoundException) { } }
         if (c.IsHandleCreated) Set(); else c.HandleCreated += (_, _) => Set();
     }
 
@@ -40,7 +62,7 @@ static class Theme
     public static void Style(ToolStripDropDown m)
     {
         m.Renderer = renderer; m.BackColor = Back; m.ForeColor = Ink; m.Font = new Font("Segoe UI", 10);
-        m.HandleCreated += (_, _) => RoundCorners(m.Handle);
+        m.HandleCreated += (_, _) => RoundCorners(m.Handle); m.Opening += (_, _) => { m.BackColor = Back; m.ForeColor = Ink; }; // the theme can change while the menu waits
     }
     public static ContextMenuStrip Menu() { var m = new ContextMenuStrip(); Style(m); return m; }
     public static Button Btn(string text, bool main, Action act)
@@ -50,59 +72,179 @@ static class Theme
     }
 }
 
-/// A screenshot pinned above other windows: drag to move, wheel to resize, double-click to close.
+/// A screenshot pinned above other windows: drag to move, an edge, a corner or the wheel to resize,
+/// double-click for the original size, the cross or Esc to close.
 class PinWindow : Form
 {
-    readonly Bitmap img; float zoom = 1; Point grab; bool hot, rough; readonly System.Windows.Forms.Timer settle = new() { Interval = 160 }; // rough while the wheel turns, fine after it stops
-    Rectangle X_ => new(ClientSize.Width - 30, 6, 24, 24);
+    [DllImport("gdi32.dll")] static extern int ExcludeClipRect(IntPtr dc, int l, int t, int r, int b);
+    [DllImport("gdi32.dll")] static extern bool SetViewportOrgEx(IntPtr dc, int x, int y, IntPtr old);
+    [DllImport("gdi32.dll")] static extern bool BitBlt(IntPtr d, int x, int y, int w, int h, IntPtr s, int sx, int sy, uint rop);
+    [DllImport("gdi32.dll")] static extern IntPtr CreateSolidBrush(int c);
+    [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
+    [DllImport("user32.dll")] static extern int FillRect(IntPtr dc, int[] r, IntPtr brush);
+
+    const int L_ = 1, R_ = 2, T_ = 4, B_ = 8;
+    readonly Bitmap img; readonly Layer fast; Layer fine, cross; Task<Layer> making; // fine: this size in the best quality, made when the size rests
+    float zoom = 1; Point grab; Rectangle start; int grip = -1; bool hot; readonly System.Windows.Forms.Timer settle = new() { Interval = 160 };
+    int S(int v) => v * DeviceDpi / 96;
+    internal Rectangle Cross => new(ClientSize.Width - S(40), S(12), S(28), S(28)); // leaves the corner free for resizing
+
     public PinWindow(Bitmap img, Point at)
     {
-        this.img = img;
+        this.img = img; fast = new Layer(img.Width, img.Height);
+        using (var g = Graphics.FromImage(fast.Image)) g.DrawImage(img, new Rectangle(Point.Empty, img.Size), new Rectangle(Point.Empty, img.Size), GraphicsUnit.Pixel);
         AutoScaleMode = AutoScaleMode.None; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.Manual; ShowInTaskbar = false; TopMost = true;
-        DoubleBuffered = true; KeyPreview = true; Text = L.T("Pinned screenshot", "Закреплённый снимок"); Cursor = Cursors.SizeAll; Bounds = new Rectangle(at, img.Size);
+        SetStyle(ControlStyles.Opaque | ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw, true);
+        KeyPreview = true; Text = L.T("Pinned screenshot", "Закреплённый снимок"); Cursor = Cursors.SizeAll; Bounds = new Rectangle(at, img.Size);
         var m = Theme.Menu();
         m.Items.Add(L.T("Copy", "Копировать"), null, (_, _) => Output.Copy(this, img));
         m.Items.Add(L.T("Save to file", "Сохранить в файл"), null, (_, _) => Output.SaveAs(this, img));
         m.Items.Add(L.T("Original size", "Исходный размер"), null, (_, _) => Zoom(1, new Point(Width / 2, Height / 2)));
         m.Items.Add(new ToolStripSeparator());
         m.Items.Add(L.T("Close", "Закрыть"), null, (_, _) => Close());
-        ContextMenuStrip = m; settle.Tick += (_, _) => { settle.Stop(); rough = false; Invalidate(); };
+        ContextMenuStrip = m; settle.Tick += (_, _) => Refine();
     }
+    protected override bool ShowWithoutActivation => SelfTest.Active;
     protected override void OnShown(EventArgs e) { base.OnShown(e); Theme.RoundCorners(Handle); }
     protected override void OnDpiChanged(DpiChangedEventArgs e) { e.Cancel = true; }
-    void Zoom(float z, Point at)
+
+    // ---------- size ----------
+    float Limit(float z) => U.Clamp(z, Math.Min(1, 60f / Math.Min(img.Width, img.Height)), 4);
+    Size At(float z) => new(Math.Max(20, (int)Math.Round(img.Width * z)), Math.Max(20, (int)Math.Round(img.Height * z)));
+    void Resize_(float z, Point corner)
     {
-        z = U.Clamp(z, Math.Min(1, 60f / Math.Min(img.Width, img.Height)), 4);
-        float k = z / zoom; zoom = z; rough = true; settle.Stop(); settle.Start();
-        Bounds = new Rectangle(Left + (int)(at.X - at.X * k), Top + (int)(at.Y - at.Y * k), Math.Max(20, (int)Math.Round(img.Width * z)), Math.Max(20, (int)Math.Round(img.Height * z)));
-        Invalidate();
+        zoom = z; fine?.Dispose(); fine = null; settle.Stop(); settle.Start();
+        Bounds = new Rectangle(corner, At(z)); Invalidate(); Update();
     }
-    protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left) { if (X_.Contains(e.Location)) Close(); else grab = e.Location; } }
-    protected override void OnMouseMove(MouseEventArgs e) { if (e.Button == MouseButtons.Left) Location = new Point(Left + e.X - grab.X, Top + e.Y - grab.Y); }
+    void Zoom(float z, Point at) { z = Limit(z); float k = z / zoom; Resize_(z, new Point(Left + (int)(at.X - at.X * k), Top + (int)(at.Y - at.Y * k))); }
+
+    async void Refine()
+    {
+        settle.Stop(); if (making != null) { settle.Start(); return; }
+        var z = ClientSize; if (z == img.Size || Program.Light || (long)z.Width * z.Height > 32_000_000) return;
+        var made = await (making = Task.Run(() =>
+        {
+            var l = new Layer(z.Width, z.Height); using var g = Graphics.FromImage(l.Image);
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.Half; g.CompositingMode = CompositingMode.SourceCopy;
+            using var same = new System.Drawing.Imaging.ImageAttributes(); same.SetWrapMode(WrapMode.TileFlipXY); // no pale line at the edges
+            g.DrawImage(fast.Image, new Rectangle(Point.Empty, z), 0, 0, fast.W, fast.H, GraphicsUnit.Pixel, same); return l;
+        }));
+        if (IsDisposed) return; // Dispose has taken care of it
+        making = null; if (ClientSize != z || fine != null) { made.Dispose(); return; }
+        fine = made; Invalidate();
+    }
+
+    // ---------- mouse ----------
+    int EdgeAt(Point p)
+    {
+        int w = ClientSize.Width, h = ClientSize.Height, m = Math.Min(S(8), Math.Min(w, h) / 5), c = Math.Min(S(20), Math.Min(w, h) / 3), e = 0;
+        bool side = p.X < m || p.X >= w - m, level = p.Y < m || p.Y >= h - m; if (!side && !level) return 0;
+        if (p.X < (level ? c : m)) e |= L_; else if (p.X >= w - (level ? c : m)) e |= R_;
+        if (p.Y < (side ? c : m)) e |= T_; else if (p.Y >= h - (side ? c : m)) e |= B_;
+        return e;
+    }
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        if (e.Button != MouseButtons.Left) return;
+        if (Cross.Contains(e.Location)) { Close(); return; }
+        if (e.Clicks == 2) { grip = -1; Zoom(1, e.Location); return; }
+        grab = PointToScreen(e.Location); start = Bounds; grip = EdgeAt(e.Location);
+    }
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        if (grip < 0)
+        {
+            int at = EdgeAt(e.Location);
+            var c = Cross.Contains(e.Location) ? Cursors.Hand : at switch { 0 => Cursors.SizeAll, L_ | T_ or R_ | B_ => Cursors.SizeNWSE, R_ | T_ or L_ | B_ => Cursors.SizeNESW, L_ or R_ => Cursors.SizeWE, _ => Cursors.SizeNS };
+            if (Cursor != c) Cursor = c; return;
+        }
+        var p = PointToScreen(e.Location); int dx = p.X - grab.X, dy = p.Y - grab.Y;
+        if (grip == 0) { Location = new Point(start.X + dx, start.Y + dy); return; }
+        float w = start.Width, h = start.Height, ax = (grip & L_) != 0 ? -dx : (grip & R_) != 0 ? dx : 0, ay = (grip & T_) != 0 ? -dy : (grip & B_) != 0 ? dy : 0;
+        float k = ax == 0 && (grip & (L_ | R_)) == 0 ? ay / h : (grip & (T_ | B_)) == 0 ? ax / w : (ax * w + ay * h) / (w * w + h * h); // a corner follows the mouse along the diagonal
+        float z = Limit(w / img.Width * (1 + k)); var size = At(z);
+        if (size != Size) Resize_(z, new Point((grip & L_) != 0 ? start.Right - size.Width : start.X, (grip & T_) != 0 ? start.Bottom - size.Height : start.Y));
+    }
+    protected override void OnMouseUp(MouseEventArgs e) { if (e.Button == MouseButtons.Left) grip = -1; }
+    protected override void OnMouseCaptureChanged(EventArgs e) => grip = -1; // another window took the mouse away
     protected override void OnMouseEnter(EventArgs e) { hot = true; Invalidate(); }
     protected override void OnMouseLeave(EventArgs e) { hot = false; Invalidate(); }
-    protected override void OnMouseWheel(MouseEventArgs e) => Zoom(zoom * (e.Delta > 0 ? 1.1f : 1 / 1.1f), e.Location);
-    protected override void OnMouseDoubleClick(MouseEventArgs e) { if (e.Button == MouseButtons.Left) Close(); }
+    protected override void OnMouseWheel(MouseEventArgs e) { if (grip < 0) Zoom(zoom * (e.Delta > 0 ? 1.1f : 1 / 1.1f), e.Location); }
     protected override void OnKeyDown(KeyEventArgs e)
     {
         if (e.KeyCode == Keys.Escape) Close();
         else if (e.Control && e.KeyCode == Keys.C) Output.Copy(this, img);
         else if (e.Control && e.KeyCode == Keys.S) Output.SaveAs(this, img);
     }
+
+    // ---------- drawing ----------
+    void Picture(IntPtr dc, int w, int h) { if (fine != null && fine.W == w && fine.H == h) fine.CopyTo(dc, new Rectangle(0, 0, w, h)); else fast.StretchTo(dc, w, h, !Program.Light); }
+    /// Every pixel is painted once, so nothing flickers while the size changes.
     protected override void OnPaint(PaintEventArgs e)
     {
-        var g = e.Graphics;
-        g.InterpolationMode = zoom == 1 ? InterpolationMode.NearestNeighbor : rough || Program.Light ? InterpolationMode.Low : InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.Half;
-        g.CompositingMode = CompositingMode.SourceCopy;
-        g.DrawImage(img, ClientRectangle, new Rectangle(Point.Empty, img.Size), GraphicsUnit.Pixel);
-        if (!hot) return;
-        g.PixelOffsetMode = PixelOffsetMode.Default; g.CompositingMode = CompositingMode.SourceOver;
-        using var edge = new Pen(Theme.Accent, 2); g.DrawRectangle(edge, 1, 1, ClientSize.Width - 2, ClientSize.Height - 2);
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        using var b = new SolidBrush(Color.FromArgb(220, Theme.Back)); g.FillEllipse(b, X_);
-        using var p = new Pen(Color.White, 2); var r = Rectangle.Inflate(X_, -8, -8); g.DrawLine(p, r.Left, r.Top, r.Right, r.Bottom); g.DrawLine(p, r.Right, r.Top, r.Left, r.Bottom);
+        int w = ClientSize.Width, h = ClientSize.Height; var dc = e.Graphics.GetHdc();
+        try
+        {
+            if (hot)
+            {
+                int m = S(2); var brush = CreateSolidBrush(ColorTranslator.ToWin32(Theme.Accent));
+                foreach (var r in new[] { new[] { 0, 0, w, m }, new[] { 0, h - m, w, h }, new[] { 0, m, m, h - m }, new[] { w - m, m, w, h - m } }) { FillRect(dc, r, brush); ExcludeClipRect(dc, r[0], r[1], r[2], r[3]); }
+                DeleteObject(brush);
+                var x = Cross; cross ??= new Layer(x.Width, x.Height);
+                SetViewportOrgEx(cross.Dc, -x.X, -x.Y, IntPtr.Zero); Picture(cross.Dc, w, h); SetViewportOrgEx(cross.Dc, 0, 0, IntPtr.Zero);
+                using (var g = Graphics.FromImage(cross.Image))
+                {
+                    g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                    using var b = new SolidBrush(Color.FromArgb(235, Theme.Back)); g.FillEllipse(b, 0, 0, x.Width, x.Height);
+                    using var p = new Pen(Theme.Strong, S(2)) { StartCap = LineCap.Round, EndCap = LineCap.Round }; int i = S(9);
+                    g.DrawLine(p, i, i, x.Width - i, x.Height - i); g.DrawLine(p, x.Width - i, i, i, x.Height - i);
+                }
+                BitBlt(dc, x.X, x.Y, x.Width, x.Height, cross.Dc, 0, 0, 0xCC0020); ExcludeClipRect(dc, x.Left, x.Top, x.Right, x.Bottom);
+            }
+            Picture(dc, w, h);
+        }
+        finally { e.Graphics.ReleaseHdc(dc); }
     }
-    protected override void Dispose(bool d) { if (d) { settle.Dispose(); img.Dispose(); } base.Dispose(d); }
+    protected override void Dispose(bool d)
+    {
+        if (d && !IsDisposed)
+        {
+            settle.Dispose(); if (making != null) try { making.Result.Dispose(); } catch (AggregateException) { }
+            fine?.Dispose(); cross?.Dispose(); fast.Dispose(); img.Dispose();
+        }
+        base.Dispose(d);
+    }
+}
+
+/// A small note in the corner after a screenshot of a whole monitor. A click opens the file, or saves one.
+class Toast : Form
+{
+    [DllImport("user32.dll")] static extern bool SetWindowDisplayAffinity(IntPtr h, uint a);
+    readonly Bitmap img; readonly string title, text; readonly System.Windows.Forms.Timer off = new() { Interval = 4500 };
+    int S(int v) => v * DeviceDpi / 96;
+    public Toast(Bitmap img, Screen screen, bool copied, string file, bool all)
+    {
+        this.img = img; title = !copied ? L.T("Saved", "Снимок сохранён") : all ? L.T("All monitors are copied", "Все экраны скопированы") : L.T("The monitor is copied", "Экран скопирован");
+        text = $"{img.Width} × {img.Height}\n" + (file != null ? L.T("Click to show the file", "Нажмите, чтобы показать файл") : L.T("Click to save to a file", "Нажмите, чтобы сохранить"));
+        AutoScaleMode = AutoScaleMode.None; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.Manual; ShowInTaskbar = false; TopMost = true; DoubleBuffered = true; BackColor = Theme.Back; Cursor = Cursors.Hand; Text = "NitSnap";
+        Location = screen.WorkingArea.Location; _ = Handle; Size = new Size(S(360), S(92)); Location = new Point(screen.WorkingArea.Right - Width - S(16), screen.WorkingArea.Bottom - Height - S(16));
+        SetWindowDisplayAffinity(Handle, 0x11); // the next screenshot does not see it
+        off.Tick += (_, _) => { if (!Bounds.Contains(Cursor.Position)) Close(); }; off.Start();
+        MouseClick += (_, e) => { off.Stop(); Hide(); if (e.Button == MouseButtons.Left) { if (file != null) Output.Show(file); else Output.SaveAs(null, img); } Close(); };
+    }
+    protected override bool ShowWithoutActivation => true;
+    protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x08000000; return p; } } // never takes the keyboard
+    protected override void OnShown(EventArgs e) { base.OnShown(e); Theme.RoundCorners(Handle); }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics; int pad = S(12); var room = new Rectangle(pad, pad, S(112), Height - 2 * pad); float k = Math.Min(room.Width / (float)img.Width, room.Height / (float)img.Height);
+        int w = Math.Max(1, (int)(img.Width * k)), h = Math.Max(1, (int)(img.Height * k)); g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.Half;
+        g.DrawImage(img, new Rectangle(room.X + (room.Width - w) / 2, room.Y + (room.Height - h) / 2, w, h));
+        int x = room.Right + S(14); using var bold = new Font("Segoe UI", S(15), FontStyle.Bold, GraphicsUnit.Pixel); using var small = new Font("Segoe UI", S(13), GraphicsUnit.Pixel);
+        TextRenderer.DrawText(g, title, bold, new Rectangle(x, S(14), Width - x - S(6), S(22)), Theme.Ink, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+        TextRenderer.DrawText(g, text, small, new Rectangle(x, S(38), Width - x - S(6), S(44)), Theme.Muted, TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+    }
+    protected override void Dispose(bool d) { if (d) { off.Dispose(); img.Dispose(); } base.Dispose(d); }
 }
 
 /// Recognized text: already on the clipboard, but it can be edited and copied again.
@@ -127,7 +269,7 @@ class TextWindow : Form
         Shown += (_, _) => { box.Select(0, 0); if (!SelfTest.Active) Activate(); };
     }
     protected override bool ShowWithoutActivation => SelfTest.Active;
-    protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Theme.DarkTitle(this); }
+    protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Theme.Title(this); }
 }
 
 /// Recent screenshots: a click copies, a right-click offers the rest.
@@ -167,12 +309,12 @@ class HistoryWindow : Form
             foreach (var f in Output.History()) try { File.Delete(f); } catch (IOException) { }
             Reload();
         }));
-        Controls.Add(list); Controls.Add(note); Controls.Add(bar); Theme.DarkScroll(list);
+        Controls.Add(list); Controls.Add(note); Controls.Add(bar); Theme.Scroll(list);
         KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) Close(); };
         Shown += (_, _) => { if (!SelfTest.Active) Activate(); Reload(); };
     }
     protected override bool ShowWithoutActivation => SelfTest.Active;
-    protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Theme.DarkTitle(this); }
+    protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Theme.Title(this); }
 
     int turn;
     /// Small pictures are made in the background: the window opens at once and stays responsive.
