@@ -16,7 +16,7 @@ namespace NitSnapSetup;
 static class Setup
 {
     public const string App = "NitSnap", Author = "Michael Shapar";
-    static readonly string[] Files = { "NitSnap.exe", "NitSnap.exe.config", "tesseract.exe", @"tessdata\rus.traineddata", @"tessdata\eng.traineddata", @"tessdata\heb.traineddata", "Licenses.txt" };
+    static readonly string[] Files = { "NitSnap.exe", "NitSnap.exe.config", "tesseract.exe", @"tessdata\rus.traineddata", @"tessdata\eng.traineddata", @"tessdata\heb.traineddata", "GPL-3.0.txt", "Licenses.txt" };
     static readonly string[] Old = { "NitSnap.Ocr.exe" }; // from older versions
     static string Local => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
     public static readonly string Dir = Path.Combine(Local, "Programs", App);
@@ -130,7 +130,10 @@ static class Setup
 
 class Wizard : Form
 {
-    static readonly Color Back = Color.FromArgb(32, 33, 36), Card = Color.FromArgb(52, 54, 59), Ink = Color.FromArgb(236, 237, 240), Muted = Color.FromArgb(165, 168, 175), Accent = Color.FromArgb(76, 141, 255);
+    // The theme of Windows, dark if it does not tell.
+    static readonly bool dark = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", null) is not 1;
+    static readonly Color Back = dark ? Color.FromArgb(32, 33, 36) : Color.FromArgb(249, 250, 252), Card = dark ? Color.FromArgb(52, 54, 59) : Color.FromArgb(230, 232, 237), Ink = dark ? Color.FromArgb(236, 237, 240) : Color.FromArgb(38, 40, 45),
+        Muted = dark ? Color.FromArgb(165, 168, 175) : Color.FromArgb(98, 101, 108), Accent = Color.FromArgb(76, 141, 255);
     readonly bool remove;
     readonly Label title = new() { AutoSize = false, Bounds = new Rectangle(132, 34, 330, 36), Font = new Font("Segoe UI", 18, FontStyle.Bold), ForeColor = Ink };
     readonly Label text = new() { AutoSize = false, Bounds = new Rectangle(134, 74, 330, 62), Font = new Font("Segoe UI", 10), ForeColor = Muted };

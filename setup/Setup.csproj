@@ -10,11 +10,11 @@
     <RootNamespace>NitSnapSetup</RootNamespace>
     <ApplicationManifest>..\src\app.manifest</ApplicationManifest>
     <ApplicationIcon>..\assets\nitsnap.ico</ApplicationIcon>
-    <Version>1.2.0</Version>
+    <Version>1.3.0</Version>
     <Product>NitSnap</Product>
     <AssemblyTitle>NitSnap Setup</AssemblyTitle>
     <Company>Michael Shapar</Company>
-    <Copyright>© 2026 Michael Shapar. MIT License</Copyright>
+    <Copyright>© 2026 Michael Shapar. GNU GPL version 3</Copyright>
     <DebugType>none</DebugType>
     <PathMap>$(MSBuildProjectDirectory)=/setup</PathMap>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
@@ -37,6 +37,7 @@
   <Target Name="PackFiles" BeforeTargets="PrepareForBuild">
     <RemoveDir Directories="obj\payload" />
     <Copy SourceFiles="@(Payload)" DestinationFolder="obj\payload" />
+    <Copy SourceFiles="..\LICENSE" DestinationFiles="obj\payload\GPL-3.0.txt" />
     <Copy SourceFiles="@(Language)" DestinationFolder="obj\payload\tessdata" />
     <ZipDirectory SourceDirectory="obj\payload" DestinationFile="obj\payload.zip" Overwrite="true" />
   </Target>
