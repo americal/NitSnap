@@ -54,6 +54,25 @@ jobs:
       - uses: actions/upload-artifact@v7
         with: { name: mac, path: 'dist/*.dmg' }
 
+  # The virtual Macs of GitHub differ: the exact text recognition of macOS does not work on all of them.
+  mac-text:
+    if: always() && github.event_name != 'release'
+    needs: mac
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-15-intel, macos-14, macos-26] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: mac-test, path: t }
+      - run: |
+          sw_vers; uname -m
+          swiftc desktop/ocr.swift -o ocr 2>/dev/null
+          ./ocr t/ui/text.png | tee text.txt
+          grep -q 'Снимок экрана' text.txt && echo "ok   Russian text" || echo "FAIL Russian text"
+
   # One sheet with the test pictures of each system, to look at in the browser.
   pictures:
     if: always() && github.event_name == 'push'
