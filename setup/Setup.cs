@@ -1,8 +1,12 @@
 using System.Diagnostics;
 using System.Drawing.Drawing2D;
 using System.Globalization;
+using System.IO.Compression;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using Microsoft.Win32;
+
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 
 namespace NitSnapSetup;
 
@@ -11,8 +15,9 @@ namespace NitSnapSetup;
 /// Uninstall.exe [/silent]     the same file, copied next to the program under another name
 static class Setup
 {
-    public const string App = "NitSnap";
-    static readonly string[] Files = { "NitSnap.exe", "NitSnap.exe.config", "NitSnap.Ocr.exe" };
+    public const string App = "NitSnap", Author = "Michael Shapar";
+    static readonly string[] Files = { "NitSnap.exe", "NitSnap.exe.config", "tesseract.exe", @"tessdata\rus.traineddata", @"tessdata\eng.traineddata", @"tessdata\heb.traineddata", "Licenses.txt" };
+    static readonly string[] Old = { "NitSnap.Ocr.exe" }; // from older versions
     static string Local => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
     public static readonly string Dir = Path.Combine(Local, "Programs", App);
     static readonly string Data = Path.Combine(Local, App);
@@ -23,9 +28,13 @@ static class Setup
     static readonly bool ru = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName is "ru" or "be" or "uk";
     public static string T(string en, string r) => ru ? r : en;
 
+    [DllImport("kernel32.dll")] static extern bool SetDefaultDllDirectories(uint flags);
+
     [STAThread]
     static int Main(string[] args)
     {
+        // The installer runs from the Downloads folder: a library that somebody put next to it must not be loaded.
+        SetDefaultDllDirectories(0x800);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         bool silent = args.Any(a => a.TrimStart('/', '-').Equals("silent", StringComparison.OrdinalIgnoreCase));
@@ -51,13 +60,15 @@ static class Setup
     public static void Install(bool autostart, bool desktop)
     {
         StopRunning();
-        Directory.CreateDirectory(Dir);
+        using var pack = new ZipArchive(Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip"));
         foreach (var name in Files)
         {
-            using var from = Assembly.GetExecutingAssembly().GetManifestResourceStream(name) ?? throw new InvalidOperationException("The installer is damaged: " + name);
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(Dir, name)));
+            using var from = pack.Entries.FirstOrDefault(e => e.FullName.Replace('/', '\\') == name)?.Open() ?? throw new InvalidOperationException("The installer is damaged: " + name);
             using var to = File.Create(Path.Combine(Dir, name));
             from.CopyTo(to);
         }
+        foreach (var name in Old) File.Delete(Path.Combine(Dir, name));
         File.Copy(Application.ExecutablePath, Uninstaller, true);
 
         Shortcut(Lnk(Environment.SpecialFolder.Programs), true);
@@ -68,11 +79,11 @@ static class Setup
         k.SetValue("DisplayName", App);
         k.SetValue("DisplayVersion", Application.ProductVersion);
         k.SetValue("DisplayIcon", Path.Combine(Dir, "NitSnap.exe"));
-        k.SetValue("Publisher", App);
+        k.SetValue("Publisher", Author);
         k.SetValue("InstallLocation", Dir);
         k.SetValue("UninstallString", $"\"{Uninstaller}\"");
         k.SetValue("QuietUninstallString", $"\"{Uninstaller}\" /silent");
-        k.SetValue("EstimatedSize", (int)(new DirectoryInfo(Dir).GetFiles().Sum(f => f.Length) / 1024), RegistryValueKind.DWord);
+        k.SetValue("EstimatedSize", (int)(new DirectoryInfo(Dir).GetFiles("*", SearchOption.AllDirectories).Sum(f => f.Length) / 1024), RegistryValueKind.DWord);
         k.SetValue("NoModify", 1, RegistryValueKind.DWord);
         k.SetValue("NoRepair", 1, RegistryValueKind.DWord);
     }
@@ -106,11 +117,14 @@ static class Setup
     {
         StopRunning();
         foreach (var f in new[] { Environment.SpecialFolder.Programs, Environment.SpecialFolder.Startup, Environment.SpecialFolder.DesktopDirectory }) Shortcut(Lnk(f), false);
-        foreach (var f in Files) File.Delete(Path.Combine(Dir, f));
+        foreach (var f in Files.Concat(Old)) if (File.Exists(Path.Combine(Dir, f))) File.Delete(Path.Combine(Dir, f));
+        var langs = Path.Combine(Dir, "tessdata"); if (Directory.Exists(langs) && !Directory.EnumerateFileSystemEntries(langs).Any()) Directory.Delete(langs);
         if (data && Directory.Exists(Data)) Directory.Delete(Data, true);
         Registry.CurrentUser.DeleteSubKeyTree(RegKey, false);
         // A running program cannot delete itself: cmd does it a moment later and removes the folder if it is empty.
-        Process.Start(new ProcessStartInfo("cmd.exe", $"/c ping -n 3 127.0.0.1 >nul & del \"{Uninstaller}\" & rd \"{Dir}\"") { CreateNoWindow = true, UseShellExecute = false, WorkingDirectory = Path.GetTempPath() });
+        // Full paths, so that nothing else with these names can run instead.
+        string sys = Environment.SystemDirectory;
+        Process.Start(new ProcessStartInfo(Path.Combine(sys, "cmd.exe"), $"/d /c {Path.Combine(sys, "ping.exe")} -n 3 127.0.0.1 >nul & del \"{Uninstaller}\" & rd \"{Dir}\"") { CreateNoWindow = true, UseShellExecute = false, WorkingDirectory = sys });
     }
 }
 
@@ -150,7 +164,8 @@ class Wizard : Form
             b.Text = Setup.T("Desktop shortcut", "Ярлык на рабочем столе"); b.Checked = Setup.HasDesktop;
             go.Text = Setup.Installed ? Setup.T("Update", "Обновить") : Setup.T("Install", "Установить");
         }
-        Controls.AddRange(new Control[] { logo, title, text, a, b, go, no });
+        var by = new Label { AutoSize = false, Bounds = new Rectangle(28, 226, 214, 20), Font = new Font("Segoe UI", 9), ForeColor = Muted, Text = Setup.T("Author: ", "Автор: ") + Setup.Author };
+        Controls.AddRange(new Control[] { logo, title, text, a, b, by, go, no });
     }
 
     static CheckBox Box(int y) => new() { Bounds = new Rectangle(136, y, 340, 26), Font = new Font("Segoe UI", 10), ForeColor = Ink, FlatStyle = FlatStyle.Flat };

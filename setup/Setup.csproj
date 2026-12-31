@@ -10,20 +10,21 @@
     <RootNamespace>NitSnapSetup</RootNamespace>
     <ApplicationManifest>..\src\app.manifest</ApplicationManifest>
     <ApplicationIcon>..\assets\nitsnap.ico</ApplicationIcon>
-    <Version>1.0.0</Version>
+    <Version>1.2.0</Version>
     <Product>NitSnap</Product>
     <AssemblyTitle>NitSnap Setup</AssemblyTitle>
-    <Company>NitSnap</Company>
-    <Copyright>MIT License</Copyright>
+    <Company>Michael Shapar</Company>
+    <Copyright>© 2026 Michael Shapar. MIT License</Copyright>
     <DebugType>none</DebugType>
     <PathMap>$(MSBuildProjectDirectory)=/setup</PathMap>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="Microsoft.CSharp" />
-    <EmbeddedResource Include="..\out\NitSnap.exe" LogicalName="NitSnap.exe" />
-    <EmbeddedResource Include="..\out\NitSnap.exe.config" LogicalName="NitSnap.exe.config" />
-    <EmbeddedResource Include="..\out\NitSnap.Ocr.exe" LogicalName="NitSnap.Ocr.exe" />
+    <Reference Include="System.IO.Compression" />
+    <Payload Include="..\out\NitSnap.exe;..\out\NitSnap.exe.config;..\out\tesseract.exe;..\out\Licenses.txt" />
+    <Language Include="..\out\tessdata\rus.traineddata;..\out\tessdata\eng.traineddata;..\out\tessdata\heb.traineddata" />
+    <EmbeddedResource Include="obj\payload.zip" LogicalName="payload.zip" />
     <EmbeddedResource Include="..\assets\logo.png" LogicalName="logo.png" />
     <Using Include="System" />
     <Using Include="System.Drawing" />
@@ -32,4 +33,11 @@
     <Using Include="System.Threading" />
     <Using Include="System.Windows.Forms" />
   </ItemGroup>
+  <!-- Everything that is installed is packed into one compressed file inside the installer. -->
+  <Target Name="PackFiles" BeforeTargets="PrepareForBuild">
+    <RemoveDir Directories="obj\payload" />
+    <Copy SourceFiles="@(Payload)" DestinationFolder="obj\payload" />
+    <Copy SourceFiles="@(Language)" DestinationFolder="obj\payload\tessdata" />
+    <ZipDirectory SourceDirectory="obj\payload" DestinationFile="obj\payload.zip" Overwrite="true" />
+  </Target>
 </Project>
