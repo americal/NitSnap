@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Drawing.Drawing2D;
 using System.Globalization;
+using System.IO.Compression;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
@@ -59,10 +60,11 @@ static class Setup
     public static void Install(bool autostart, bool desktop)
     {
         StopRunning();
+        using var pack = new ZipArchive(Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip"));
         foreach (var name in Files)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(Dir, name)));
-            using var from = Assembly.GetExecutingAssembly().GetManifestResourceStream(name) ?? throw new InvalidOperationException("The installer is damaged: " + name);
+            using var from = pack.Entries.FirstOrDefault(e => e.FullName.Replace('/', '\\') == name)?.Open() ?? throw new InvalidOperationException("The installer is damaged: " + name);
             using var to = File.Create(Path.Combine(Dir, name));
             from.CopyTo(to);
         }

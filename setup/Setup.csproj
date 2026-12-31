@@ -21,13 +21,10 @@
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="Microsoft.CSharp" />
-    <EmbeddedResource Include="..\out\NitSnap.exe" LogicalName="NitSnap.exe" />
-    <EmbeddedResource Include="..\out\NitSnap.exe.config" LogicalName="NitSnap.exe.config" />
-    <EmbeddedResource Include="..\out\tesseract.exe" LogicalName="tesseract.exe" />
-    <EmbeddedResource Include="..\out\tessdata\rus.traineddata" LogicalName="tessdata\rus.traineddata" />
-    <EmbeddedResource Include="..\out\tessdata\eng.traineddata" LogicalName="tessdata\eng.traineddata" />
-    <EmbeddedResource Include="..\out\tessdata\heb.traineddata" LogicalName="tessdata\heb.traineddata" />
-    <EmbeddedResource Include="..\out\Licenses.txt" LogicalName="Licenses.txt" />
+    <Reference Include="System.IO.Compression" />
+    <Payload Include="..\out\NitSnap.exe;..\out\NitSnap.exe.config;..\out\tesseract.exe;..\out\Licenses.txt" />
+    <Language Include="..\out\tessdata\rus.traineddata;..\out\tessdata\eng.traineddata;..\out\tessdata\heb.traineddata" />
+    <EmbeddedResource Include="obj\payload.zip" LogicalName="payload.zip" />
     <EmbeddedResource Include="..\assets\logo.png" LogicalName="logo.png" />
     <Using Include="System" />
     <Using Include="System.Drawing" />
@@ -36,4 +33,11 @@
     <Using Include="System.Threading" />
     <Using Include="System.Windows.Forms" />
   </ItemGroup>
+  <!-- Everything that is installed is packed into one compressed file inside the installer. -->
+  <Target Name="PackFiles" BeforeTargets="PrepareForBuild">
+    <RemoveDir Directories="obj\payload" />
+    <Copy SourceFiles="@(Payload)" DestinationFolder="obj\payload" />
+    <Copy SourceFiles="@(Language)" DestinationFolder="obj\payload\tessdata" />
+    <ZipDirectory SourceDirectory="obj\payload" DestinationFile="obj\payload.zip" Overwrite="true" />
+  </Target>
 </Project>
