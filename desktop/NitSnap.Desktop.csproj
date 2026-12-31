@@ -6,7 +6,7 @@
     <TargetFramework>net9.0</TargetFramework>
     <AssemblyName>NitSnap</AssemblyName>
     <RootNamespace>NitSnap</RootNamespace>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <Product>NitSnap</Product>
     <Company>Michael Shapar</Company>
     <Authors>Michael Shapar</Authors>
