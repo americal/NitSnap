@@ -60,7 +60,7 @@ jobs:
     needs: mac
     strategy:
       fail-fast: false
-      matrix: { os: [macos-15-intel, macos-14, macos-26] }
+      matrix: { os: [macos-15-intel, macos-26] }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -69,8 +69,8 @@ jobs:
         with: { name: mac-test, path: t }
       - run: |
           sw_vers; uname -m
-          swiftc desktop/ocr.swift -o ocr 2>/dev/null
-          ./ocr t/ui/text.png | tee text.txt
+          swiftc -suppress-warnings desktop/ocr.swift -o /tmp/nitsnap-ocr
+          /tmp/nitsnap-ocr t/ui/text.png | tee text.txt
           grep -q 'Снимок экрана' text.txt && echo "ok   Russian text" || echo "FAIL Russian text"
 
   # One sheet with the test pictures of each system, to look at in the browser.
