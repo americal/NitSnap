@@ -54,7 +54,7 @@ jobs:
           mkdir $dir -Force | Out-Null; Set-Content "$dir\NitSnap.Ocr.exe" 'a file of the older version'
           Setup "$PWD\dist\NitSnapSetup.exe"
           Get-ChildItem $dir -Recurse -File | ForEach-Object { "     $($_.Length) $($_.FullName.Substring($dir.Length))" }
-          Assert 'all files are there' ((Get-ChildItem $dir -Recurse -File).Count -eq 8)
+          Assert 'all files are there' ((Get-ChildItem $dir -Recurse -File).Count -eq 9)
           Assert 'the old text reader is gone' (-not (Test-Path "$dir\NitSnap.Ocr.exe"))
           Assert 'it runs' ([bool](Get-Process NitSnap -ErrorAction Ignore))
           Assert 'it starts with Windows' (Test-Path $link)

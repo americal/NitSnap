@@ -83,7 +83,7 @@ jobs:
           for s in linux mac mac-intel; do
             t=tests/$s-test; [ -d $t ] || continue
             find $t -size -100c -delete
-            montage -font /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf -label '%f' $t/[0-9]*.png $(ls $t/clipboard.png $t/ui/text.png $t/ui/overlay-1x.png $t/ui/typing-1x.png $t/ui/picker-1x.png 2>/dev/null) -tile 2x -geometry '1100x620>+8+8' $s.png
+            montage -font /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf -label '%f' $t/[0-9]*.png $(ls $t/clipboard.png $t/ui/text.png $t/ui/overlay-1x.png $t/ui/typing-1x.png $t/ui/picker-1x.png $t/ui/chosen-1x.png $t/ui/changed-light-1x.png 2>/dev/null) -tile 2x -geometry '1100x620>+8+8' $s.png
           done
           ls -l *.png
       - uses: actions/upload-artifact@v7
