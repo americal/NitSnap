@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/americal/NitSnap/releases/latest"><img src="https://img.shields.io/github/v/release/americal/NitSnap?label=download&color=4C8DFF" alt="Download"></a>
   <img src="https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-4C8DFF" alt="Windows, macOS and Linux">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2EB872" alt="MIT license"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-2EB872" alt="GNU GPL version 3"></a>
 </p>
 
 <p align="center">
@@ -21,7 +21,7 @@
 
 ![A selected area with an arrow, a frame, a highlighted line and numbered steps](docs/en/hero.png)
 
-NitSnap is a small, free screenshot tool for Windows, macOS and Linux. Press **Print Screen**, drag over the part you need, draw on it if you like, and copy it. It captures only the monitor your mouse is on, and it opens almost instantly.
+NitSnap is a small, free screenshot tool for Windows, macOS and Linux. Press **Print Screen**, drag over the part you need, draw on it if you like, and copy it. It captures only the monitor your mouse is on, and it opens almost instantly. A separate key copies the whole monitor, another one copies all monitors at once.
 
 **[⬇ Download for Windows](https://github.com/americal/NitSnap/releases/latest/download/NitSnapSetup.exe)** (about 6 MB, no administrator rights needed) · **[macOS and Linux](https://github.com/americal/NitSnap/releases/latest)** ([how to install](#install-on-macos))
 
@@ -42,15 +42,19 @@ On Windows, NitSnap reads the real HDR picture, asks the system how bright "ordi
 | | |
 |---|---|
 | ✏️ **Draw** | Pencil, line, arrow, rectangle, marker and text, 8 colors, adjustable thickness |
+| ✋ **Change what you drew** | Click an arrow, a frame, text, a number or a blurred area, then move it, resize it or give it another color |
 | 🔢 **Step numbers** | Click to place 1, 2, 3… Great for instructions |
 | 🌫️ **Blur** | Hide an email, a card number or a face |
 | 🧽 **Eraser** | Removes whole strokes and shapes, and each swipe can be undone |
-| 📌 **Pin to screen** | Keep a screenshot above all other windows, move it and resize it with the wheel |
+| 📌 **Pin to screen** | Keep a screenshot above all other windows, move it and resize it with the mouse. A double click brings back the original size |
+| 💾 **Saved by itself** | Every finished screenshot goes to `Pictures/NitSnap`, into a folder for each day. The folder and the format are up to you, and it can be turned off |
+| 🗂️ **File formats** | PNG, JPEG and WebP, on Windows also BMP and TIFF |
 | 🔤 **Copy text from an image** | Works offline. On Windows: English, Russian and Hebrew built in, 12 more languages in the settings |
 | 🎨 **Color picker** | A magnifier with the exact color code, copied with one click |
 | 🕘 **History** | The last 20 screenshots, one click to copy again |
-| 🖥️ **Several monitors** | Captures the one with the mouse. On Windows, HDR and ordinary monitors work side by side |
+| 🖥️ **Several monitors** | Captures the one with the mouse, or all of them in one picture. On Windows, HDR and ordinary monitors work side by side |
 | ⚡ **Smooth** | Made for fast monitors, and a light mode for slow computers |
+| 🌗 **Dark and light** | Follows the theme of the system, or choose one yourself |
 | 🌍 **Two languages** | English and Russian |
 
 ### Blur what others should not see
@@ -119,7 +123,7 @@ sudo apt install ./nitsnap_*_amd64.deb
 
 **Other distributions:** download the `.tar.gz`, unpack it and run `./install.sh`. It needs no root. `./install.sh --remove` removes NitSnap.
 
-**Print Screen does nothing?** Many desktops keep this key for themselves, and with Wayland a program cannot take a key at all. Assign it once: *Settings → Keyboard → Custom Shortcuts*, command `nitsnap --capture`, key Print Screen. With Wayland the desktop may also ask you to allow the first screenshot.
+**Print Screen does nothing?** Many desktops keep this key for themselves, and with Wayland a program cannot take a key at all. Assign it once: *Settings → Keyboard → Custom Shortcuts*, command `nitsnap --capture`, key Print Screen. The commands `nitsnap --screen` and `nitsnap --all` copy the whole monitor and all monitors. With Wayland the desktop may also ask you to allow the first screenshot.
 
 **Copy text from an image** uses [Tesseract](https://github.com/tesseract-ocr/tesseract). The `.deb` suggests it, and each language is a package, for example `sudo apt install tesseract-ocr tesseract-ocr-rus tesseract-ocr-heb`. Choose up to three languages in the icon menu.
 
@@ -132,23 +136,31 @@ On a Mac use <kbd>⌘</kbd> instead of <kbd>Ctrl</kbd>.
 | Key | What it does |
 |---|---|
 | <kbd>Print Screen</kbd> (Mac: <kbd>⇧</kbd><kbd>⌘</kbd><kbd>2</kbd>) | Take a screenshot of the monitor with the mouse |
+| <kbd>Ctrl</kbd>+<kbd>Print Screen</kbd> (Mac: <kbd>⌥</kbd><kbd>⇧</kbd><kbd>⌘</kbd><kbd>2</kbd>) | Copy the whole monitor at once |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Print Screen</kbd> (Mac: <kbd>⌃</kbd><kbd>⇧</kbd><kbd>⌘</kbd><kbd>2</kbd>) | Copy all monitors in one picture |
 | <kbd>Ctrl</kbd>+<kbd>A</kbd> | Select the whole monitor |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> or <kbd>Enter</kbd> | Copy and close |
-| <kbd>Ctrl</kbd>+<kbd>S</kbd> | Save as PNG or JPEG |
+| <kbd>Ctrl</kbd>+<kbd>S</kbd> | Save to a file, the format is chosen there |
 | <kbd>Ctrl</kbd>+<kbd>P</kbd> | Pin to screen |
 | <kbd>Ctrl</kbd>+<kbd>T</kbd> | Copy text from the selected area |
 | <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> | Undo / redo |
-| <kbd>1</kbd> … <kbd>9</kbd>, <kbd>0</kbd> | Move, pencil, line, arrow, rectangle, marker, text, step number, blur, eraser |
+| <kbd>1</kbd> … <kbd>9</kbd>, <kbd>0</kbd> | Pointer, pencil, line, arrow, rectangle, marker, text, step number, blur, eraser |
 | <kbd>I</kbd> | Color picker |
 | <kbd>H</kbd> | History (before you select an area) |
 | Mouse wheel | Line thickness |
 | <kbd>Esc</kbd> | Close |
 
-On a pinned screenshot: drag to move, wheel to resize, double-click or <kbd>Esc</kbd> to close, right-click for more.
+The first three keys can be changed: on Windows in the settings, on macOS and Linux in the icon menu.
+
+**To change something you have drawn,** press <kbd>1</kbd> or click the right mouse button, then click the object. Drag it to move it, pull its points to resize it (<kbd>Shift</kbd> keeps the shape), choose another color or thickness. The arrow keys move it exactly, <kbd>Delete</kbd> removes it.
+
+**On a pinned screenshot,** drag the middle to move it, an edge or a corner to resize it, or use the wheel. A double click brings back the original size, the cross or <kbd>Esc</kbd> closes it, and a right click offers more.
 
 ## Privacy
 
 No account, no uploads, no statistics. NitSnap goes to the internet in one case only: on Windows, when you press **Download** next to a language in the settings, it gets that file from the [Tesseract project](https://github.com/tesseract-ocr/tessdata_fast) on GitHub and checks it before use. Text is always recognized on your computer. The last 20 screenshots are kept on your computer: in `%LOCALAPPDATA%\NitSnap\history` on Windows, `~/Library/Application Support/NitSnap/history` on macOS, `~/.local/share/NitSnap/history` on Linux. You can clear them in the history window, or turn the history off (on Windows in the settings, on macOS and Linux in the icon menu).
+
+Every screenshot that you copy or pin is also saved to `Pictures/NitSnap`, and **these files stay until you delete them yourself**. If a cloud service synchronizes your pictures folder, they get there too. You can choose another folder or turn this off in the same place.
 
 ## Good to know
 
@@ -186,4 +198,8 @@ Found a bug or have an idea? [Open an issue](https://github.com/americal/NitSnap
 
 ## Author and license
 
-Made by **Michael Shapar**. [MIT license](LICENSE): use it, change it, share it. The Windows installer also contains Tesseract (Apache License 2.0) and the libraries Leptonica, libpng and zlib. Their licenses are in `Licenses.txt` next to the program.
+NitSnap, © 2026 **Michael Shapar**.
+
+NitSnap is free software: you can use it, change it and share it under the terms of [version 3 of the GNU General Public License](LICENSE). If you share a changed version, share its source code under the same license. The program comes without any warranty. Versions up to 1.2.0 were released under the MIT license.
+
+The packages also contain other free software: Tesseract (Apache License 2.0), Leptonica, libpng and zlib on Windows, and .NET, Avalonia and Skia on macOS and Linux. Their licenses are in `Licenses.txt` next to the program.
