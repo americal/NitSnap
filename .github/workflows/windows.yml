@@ -3,6 +3,7 @@ name: Windows
 
 on:
   push:
+    branches: ['**'] # not for tags: publishing a release makes one, and that run would cancel the release
     paths: ['src/**', 'setup/**', 'ocr/**', 'assets/**', 'build.ps1', '.github/workflows/windows.yml']
   release:
     types: [published]

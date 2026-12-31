@@ -3,6 +3,7 @@ name: macOS and Linux
 
 on:
   push:
+    branches: ['**'] # not for tags: publishing a release makes one, and that run would cancel the release
     paths: ['desktop/**', '.github/workflows/desktop.yml']
   release:
     types: [published]
