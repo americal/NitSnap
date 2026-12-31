@@ -11,6 +11,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
 jobs:
   linux:
     runs-on: ubuntu-24.04
@@ -62,6 +66,7 @@ jobs:
           sudo apt-get install -yq --no-install-recommends imagemagick fonts-dejavu-core
           for s in linux mac; do
             t=tests/$s-test; [ -d $t ] || continue
+            find $t -size -100c -delete
             montage -label '%f' $t/[0-9]*.png $(ls $t/clipboard.png $t/ui/text.png $t/ui/overlay-1x.png $t/ui/typing-1x.png $t/ui/picker-1x.png 2>/dev/null) -tile 2x -geometry '1100x620>+8+8' $s.png
           done
           ls -l *.png
