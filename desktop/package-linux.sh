@@ -49,7 +49,7 @@ cat > "$root/DEBIAN/control" <<EOF
 Package: nitsnap
 Version: $version
 Architecture: $deb
-Maintainer: americal <46448642+americal@users.noreply.github.com>
+Maintainer: Michael Shapar <46448642+americal@users.noreply.github.com>
 Section: utils
 Priority: optional
 Installed-Size: $(du -sk "$root/opt" | cut -f1)

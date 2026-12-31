@@ -14,6 +14,12 @@ EOF
 pixel() { convert "$1" -alpha off -depth 8 -format "#%[hex:p{$2}]" info: 2>/dev/null; }
 size() { identify -format '%wx%h' "$1" 2>/dev/null; }
 
+owner() { python3 - <<'EOF'
+import ctypes as c
+x = c.CDLL("libX11.so.6"); x.XOpenDisplay.restype = c.c_void_p; x.XInternAtom.restype = x.XGetSelectionOwner.restype = c.c_ulong
+d = c.c_void_p(x.XOpenDisplay(None)); print("clipboard owner:", hex(x.XGetSelectionOwner(d, c.c_ulong(x.XInternAtom(d, b"CLIPBOARD", 0)))))
+EOF
+}
 export DISPLAY=:99 LANG=C.UTF-8; unset WAYLAND_DISPLAY
 Xvfb :99 -screen 0 1600x900x24 >/dev/null 2>&1 & sleep 2
 # This window manager takes Print Screen for itself, as many desktops do.
@@ -46,6 +52,7 @@ import -window root "$res/3-drawing.png"
 near "the selection is bright" "$(pixel "$res/3-drawing.png" 450,450)" '#3366cc'
 near "the rectangle is red" "$(pixel "$res/3-drawing.png" 600,260)" '#ff3b30'
 xdotool key ctrl+c; sleep 2
+owner; echo "formats: $(timeout 10 xclip -selection clipboard -t TARGETS -o 2>&1 | tr '\n' ' ')"
 timeout 10 xclip -selection clipboard -t image/png -o > "$res/clipboard.png"
 check "copied size" "$(size "$res/clipboard.png")" 600x300
 near "copied color" "$(pixel "$res/clipboard.png" 50,250)" '#3366cc'
