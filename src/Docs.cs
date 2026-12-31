@@ -133,7 +133,7 @@ static class Docs
     /// The client area of a window in a simple frame on the wallpaper.
     static Bitmap Framed(Form f, int w, int h)
     {
-        f.StartPosition = FormStartPosition.Manual; f.Location = new Point(-9000, -9000); f.Show(); Driver.Pump(300);
+        f.StartPosition = FormStartPosition.Manual; f.Location = new Point(-9000, -9000); f.Show(); Driver.Pump(f is HistoryWindow ? 1500 : 300);
         using var all = Driver.Snap(f);
         var o = f.PointToScreen(Point.Empty); var cr = new Rectangle(o.X - f.Left, o.Y - f.Top, f.ClientSize.Width, f.ClientSize.Height);
         var bmp = new Bitmap(w, h, PixelFormat.Format24bppRgb);

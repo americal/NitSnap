@@ -1,8 +1,5 @@
-using System.Diagnostics;
-using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
-using System.Text;
 
 namespace NitSnap;
 
@@ -12,20 +9,28 @@ static class Output
     public const int Keep = 20;
     public static readonly string HistoryDir = Path.Combine(Program.DataDir, "history");
 
-    public static bool Copy(IWin32Window owner, Bitmap bmp)
+    static MemoryStream Png(Bitmap b) { var m = new MemoryStream(); b.Save(m, ImageFormat.Png); return m; }
+    public static bool Copy(IWin32Window owner, Bitmap bmp) { using var png = Png(bmp); return Copy(owner, bmp, png); }
+    static bool Copy(IWin32Window owner, Bitmap bmp, MemoryStream png)
     {
-        using var png = new MemoryStream();
-        bmp.Save(png, ImageFormat.Png);
         var data = new DataObject();
         data.SetData(DataFormats.Bitmap, true, bmp);
         data.SetData("PNG", false, png);
-        try { Clipboard.SetDataObject(data, true, 10, 100); return true; }
-        catch (ExternalException ex)
+        while (true)
         {
-            Program.Log("clipboard: " + ex.Message);
-            MessageBox.Show(owner, L.T("The clipboard is used by another program. Please try again.", "Буфер обмена занят другой программой. Попробуйте ещё раз."), L.T("Screenshot", "Скриншот"));
-            return false;
+            try { Clipboard.SetDataObject(data, true, 10, 100); return true; }
+            catch (ExternalException ex)
+            {
+                Program.Log("clipboard: " + ex.Message);
+                var again = L.T("The clipboard is used by another program. Try again?", "Буфер обмена занят другой программой. Попробовать ещё раз?");
+                if (MessageBox.Show(owner, again, "NitSnap", MessageBoxButtons.RetryCancel) != DialogResult.Retry) return false;
+            }
         }
+    }
+    /// The picture is packed once for the clipboard and the history.
+    public static void CopyAndRemember(Bitmap bmp)
+    {
+        using var png = Png(bmp); Copy(null, bmp, png); Remember(png);
     }
 
     public static bool SaveAs(IWin32Window owner, Bitmap bmp)
@@ -57,13 +62,14 @@ static class Output
     {
         try { return Directory.GetFiles(HistoryDir, "*.png").OrderByDescending(f => f).ToArray(); } catch { return Array.Empty<string>(); }
     }
-    public static void Remember(Bitmap bmp)
+    public static void Remember(Bitmap bmp) { if (!Program.Settings.KeepHistory || SelfTest.Active) return; using var png = Png(bmp); Remember(png); }
+    static void Remember(MemoryStream png)
     {
         if (!Program.Settings.KeepHistory || SelfTest.Active) return;
         try
         {
             Directory.CreateDirectory(HistoryDir);
-            bmp.Save(Path.Combine(HistoryDir, $"{DateTime.Now:yyyy-MM-dd HH-mm-ss-fff}.png"), ImageFormat.Png);
+            using (var f = File.Create(Path.Combine(HistoryDir, $"{DateTime.Now:yyyy-MM-dd HH-mm-ss-fff}.png"))) png.WriteTo(f);
             foreach (var old in History().Skip(Keep)) File.Delete(old);
         }
         catch (Exception ex) { Program.Log("history: " + ex.Message); }
@@ -72,42 +78,5 @@ static class Output
     {
         using var ms = new MemoryStream(File.ReadAllBytes(file)); using var b = new Bitmap(ms);
         return b.Clone(new Rectangle(Point.Empty, b.Size), PixelFormat.Format24bppRgb);
-    }
-}
-
-/// Text recognition through NitSnap.Ocr.exe (the engine built into Windows, offline).
-static class Ocr
-{
-    public static async Task<string> Read(Bitmap src)
-    {
-        // Small screen text is recognized much better when enlarged.
-        int k = Math.Max(src.Width, src.Height) * 2 <= 5000 ? 2 : 1, m = 20;
-        using var ms = new MemoryStream();
-        using (var big = new Bitmap(src.Width * k + 2 * m, src.Height * k + 2 * m, PixelFormat.Format24bppRgb))
-        {
-            using (var g = Graphics.FromImage(big))
-            {
-                g.Clear(src.GetPixel(0, 0)); g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                g.DrawImage(src, new Rectangle(m, m, src.Width * k, src.Height * k), new Rectangle(Point.Empty, src.Size), GraphicsUnit.Pixel);
-            }
-            big.Save(ms, ImageFormat.Png);
-        }
-        using var p = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "NitSnap.Ocr.exe"))
-        {
-            UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
-        });
-        var text = p.StandardOutput.ReadToEndAsync(); var err = p.StandardError.ReadToEndAsync();
-        var send = Task.Run(() => { var i = p.StandardInput.BaseStream; ms.WriteTo(i); i.Close(); });
-        var all = Task.WhenAll(send, text, err);
-        if (await Task.WhenAny(all, Task.Delay(20000)) != all)
-        {
-            try { p.Kill(); } catch (InvalidOperationException) { }
-            throw new TimeoutException(L.T("text recognition did not answer in 20 seconds", "распознавание не ответило за 20 секунд"));
-        }
-        await all;
-        p.WaitForExit();
-        if (p.ExitCode != 0) throw new InvalidOperationException(err.Result);
-        return text.Result.Trim();
     }
 }

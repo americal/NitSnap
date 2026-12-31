@@ -138,22 +138,101 @@ static class SelfTest
         d.Key(Keys.Escape);
         Expect("Esc closes", f.Visible, false);
 
-        using (var page = new Bitmap(700, 160))
-        {
-            using (var g = Graphics.FromImage(page))
-            {
-                g.Clear(Color.White); using var font = new Font("Segoe UI", 15, GraphicsUnit.Pixel);
-                g.DrawString("Copy the selected area, price 249.90\nMail: user@example.com, order 4512", font, Brushes.Black, 20, 20);
-            }
-            var task = Task.Run(() => Ocr.Read(page)); while (!task.IsCompleted) Driver.Pump(20);
-            log.AppendLine("text recognition:\r\n" + task.Result);
-            ok &= task.Result.Contains("selected area") && task.Result.Contains("249.90");
-        }
+        ok &= Repaint(dir, log);
         using (var pw = new PinWindow(new Bitmap(500, 300), new Point(-9000, -9000)))
         {
             pw.Show(); Driver.Send(pw.Handle, 0x20A, 120 << 16, 0, 0);
             Expect("the wheel enlarges a pinned shot", pw.Width, 550);
         }
+
+        Program.Settings = new Settings(); Languages.UserDir = Path.Combine(dir, "tessdata");
+        foreach (var lang in new[] { "en", "ru" })
+        {
+            L.Use(lang);
+            using var s = new SettingsWindow(null) { StartPosition = FormStartPosition.Manual, Location = new Point(-9000, -9000) }; s.Show(); Driver.Pump(200);
+            using (var p = Driver.Snap(s)) p.Save(Path.Combine(dir, $"settings-{lang}.png"), ImageFormat.Png);
+            using var a = new AboutWindow { StartPosition = FormStartPosition.Manual, Location = new Point(-9000, -9000) }; a.Show(); Driver.Pump(200);
+            using (var p = Driver.Snap(a)) p.Save(Path.Combine(dir, $"about-{lang}.png"), ImageFormat.Png);
+        }
+        Text(dir, log, Expect);
         return ok;
+    }
+
+    /// The window repaints only what changed. After every step of a random session the picture must be the same as after a full repaint.
+    static bool Repaint(string dir, StringBuilder log)
+    {
+        const int W = 1100, H = 700; int bad = 0, steps = 0, pressed = 0;
+        for (int seed = 1; seed <= 8; seed++)
+        {
+            var rnd = new Random(seed);
+            var bg = new Bitmap(W, H, PixelFormat.Format32bppPArgb);
+            using (var g = Graphics.FromImage(bg)) { g.Clear(Color.LightSteelBlue); for (int i = 0; i < 60; i++) { using var b = new SolidBrush(Color.FromArgb(rnd.Next(256), rnd.Next(256), rnd.Next(256))); g.FillRectangle(b, rnd.Next(W), rnd.Next(H), 90, 40); } }
+            using var f = new Overlay(new Rectangle(-9000, -9000, W, H), bg); var d = new Driver(f);
+            void Check(string what)
+            {
+                steps++; if (f.Dragging) pressed++; int n = f.Stale(); if (n == 0) return;
+                if (bad++ < 5) log.AppendLine($"     seed {seed}, step {steps}: {n} pixels differ after {what}");
+            }
+            Point Any() => new(rnd.Next(W), rnd.Next(H));
+            Check("start"); d.Key(Keys.I); d.Move(Any()); Check("picker"); d.Move(Any()); Check("picker moves"); d.Key(Keys.I); Check("picker off");
+            void Mouse(string what, Point a, Point b, int n)
+            {
+                Driver.Send(f.Handle, 0x200, 0, a.X, a.Y); Check(what + ", hover"); if (f.OnBar(a)) return; // the buttons open dialogs
+                Driver.Send(f.Handle, 0x201, 1, a.X, a.Y); Check(what + ", press");
+                for (int i = 1; i <= n; i++) { Driver.Send(f.Handle, 0x200, 1, a.X + (b.X - a.X) * i / n + rnd.Next(-9, 10), a.Y + (b.Y - a.Y) * i / n + rnd.Next(-9, 10)); Check(what + ", motion"); if (rnd.Next(5) == 0) { Driver.Send(f.Handle, 0x20A, (rnd.Next(2) == 0 ? 120 : -120) << 16, 0, 0); Check(what + ", wheel"); } }
+                Driver.Send(f.Handle, 0x202, 0, b.X, b.Y); Check(what + ", release");
+            }
+            Mouse("select", new Point(150, 120), new Point(800, 500), 5);
+            Mouse("resize", new Point(800, 500), new Point(700 + rnd.Next(300), 380 + rnd.Next(250)), 4);
+            for (int i = 0; i < 26; i++)
+            {
+                var t = (Tool)rnd.Next(0, 11); d.Key(t == NitSnap.Tool.Picker ? Keys.I : Keys.D0 + ((int)t + 1) % 10); Check($"{t} on");
+                if (t != NitSnap.Tool.Picker) Mouse(t.ToString(), new Point(rnd.Next(160, 700), rnd.Next(130, 380)), Any(), 4);
+                if (t == NitSnap.Tool.Text) foreach (char c in "Ab Яj\r12") { d.Type(c.ToString()); Check("typing"); }
+                if (rnd.Next(3) == 0) { d.Key(Keys.Control | Keys.Z); Check("undo"); }
+                if (rnd.Next(5) == 0) { d.Key(Keys.Control | Keys.Y); Check("redo"); }
+            }
+            f.Close();
+        }
+        log.AppendLine($"{(bad == 0 && pressed > 40 ? "ok  " : "FAIL")} partial repaint: {steps} steps, {pressed} with a pressed button, {bad} wrong"); return bad == 0 && pressed > 40;
+    }
+    /// Reads text in several languages; one of them is downloaded, used and removed as a person would do it in the settings.
+    static void Text(string dir, StringBuilder log, Action<string, object, object> expect)
+    {
+        T Wait<T>(Task<T> t) { while (!t.IsCompleted) Driver.Pump(20); return t.GetAwaiter().GetResult(); }
+        string Read(string text, int px, params string[] ids)
+        {
+            using var page = new Bitmap(760, 40 + text.Split('\n').Length * px * 2);
+            using (var g = Graphics.FromImage(page))
+            {
+                g.Clear(Color.White); using var font = new Font("Segoe UI", px, GraphicsUnit.Pixel);
+                g.DrawString(text, font, Brushes.Black, 20, 20);
+            }
+            var sw = Stopwatch.StartNew(); var got = Wait(Ocr.Read(page, ids.Select(id => Languages.All.First(l => l.Id == id)).ToArray()));
+            log.AppendLine($"text recognition, {string.Join("+", ids)}, {px} px, {sw.ElapsedMilliseconds} ms:\r\n{got}"); return got;
+        }
+        expect("three languages are built in", string.Join(" ", Languages.All.Where(l => l.BuiltIn).Select(l => l.Id)), "rus eng heb");
+        foreach (var l in Languages.All.Where(l => l.BuiltIn)) expect($"{l.Id} is the right file", Languages.Matches(Path.Combine(Languages.BuiltInDir, l.Id + ".traineddata"), l), true);
+        foreach (int px in new[] { 12, 15, 20 })
+        {
+            var t = Read("Copy the selected area, price 249.90\nMail: user@example.com, order 4512\nСнимок экрана готов, сумма 312 480 ₽\nНастройки и история программы NitSnap", px, "eng", "rus");
+            expect($"English, {px} px", t.Contains("Copy the selected area, price 249.90"), true);
+            expect($"Russian, {px} px", t.Contains("Снимок экрана готов"), true);
+        }
+        expect("Hebrew", Read("שלום עולם\nצילום מסך חדש", 18, "heb").Contains("שלום עולם"), true);
+        expect("Hebrew with English and Russian", Read("צילום מסך חדש\nNew screenshot\nНовый снимок", 18, "eng", "rus", "heb").Contains("New screenshot"), true);
+
+        using var s = new SettingsWindow(null) { StartPosition = FormStartPosition.Manual, Location = new Point(-9000, -9000) }; s.Show();
+        var de = Languages.All.First(l => l.Id == "deu");
+        var task = s.Fetch(de); bool pictured = false;
+        while (!task.IsCompleted) { Driver.Pump(10); if (!pictured) { pictured = true; using var p = Driver.Snap(s); p.Save(Path.Combine(dir, "settings-loading.png"), ImageFormat.Png); } }
+        expect("German is downloaded", de.Downloaded, true);
+        expect("German is turned on", Languages.Chosen.Contains(de), true);
+        using (var p = Driver.Snap(s)) p.Save(Path.Combine(dir, "settings-loaded.png"), ImageFormat.Png);
+        expect("German", Read("Größe ändern, Übersicht öffnen", 18, "deu", "eng").Contains("Größe ändern"), true);
+        Languages.Remove(de); expect("German is removed", de.Ready || Languages.Chosen.Contains(de), false);
+        foreach (var l in Languages.All.Where(l => !l.BuiltIn)) { Wait(Task.Run(async () => { await Languages.Download(l, _ => { }, CancellationToken.None); return 0; })); expect($"{l.Id} can be downloaded", l.Downloaded, true); }
+        var cn = Read("屏幕截图已复制", 24, "chi_sim"); expect("Chinese has no spaces", cn.Contains(" "), false);
+        Directory.Delete(Languages.UserDir, true);
     }
 }
