@@ -44,7 +44,7 @@ if (-not (Test-Path $done)) {
     $p = (Get-ChildItem (Join-Path $lib 'lib') -Filter 'libpng*.lib' | Select-Object -First 1).FullName
     $popt = "-DPNG_LIBRARY=$p", "-DPNG_PNG_INCLUDE_DIR=$(Join-Path $lib 'include')"
     # The program sends PNG pictures only, so no other format is built in.
-    Install-Source leptonica (@('-DSTRICT_CONF=ON', '-DENABLE_GIF=OFF', '-DENABLE_JPEG=OFF', '-DENABLE_TIFF=OFF', '-DENABLE_WEBP=OFF', '-DENABLE_OPENJPEG=OFF') + $zopt + $popt)
+    Install-Source leptonica (@('-DSW_BUILD=OFF', '-DSTRICT_CONF=ON', '-DENABLE_GIF=OFF', '-DENABLE_JPEG=OFF', '-DENABLE_TIFF=OFF', '-DENABLE_WEBP=OFF', '-DENABLE_OPENJPEG=OFF') + $zopt + $popt)
     Install-Source tesseract (@('-DBUILD_TRAINING_TOOLS=OFF', '-DGRAPHICS_DISABLED=ON', '-DDISABLED_LEGACY_ENGINE=ON', '-DDISABLE_ARCHIVE=ON', '-DDISABLE_CURL=ON', '-DDISABLE_TIFF=ON',
         '-DINSTALL_CONFIGS=OFF', '-DENABLE_CCACHE=OFF', '-DWIN32_MT_BUILD=ON') + $zopt + $popt)
     $text = foreach ($n in $sources.Keys) {
