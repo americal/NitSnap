@@ -11,41 +11,30 @@ class Shape
     public Tool Tool; public Color Color; public float Width;
     public List<Point> P = new(); public string Text = "";
     public int Number;      // step number
-    public Bitmap Patch;    // blurred part of the screenshot
+    public Bitmap Blurred;  // the blurred screenshot, the frame shows a part of it
 
     float StepR => 11 + Width * 1.5f;
 
-    /// Strong blur: large averaged cells plus random noise, which makes it hard to guess the text from the cells.
-    public void MakePatch(Bitmap shot)
-    {
-        var r = Rectangle.Intersect(Overlay.Norm(P[0], P[P.Count - 1]), new Rectangle(Point.Empty, shot.Size));
-        Patch?.Dispose(); Patch = null;
-        if (r.Width < 2 || r.Height < 2) return;
-        const int cell = 16;
-        int w = Math.Max(1, (r.Width + cell - 1) / cell), h = Math.Max(1, (r.Height + cell - 1) / cell);
-        using var small = new Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
-        using var tile = new System.Drawing.Imaging.ImageAttributes(); tile.SetWrapMode(WrapMode.TileFlipXY);
-        using (var g = Graphics.FromImage(small))
-        {
-            g.InterpolationMode = InterpolationMode.HighQualityBilinear; g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            g.DrawImage(shot, new Rectangle(0, 0, w, h), r.X, r.Y, r.Width, r.Height, GraphicsUnit.Pixel, tile);
-        }
-        for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++)
-            {
-                var c = small.GetPixel(x, y); int n = U.Rnd.Next(-9, 10);
-                small.SetPixel(x, y, Color.FromArgb(U.Clamp(c.R + n, 0, 255), U.Clamp(c.G + n, 0, 255), U.Clamp(c.B + n, 0, 255)));
-            }
-        Patch = new Bitmap(r.Width, r.Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
-        using (var g = Graphics.FromImage(Patch))
-        {
-            g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            g.DrawImage(small, new Rectangle(0, 0, r.Width, r.Height), 0, 0, w, h, GraphicsUnit.Pixel, tile);
-        }
-    }
-
     float Stroke => Tool == Tool.Marker ? Width * 4 + 8 : Width;
     Font MakeFont() => new("Segoe UI", 12 + Width * 3, FontStyle.Bold, GraphicsUnit.Pixel);
+
+    /// The largest area the object can cover on the screen.
+    public Rectangle Area
+    {
+        get
+        {
+            if (Tool == Tool.Text) return Rectangle.Inflate(Rectangle.Ceiling(TextBox(Text)), 8 + (int)Width, 6);
+            return Around(0);
+        }
+    }
+    /// The area of the points from number "first" to the last one.
+    public Rectangle Around(int first)
+    {
+        int l = int.MaxValue, t = l, r = int.MinValue, b = r;
+        for (int i = first; i < P.Count; i++) { l = Math.Min(l, P[i].X); t = Math.Min(t, P[i].Y); r = Math.Max(r, P[i].X); b = Math.Max(b, P[i].Y); }
+        int m = 4 + (int)(Tool switch { Tool.Pencil or Tool.Marker or Tool.Line or Tool.Rect => Stroke / 2, Tool.Step => StepR, Tool.Blur => 0, _ => 10 + Width * 3 });
+        return Rectangle.FromLTRB(l - m, t - m, r + m, b + m);
+    }
 
     public RectangleF TextBox(string text)
     {
@@ -82,7 +71,8 @@ class Shape
         return Math.Sqrt(Math.Pow(p.X - a.X - t * dx, 2) + Math.Pow(p.Y - a.Y - t * dy, 2));
     }
 
-    public void Draw(Graphics g, bool faded = false)
+    /// "only" limits the work for long pencil lines: parts far from it are skipped.
+    public void Draw(Graphics g, bool faded = false, Rectangle? only = null)
     {
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
@@ -95,7 +85,8 @@ class Shape
         {
             case Tool.Pencil:
             case Tool.Marker:
-                if (P.Count > 1) g.DrawLines(pen, P.ToArray());
+                if (P.Count > 1 && only is { } near) using (var path = Near(Rectangle.Inflate(near, (int)w + 4, (int)w + 4))) g.DrawPath(pen, path);
+                else if (P.Count > 1) g.DrawLines(pen, P.ToArray());
                 else g.FillEllipse(br, a.X - w / 2, a.Y - w / 2, w, w);
                 break;
             case Tool.Line: g.DrawLine(pen, a, b); break;
@@ -113,7 +104,7 @@ class Shape
             case Tool.Rect: g.DrawRectangle(pen, Overlay.Norm(a, b)); break;
             case Tool.Blur:
                 var box = Overlay.Norm(a, b);
-                if (Patch != null) g.DrawImage(Patch, new Rectangle(box.Location, Patch.Size), 0, 0, Patch.Width, Patch.Height, GraphicsUnit.Pixel);
+                if (Blurred != null) { if (only is { } o) box.Intersect(o); if (box.Width > 0 && box.Height > 0) g.DrawImage(Blurred, box, box, GraphicsUnit.Pixel); }
                 if (faded) using (var veil = new SolidBrush(Color.FromArgb(120, 255, 255, 255))) g.FillRectangle(veil, box);
                 break;
             case Tool.Step:
@@ -129,5 +120,19 @@ class Shape
                 using (var f = MakeFont()) g.DrawString(Text, f, br, a.X, a.Y, StringFormat.GenericTypographic);
                 break;
         }
+    }
+
+    /// The pieces of the line that touch r.
+    GraphicsPath Near(Rectangle r)
+    {
+        var path = new GraphicsPath(); int start = -1;
+        for (int i = 1; i <= P.Count; i++)
+        {
+            bool touches = i < P.Count && Math.Max(P[i].X, P[i - 1].X) >= r.Left && Math.Min(P[i].X, P[i - 1].X) <= r.Right && Math.Max(P[i].Y, P[i - 1].Y) >= r.Top && Math.Min(P[i].Y, P[i - 1].Y) <= r.Bottom;
+            if (touches) { if (start < 0) start = i - 1; continue; }
+            if (start < 0) continue;
+            path.StartFigure(); path.AddLines(P.GetRange(start, i - start).ToArray()); start = -1;
+        }
+        return path;
     }
 }

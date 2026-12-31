@@ -195,9 +195,8 @@ static unsafe class Capture
     {
         LastInfo = $"HDR, SDR white {whiteNits:0} nits";
         float k = 80f / whiteNits;
-        var lin = new float[65536];
-        var enc = new byte[65536];
-        for (int i = 0; i < 65536; i++)
+        var lin = linear; var enc = encoded; // the same until the brightness setting changes
+        if (tableFor != whiteNits) for (int i = 0; i < 65536; i++)
         {
             float v = U.Half((ushort)i) * k;
             if (!(v > 0)) v = 0;
@@ -205,6 +204,7 @@ static unsafe class Capture
             lin[i] = v;
             enc[i] = Encode(v);
         }
+        tableFor = whiteNits;
         var bmp = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
         var d = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format32bppPArgb);
         int any = 0;
@@ -235,6 +235,7 @@ static unsafe class Capture
         return bmp;
     }
 
+    static readonly float[] linear = new float[65536]; static readonly byte[] encoded = new byte[65536]; static float tableFor;
     static byte Encode(float v)
     {
         if (v >= 1) return 255;

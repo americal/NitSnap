@@ -13,6 +13,15 @@ static class Theme
     public static void DarkTitle(Form f) { int on = 1; DwmSetWindowAttribute(f.Handle, 20, ref on, 4); }
     public static void RoundCorners(IntPtr h) { int round = 2; DwmSetWindowAttribute(h, 33, ref round, 4); }
 
+    [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)] static extern int SetWindowTheme(IntPtr h, string app, string ids);
+    [DllImport("uxtheme.dll", EntryPoint = "#135")] static extern int SetPreferredAppMode(int mode);
+    /// Dark scroll bars. Windows has no documented way, so a failure is not an error.
+    public static void DarkScroll(Control c)
+    {
+        void Set() { try { if (Environment.OSVersion.Version.Build >= 18362) SetPreferredAppMode(2); SetWindowTheme(c.Handle, "DarkMode_Explorer", null); } catch (EntryPointNotFoundException) { } }
+        if (c.IsHandleCreated) Set(); else c.HandleCreated += (_, _) => Set();
+    }
+
     class Colors : ProfessionalColorTable
     {
         public override Color ToolStripDropDownBackground => Back;
@@ -44,7 +53,7 @@ static class Theme
 /// A screenshot pinned above other windows: drag to move, wheel to resize, double-click to close.
 class PinWindow : Form
 {
-    readonly Bitmap img; float zoom = 1; Point grab; bool hot;
+    readonly Bitmap img; float zoom = 1; Point grab; bool hot, rough; readonly System.Windows.Forms.Timer settle = new() { Interval = 160 }; // rough while the wheel turns, fine after it stops
     Rectangle X_ => new(ClientSize.Width - 30, 6, 24, 24);
     public PinWindow(Bitmap img, Point at)
     {
@@ -57,14 +66,14 @@ class PinWindow : Form
         m.Items.Add(L.T("Original size", "Исходный размер"), null, (_, _) => Zoom(1, new Point(Width / 2, Height / 2)));
         m.Items.Add(new ToolStripSeparator());
         m.Items.Add(L.T("Close", "Закрыть"), null, (_, _) => Close());
-        ContextMenuStrip = m;
+        ContextMenuStrip = m; settle.Tick += (_, _) => { settle.Stop(); rough = false; Invalidate(); };
     }
     protected override void OnShown(EventArgs e) { base.OnShown(e); Theme.RoundCorners(Handle); }
     protected override void OnDpiChanged(DpiChangedEventArgs e) { e.Cancel = true; }
     void Zoom(float z, Point at)
     {
         z = U.Clamp(z, Math.Min(1, 60f / Math.Min(img.Width, img.Height)), 4);
-        float k = z / zoom; zoom = z;
+        float k = z / zoom; zoom = z; rough = true; settle.Stop(); settle.Start();
         Bounds = new Rectangle(Left + (int)(at.X - at.X * k), Top + (int)(at.Y - at.Y * k), Math.Max(20, (int)Math.Round(img.Width * z)), Math.Max(20, (int)Math.Round(img.Height * z)));
         Invalidate();
     }
@@ -83,16 +92,17 @@ class PinWindow : Form
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
-        g.InterpolationMode = zoom == 1 ? InterpolationMode.NearestNeighbor : InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.Half;
+        g.InterpolationMode = zoom == 1 ? InterpolationMode.NearestNeighbor : rough || Program.Light ? InterpolationMode.Low : InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.Half;
+        g.CompositingMode = CompositingMode.SourceCopy;
         g.DrawImage(img, ClientRectangle, new Rectangle(Point.Empty, img.Size), GraphicsUnit.Pixel);
         if (!hot) return;
-        g.PixelOffsetMode = PixelOffsetMode.Default;
+        g.PixelOffsetMode = PixelOffsetMode.Default; g.CompositingMode = CompositingMode.SourceOver;
         using var edge = new Pen(Theme.Accent, 2); g.DrawRectangle(edge, 1, 1, ClientSize.Width - 2, ClientSize.Height - 2);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         using var b = new SolidBrush(Color.FromArgb(220, Theme.Back)); g.FillEllipse(b, X_);
         using var p = new Pen(Color.White, 2); var r = Rectangle.Inflate(X_, -8, -8); g.DrawLine(p, r.Left, r.Top, r.Right, r.Bottom); g.DrawLine(p, r.Right, r.Top, r.Left, r.Bottom);
     }
-    protected override void Dispose(bool d) { if (d) img.Dispose(); base.Dispose(d); }
+    protected override void Dispose(bool d) { if (d) { settle.Dispose(); img.Dispose(); } base.Dispose(d); }
 }
 
 /// Recognized text: already on the clipboard, but it can be edited and copied again.
@@ -137,7 +147,7 @@ class HistoryWindow : Form
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics; g.Clear(hot ? Theme.Hot : Theme.Card);
-            g.DrawImage(Img, (Width - Img.Width) / 2, 8 + (132 - Img.Height) / 2, Img.Width, Img.Height);
+            if (Img != null) g.DrawImage(Img, (Width - Img.Width) / 2, 8 + (132 - Img.Height) / 2, Img.Width, Img.Height);
             TextRenderer.DrawText(g, Caption, Font, new Rectangle(0, 144, Width, 28), hot ? Theme.Ink : Theme.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             if (hot) { using var p = new Pen(Theme.Accent, 2); g.DrawRectangle(p, 1, 1, Width - 2, Height - 2); }
         }
@@ -157,30 +167,42 @@ class HistoryWindow : Form
             foreach (var f in Output.History()) try { File.Delete(f); } catch (IOException) { }
             Reload();
         }));
-        Controls.Add(list); Controls.Add(note); Controls.Add(bar);
+        Controls.Add(list); Controls.Add(note); Controls.Add(bar); Theme.DarkScroll(list);
         KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) Close(); };
         Shown += (_, _) => { if (!SelfTest.Active) Activate(); Reload(); };
     }
     protected override bool ShowWithoutActivation => SelfTest.Active;
     protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Theme.DarkTitle(this); }
 
+    int turn;
+    /// Small pictures are made in the background: the window opens at once and stays responsive.
+    static (Bitmap Img, string Caption) Small(string f)
+    {
+        using var b = Output.Load(f); float k = Math.Min(1, Math.Min(216f / b.Width, 132f / b.Height));
+        var th = new Bitmap(Math.Max(1, (int)(b.Width * k)), Math.Max(1, (int)(b.Height * k)));
+        using var g = Graphics.FromImage(th); g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.DrawImage(b, 0, 0, th.Width, th.Height);
+        return (th, $"{File.GetLastWriteTime(f):dd.MM HH:mm}   {b.Width} × {b.Height}");
+    }
+    async Task Fill(List<(string File, Thumb To)> all, int my)
+    {
+        foreach (var (f, to) in all)
+        {
+            Bitmap img = null; string caption = null;
+            try { (img, caption) = await Task.Run(() => Small(f)); } catch (Exception ex) { Program.Log("history: " + ex.Message); }
+            if (my != turn || IsDisposed || to.IsDisposed) { img?.Dispose(); if (my != turn || IsDisposed) return; continue; }
+            if (img == null) { to.Dispose(); continue; } // damaged file
+            to.Img = img; to.Caption = caption; to.Invalidate();
+        }
+    }
     void Reload()
     {
+        var all = new List<(string, Thumb)>(); turn++;
         foreach (Control c in list.Controls.Cast<Control>().ToArray()) c.Dispose();
         var files = source();
         note.Text = files.Length == 0 ? L.T("Your recent screenshots will appear here.", "Здесь появятся последние снимки.") : L.T($"Click a screenshot to copy it. The last {Output.Keep} are kept.", $"Щёлкните снимок, чтобы скопировать его. Хранятся последние {Output.Keep}.");
         foreach (var f in files)
         {
-            Bitmap th; string cap;
-            try
-            {
-                using var b = Output.Load(f); float k = Math.Min(1, Math.Min(216f / b.Width, 132f / b.Height));
-                th = new Bitmap(Math.Max(1, (int)(b.Width * k)), Math.Max(1, (int)(b.Height * k)));
-                using var g = Graphics.FromImage(th); g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.DrawImage(b, 0, 0, th.Width, th.Height);
-                cap = $"{File.GetLastWriteTime(f):dd.MM HH:mm}   {b.Width} × {b.Height}";
-            }
-            catch (Exception ex) { Program.Log("history: " + ex.Message); continue; }
-            var t = new Thumb { Img = th, Caption = cap };
+            var t = new Thumb { Caption = "" }; all.Add((f, t));
             t.MouseClick += (_, e) => { if (e.Button != MouseButtons.Left) return; using var b = Output.Load(f); if (Output.Copy(this, b)) Close(); };
             var m = Theme.Menu();
             m.Items.Add(L.T("Copy", "Копировать"), null, (_, _) => { using var b = Output.Load(f); Output.Copy(this, b); });
@@ -191,5 +213,6 @@ class HistoryWindow : Form
             t.ContextMenuStrip = m;
             list.Controls.Add(t);
         }
+        _ = Fill(all, turn);
     }
 }
