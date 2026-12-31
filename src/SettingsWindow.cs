@@ -183,7 +183,7 @@ class SettingsWindow : DarkForm
         {
             if (loading.TryGetValue(l.Id, out var now)) now.Stop.Cancel();
             else if (l.Downloaded) { try { Languages.Remove(l); } catch (Exception ex) { Program.Log("language: " + ex.Message); } Refresh_(); }
-            else _ = Load(l);
+            else _ = Fetch(l);
         });
         refresh.Add(() =>
         {
@@ -202,7 +202,7 @@ class SettingsWindow : DarkForm
     void Say(string text) { note.Text = text; note.ForeColor = Color.FromArgb(255, 179, 64); }
 
     /// Downloads a language and turns it on if there is room for it.
-    public async Task Load(Language l)
+    public async Task Fetch(Language l)
     {
         var stop = new CancellationTokenSource(); loading[l.Id] = (stop, 0); Refresh_(); string error = null;
         try

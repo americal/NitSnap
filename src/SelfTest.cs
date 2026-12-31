@@ -224,7 +224,7 @@ static class SelfTest
 
         using var s = new SettingsWindow(null) { StartPosition = FormStartPosition.Manual, Location = new Point(-9000, -9000) }; s.Show();
         var de = Languages.All.First(l => l.Id == "deu");
-        var task = s.Load(de); bool pictured = false;
+        var task = s.Fetch(de); bool pictured = false;
         while (!task.IsCompleted) { Driver.Pump(10); if (!pictured) { pictured = true; using var p = Driver.Snap(s); p.Save(Path.Combine(dir, "settings-loading.png"), ImageFormat.Png); } }
         expect("German is downloaded", de.Downloaded, true);
         expect("German is turned on", Languages.Chosen.Contains(de), true);
