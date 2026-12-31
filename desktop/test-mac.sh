@@ -15,17 +15,20 @@ echo "== real keys and mouse"
 swiftc desktop/test-input.swift -o /tmp/input || bad=1
 "$exe" --background > "$res/app.log" 2>&1 & pid=$!
 sleep 6; screencapture -x "$res/1-desktop.png"
-/tmp/input key 19 cmd shift; sleep 4; screencapture -x "$res/2-overlay.png"
+# The virtual Macs are slow, sometimes the first window needs six seconds: wait for it, not for a fixed time.
+windows() { grep -c ' window .* scale ' "$data/log.txt" 2>/dev/null; }
+shoot() { local n; n=$(windows); /tmp/input key 19 cmd shift; for i in $(seq 40); do [ "$(windows)" != "$n" ] && break; sleep .5; done; echo "the window came after about $((i / 2)) s"; sleep 3; }
+shoot; screencapture -x "$res/2-overlay.png"
 /tmp/input drag 200 200 700 500; sleep 1
 /tmp/input key 23; sleep .5; /tmp/input drag 260 260 420 360; sleep 1          # 5: rectangle
 /tmp/input key 26; sleep .5; /tmp/input click 460 300; sleep 1; /tmp/input text "Hello 123"; sleep 1   # 7: text
 screencapture -x "$res/3-drawing.png"
-osascript -e 'set the clipboard to "nothing"'; /tmp/input key 8 cmd; sleep 3
+osascript -e 'set the clipboard to "nothing"'; /tmp/input key 8 cmd; for i in $(seq 30); do osascript -e 'clipboard info' | grep -q -e PNGf -e TIFF && break; sleep .5; done; sleep 1
 osascript -e 'clipboard info' | tee "$res/clipboard.txt"
 grep -q -e PNGf -e TIFF "$res/clipboard.txt" && echo "ok   a picture is copied" || { echo "FAIL no picture on the clipboard"; bad=1; }
 osascript -e 'set f to open for access POSIX file "'"$res/clipboard.png"'" with write permission' -e 'write (the clipboard as «class PNGf») to f' -e 'close access f' || true
 screencapture -x "$res/4-after.png"
-/tmp/input key 19 cmd shift; sleep 3; /tmp/input drag 200 200 500 400; sleep 1; /tmp/input key 35 cmd; sleep 2; screencapture -x "$res/5-pin.png"   # P: pin
+shoot; /tmp/input drag 200 200 500 400; sleep 1; /tmp/input key 35 cmd; sleep 2; screencapture -x "$res/5-pin.png"   # P: pin
 pinned() { /tmp/input windows | grep -x -E '300x200|(39|40)[0-9]x2[0-9][0-9]' | head -1; }
 check "pinned size" "$(pinned)" 300x200
 /tmp/input drag 498 398 598 465; sleep 1; screencapture -x "$res/5-pin-bigger.png"; check "a corner enlarges it" "$(pinned)" 400x267
@@ -45,7 +48,7 @@ check "nobody else can open the folder" "$(stat -f %Lp "$HOME/Pictures/NitSnap")
 "$exe" --quit; sleep 2
 if kill -0 $pid 2>/dev/null; then echo "FAIL it does not quit"; bad=1; kill $pid; else echo "ok   it quits"; fi
 
-echo "== log"; cat "$data/log.txt" "$res/app.log"; cp "$data/log.txt" "$res/log.txt"
+echo "== log"; cat "$data/log.txt"; head -20 "$res/app.log"; cp "$data/log.txt" "$res/log.txt"
 for f in "$res"/*.png "$res"/ui/*2x.png; do sips -Z 1600 "$f" >/dev/null 2>&1; done
 [ $bad = 0 ] && echo "RESULT: PASS" || echo "RESULT: FAIL"
 exit $bad
