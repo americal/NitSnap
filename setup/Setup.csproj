@@ -10,11 +10,11 @@
     <RootNamespace>NitSnapSetup</RootNamespace>
     <ApplicationManifest>..\src\app.manifest</ApplicationManifest>
     <ApplicationIcon>..\assets\nitsnap.ico</ApplicationIcon>
-    <Version>1.0.0</Version>
+    <Version>1.2.0</Version>
     <Product>NitSnap</Product>
     <AssemblyTitle>NitSnap Setup</AssemblyTitle>
-    <Company>NitSnap</Company>
-    <Copyright>MIT License</Copyright>
+    <Company>Michael Shapar</Company>
+    <Copyright>© 2026 Michael Shapar. MIT License</Copyright>
     <DebugType>none</DebugType>
     <PathMap>$(MSBuildProjectDirectory)=/setup</PathMap>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
@@ -23,7 +23,11 @@
     <Reference Include="Microsoft.CSharp" />
     <EmbeddedResource Include="..\out\NitSnap.exe" LogicalName="NitSnap.exe" />
     <EmbeddedResource Include="..\out\NitSnap.exe.config" LogicalName="NitSnap.exe.config" />
-    <EmbeddedResource Include="..\out\NitSnap.Ocr.exe" LogicalName="NitSnap.Ocr.exe" />
+    <EmbeddedResource Include="..\out\tesseract.exe" LogicalName="tesseract.exe" />
+    <EmbeddedResource Include="..\out\tessdata\rus.traineddata" LogicalName="tessdata\rus.traineddata" />
+    <EmbeddedResource Include="..\out\tessdata\eng.traineddata" LogicalName="tessdata\eng.traineddata" />
+    <EmbeddedResource Include="..\out\tessdata\heb.traineddata" LogicalName="tessdata\heb.traineddata" />
+    <EmbeddedResource Include="..\out\Licenses.txt" LogicalName="Licenses.txt" />
     <EmbeddedResource Include="..\assets\logo.png" LogicalName="logo.png" />
     <Using Include="System" />
     <Using Include="System.Drawing" />
