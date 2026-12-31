@@ -1,0 +1,461 @@
+using System.IO.Pipes;
+using System.Runtime.InteropServices;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
+using Avalonia.Input.Platform;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform.Storage;
+using Avalonia.Styling;
+using Avalonia.Themes.Fluent;
+using Avalonia.Threading;
+using SkiaSharp;
+
+namespace NitSnap;
+
+/// nitsnap                start, or take a screenshot if it is already running
+/// nitsnap --capture      the same; assign this command to a key if the desktop does not give the key away
+/// nitsnap --history      recent screenshots
+/// nitsnap --about        version and author
+/// nitsnap --quit         stop the running copy
+/// nitsnap --background   start without taking a screenshot (used at login)
+/// nitsnap --uitest DIR   test the editor and save pictures
+/// nitsnap --shot FILE    save one monitor to a file and quit
+static class Program
+{
+    public static string[] Args;
+
+    [STAThread]
+    static int Main(string[] args)
+    {
+        Args = args;
+        App.Settings = Settings.Load(); L.Use(App.Settings.Language);
+        if (!args.Any(a => a is "--uitest" or "--shot"))
+        {
+            string cmd = args.Contains("--quit") ? "quit" : args.Contains("--history") ? "history" : args.Contains("--about") ? "about" : args.Contains("--background") ? "nothing" : "capture";
+            if (Remote.Send(cmd) || cmd == "quit") return 0;
+        }
+        Frames.Use();
+        return AppBuilder.Configure<App>().UsePlatformDetect()
+            .With(new MacOSPlatformOptions { ShowInDock = false, DisableDefaultApplicationMenuItems = true })
+            .With(new X11PlatformOptions { WmClass = "nitsnap" })
+            .StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
+    }
+}
+
+/// Lets a second start talk to the running copy.
+static class Remote
+{
+    static readonly string Name = "nitsnap-" + Environment.UserName;
+    public static bool Send(string cmd)
+    {
+        try
+        {
+            using var p = new NamedPipeClientStream(".", Name, PipeDirection.Out, PipeOptions.CurrentUserOnly);
+            p.Connect(300); using var w = new StreamWriter(p); w.WriteLine(cmd); return true;
+        }
+        catch { return false; }
+    }
+    public static async Task Listen(Action<string> got)
+    {
+        while (true)
+        {
+            try
+            {
+                using var p = new NamedPipeServerStream(Name, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+                await p.WaitForConnectionAsync(); using var r = new StreamReader(p);
+                var line = await r.ReadLineAsync(); if (line != null) Dispatcher.UIThread.Post(() => got(line));
+            }
+            catch (Exception ex) { App.Log("remote: " + ex.Message); await Task.Delay(1000); }
+        }
+    }
+}
+
+class App : Application
+{
+    public static Settings Settings;
+    public static readonly string DataDir = Path.Combine(Environment.GetFolderPath(OperatingSystem.IsMacOS() ? Environment.SpecialFolder.ApplicationData : Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "NitSnap");
+    public static void Log(string s)
+    {
+        try { Private(DataDir); File.AppendAllText(Path.Combine(DataDir, "log.txt"), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {s}\n"); } catch { }
+    }
+
+    /// Makes a folder that other users of this computer cannot open: screenshots may show anything.
+    public static void Private(string dir)
+    {
+        if (OperatingSystem.IsWindows()) { Directory.CreateDirectory(dir); return; }
+        const UnixFileMode mine = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+        Directory.CreateDirectory(dir, mine);
+        if (File.GetUnixFileMode(dir) != mine) File.SetUnixFileMode(dir, mine);
+    }
+
+    IClassicDesktopStyleApplicationLifetime life;
+    Window root;               // never shown: gives access to the monitors and the clipboard
+    TrayIcon tray; Hotkey hotkey; bool busy, keyTaken; HistoryWindow history;
+
+    public override void Initialize() { Styles.Add(new FluentTheme()); RequestedThemeVariant = ThemeVariant.Dark; Name = "NitSnap"; }
+
+    public override void OnFrameworkInitializationCompleted()
+    {
+        base.OnFrameworkInitializationCompleted();
+        life = (IClassicDesktopStyleApplicationLifetime)ApplicationLifetime;
+        root = new Window();
+        Dispatcher.UIThread.UnhandledException += (_, e) => { Log(e.Exception.ToString()); e.Handled = true; };
+        var a = Program.Args;
+        if (a.Length > 1 && a[0] == "--uitest") { Dispatcher.UIThread.Post(() => life.Shutdown(UiTest.Run(a[1]))); return; }
+        if (a.Length > 1 && a[0] == "--shot") { Dispatcher.UIThread.Post(async () => life.Shutdown(await SaveShot(a[1]))); return; }
+
+        using (var s = typeof(App).Assembly.GetManifestResourceStream("logo.png")) tray = new TrayIcon { Icon = new WindowIcon(s) };
+        tray.Clicked += (_, _) => Shoot(150);
+        TrayIcon.SetIcons(this, new TrayIcons { tray });
+        SetHotkey();
+        _ = Remote.Listen(cmd => { if (cmd == "capture") Shoot(0); else if (cmd == "history") ShowHistory(); else if (cmd == "about") new AboutWindow().Show(); else if (cmd == "quit") Quit(); });
+        if (OperatingSystem.IsMacOS() && !Mac.Allowed) AskMac();
+        else if (a.Contains("--capture")) Shoot(0);
+        else if (a.Contains("--history")) ShowHistory();
+        else if (a.Contains("--about")) new AboutWindow().Show();
+        else if (keyTaken && !a.Contains("--background")) KeyHelp();
+        Log($"started, key {(keyTaken ? "not available" : hotkey?.Title)}{(Capture.Wayland ? ", Wayland" : "")}");
+    }
+
+    void Quit() { hotkey?.Dispose(); tray.IsVisible = false; life.Shutdown(); }
+
+    async Task<int> SaveShot(string file)
+    {
+        try { var s = await Capture.Take(root.Screens); File.WriteAllBytes(file, Output.Png(s.Image)); Console.WriteLine($"{s.Image.Width}x{s.Image.Height} scale {s.Scale} area {s.Area}"); return 0; }
+        catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }
+    }
+
+    // ---------- key and menu ----------
+    void SetHotkey()
+    {
+        hotkey?.Dispose();
+        hotkey = Hotkey.Make(Settings.Hotkey, () => Dispatcher.UIThread.Post(() => Shoot(0)));
+        keyTaken = hotkey == null;
+        MakeMenu();
+    }
+
+    void KeyHelp() => new MessageWindow("NitSnap", Capture.Wayland
+        ? L.T("NitSnap is running. This desktop does not let programs take a key by themselves, so please do it once:\n\nSettings → Keyboard → Custom Shortcuts → add the command\n\n    nitsnap --capture\n\nand press Print Screen for it.",
+              "NitSnap запущен. Эта система не разрешает программам самим занимать клавишу, поэтому назначьте её один раз:\n\nНастройки → Клавиатура → Свои комбинации → добавьте команду\n\n    nitsnap --capture\n\nи нажмите для неё Print Screen.")
+        : L.T("NitSnap is running, but another program uses the key. Pick another key in the icon menu, or assign the command\n\n    nitsnap --capture\n\nto a key in the system settings.",
+              "NitSnap запущен, но клавишу использует другая программа. Выберите другую в меню значка или назначьте в настройках системы клавишу для команды\n\n    nitsnap --capture")).Show();
+
+    void LanguageHelp() => new MessageWindow(L.T("Text recognition languages", "Языки распознавания текста"),
+        L.T("Languages come from your system's packages. On Ubuntu, Debian and Mint, for example, Hebrew is added with\n\n    sudo apt install tesseract-ocr-heb\n\nOther codes:\n", "Языки ставятся пакетами вашей системы. Например, в Ubuntu, Debian и Mint иврит добавляет команда\n\n    sudo apt install tesseract-ocr-heb\n\nКоды других языков:\n")
+        + string.Join(", ", Ocr.Languages.Select(x => $"{x.Name} {x.Id.Replace('_', '-')}")) + L.T($"\n\nThen restart NitSnap and choose up to {Ocr.Most} languages in this menu.", $"\n\nПотом перезапустите NitSnap и выберите в этом меню до {Ocr.Most} языков.")).Show();
+
+    void AskMac()
+    {
+        Mac.Ask();
+        new MessageWindow("NitSnap", L.T("macOS needs your permission for screenshots.\n\nSystem Settings → Privacy & Security → Screen & System Audio Recording → turn on NitSnap, then start NitSnap again.",
+            "Чтобы делать снимки, macOS нужно ваше разрешение.\n\nСистемные настройки → Конфиденциальность и безопасность → Запись экрана и системного аудио → включите NitSnap и запустите его снова.")).Show();
+    }
+
+    void MakeMenu()
+    {
+        var m = new NativeMenu();
+        void Add(string title, Action act, bool? check = null, NativeMenu to = null)
+        {
+            var i = new NativeMenuItem(title); i.Click += (_, _) => act();
+            if (check is { } c) { i.ToggleType = NativeMenuItemToggleType.CheckBox; i.IsChecked = c; }
+            (to ?? m).Items.Add(i);
+        }
+        Add(L.T("Take a screenshot", "Сделать снимок"), () => Shoot(300));
+        Add(L.T("Recent screenshots", "Последние снимки"), ShowHistory);
+        m.Items.Add(new NativeMenuItemSeparator());
+        if (!Capture.Wayland)
+        {
+            var keys = new NativeMenu();
+            foreach (var (id, title) in Hotkey.Choices) Add(title, () => { Settings.Hotkey = id; Settings.Save(); SetHotkey(); if (keyTaken) KeyHelp(); }, (hotkey?.Id ?? Settings.Hotkey) == id, keys);
+            m.Items.Add(new NativeMenuItem(L.T("Screenshot key", "Клавиша снимка")) { Menu = keys });
+        }
+        else Add(L.T("Set the screenshot key…", "Назначить клавишу снимка…"), KeyHelp);
+        if (OperatingSystem.IsLinux())
+        {
+            var have = Ocr.Installed(); var on = (Settings.TextLanguages ?? Array.Empty<string>()).Where(have.Contains).ToList(); var text = new NativeMenu();
+            foreach (var (id, title) in Ocr.Languages)
+                if (have.Contains(id)) Add(title, () =>
+                {
+                    if (!on.Remove(id)) { on.Add(id); if (on.Count > Ocr.Most) on.RemoveAt(0); } // the oldest choice gives way
+                    if (on.Count > 0) { Settings.TextLanguages = on.ToArray(); Settings.Save(); }
+                    MakeMenu();
+                }, on.Contains(id), text);
+            Add(L.T("Add a language…", "Добавить язык…"), LanguageHelp, null, text);
+            m.Items.Add(new NativeMenuItem(L.T("Text recognition languages", "Языки распознавания текста")) { Menu = text });
+        }
+        var light = new NativeMenu();
+        foreach (var (id, title) in new[] { ("auto", L.T("Offer it if drawing is slow", "Предложить, если тормозит")), ("on", L.T("On", "Включён")), ("off", L.T("Off", "Выключен")) })
+            Add(title, () => { Settings.LightMode = id; Settings.Save(); MakeMenu(); }, Settings.LightMode == id, light);
+        m.Items.Add(new NativeMenuItem(L.T("Light mode for slow computers", "Облегчённый режим")) { Menu = light });
+        Add(L.T("Keep screenshot history", "Хранить историю снимков"), () => { Settings.KeepHistory = !Settings.KeepHistory; Settings.Save(); MakeMenu(); }, Settings.KeepHistory);
+        Add(L.T("Open screenshots folder", "Открыть папку снимков"), () => { Directory.CreateDirectory(Settings.SaveFolder); _ = root.Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(Settings.SaveFolder)); });
+        Add(L.T("Start at login", "Запускать при входе"), () => { try { Autostart.Set(!Autostart.On); } catch (Exception ex) { Log("autostart: " + ex); } MakeMenu(); }, Autostart.On);
+        var lang = new NativeMenu();
+        foreach (var (id, title) in new[] { ("auto", L.T("Same as the system", "Как в системе")), ("en", "English"), ("ru", "Русский") })
+            Add(title, () => { Settings.Language = id; Settings.Save(); L.Use(id); MakeMenu(); }, Settings.Language == id, lang);
+        m.Items.Add(new NativeMenuItem("Language / Язык") { Menu = lang });
+        m.Items.Add(new NativeMenuItemSeparator());
+        Add(L.T("About NitSnap", "О программе"), () => new AboutWindow().Show());
+        Add(L.T("Quit NitSnap", "Выйти из NitSnap"), Quit);
+        tray.Menu = m;
+        tray.ToolTipText = "NitSnap";
+    }
+
+    // ---------- screenshot ----------
+    async void Shoot(int delay)
+    {
+        if (busy) return;
+        busy = true;
+        try
+        {
+            if (delay > 0) await Task.Delay(delay); // the menu must not be in the picture
+            if (OperatingSystem.IsMacOS() && !Mac.Allowed) { AskMac(); return; }
+            var t = System.Diagnostics.Stopwatch.StartNew();
+            var shot = await Capture.Take(root.Screens);
+            Log($"screenshot {shot.Image.Width}x{shot.Image.Height}, {t.ElapsedMilliseconds} ms");
+            var w = new OverlayWindow(shot);
+            await w.Run();
+            if (w.PinImage != null) new PinWindow(w.PinImage, w.PinAt, shot.Scale).Show();
+            if (w.OpenHistory) ShowHistory();
+            if (w.OcrText != null) new TextWindow(w.OcrText).Show();
+            if (w.Slow && Settings.LightMode == "auto" && (DateTime.UtcNow - Settings.LightOffered).TotalDays >= 14) // asked rarely, and never after a choice in the menu
+            {
+                Settings.LightOffered = DateTime.UtcNow; Settings.Save();
+                new LightWindow(() => { Settings.LightMode = "on"; Settings.Save(); MakeMenu(); }).Show();
+            }
+        }
+        catch (Exception ex)
+        {
+            Log(ex.ToString());
+            new MessageWindow(L.T("The screenshot failed", "Снимок не получился"), ex.Message).Show();
+        }
+        finally { busy = false; }
+    }
+
+    void ShowHistory()
+    {
+        if (history != null) { history.Activate(); return; }
+        history = new HistoryWindow(b => new PinWindow(b, null, 1).Show());
+        history.Closed += (_, _) => history = null;
+        history.Show(); history.Activate();
+    }
+}
+
+/// Where a finished screenshot goes: clipboard, file, history.
+static class Output
+{
+    public const int Keep = 20;
+    public static readonly string HistoryDir = Path.Combine(App.DataDir, "history");
+
+    public static byte[] Png(SKBitmap b) { using var i = SKImage.FromBitmap(b); using var d = i.Encode(SKEncodedImageFormat.Png, 100); return d.ToArray(); }
+
+    public static Task Copy(TopLevel w, SKBitmap b) => Copy(w, Png(b));
+    public static async Task Copy(TopLevel w, byte[] png)
+    {
+        if (OperatingSystem.IsLinux()) { X11Clipboard.SetPng(png); return; }
+        var data = new DataTransfer(); var item = new DataTransferItem();
+        item.SetBitmap(new Bitmap(new MemoryStream(png))); data.Add(item);
+        await w.Clipboard.SetDataAsync(data);
+    }
+    public static Task CopyText(TopLevel w, string s)
+    {
+        if (!OperatingSystem.IsLinux()) return w.Clipboard.SetTextAsync(s);
+        X11Clipboard.SetText(s); return Task.CompletedTask;
+    }
+
+    public static async Task<bool> SaveAs(TopLevel w, SKBitmap b)
+    {
+        var st = App.Settings; var sp = w.StorageProvider;
+        try { Directory.CreateDirectory(st.SaveFolder); } catch { }
+        var f = await sp.SaveFilePickerAsync(new()
+        {
+            SuggestedStartLocation = await sp.TryGetFolderFromPathAsync(st.SaveFolder), DefaultExtension = "png",
+            SuggestedFileName = L.T("Screenshot", "Снимок") + $" {DateTime.Now:yyyy-MM-dd HH-mm-ss}",
+            FileTypeChoices = new[] { new FilePickerFileType("PNG") { Patterns = new[] { "*.png" }, AppleUniformTypeIdentifiers = new[] { "public.png" } }, new FilePickerFileType("JPEG") { Patterns = new[] { "*.jpg", "*.jpeg" }, AppleUniformTypeIdentifiers = new[] { "public.jpeg" } } }
+        });
+        if (f == null) return false;
+        bool jpg = Path.GetExtension(f.Name).ToLowerInvariant() is ".jpg" or ".jpeg";
+        using var i = SKImage.FromBitmap(b); using var d = i.Encode(jpg ? SKEncodedImageFormat.Jpeg : SKEncodedImageFormat.Png, 95);
+        await using (var s = await f.OpenWriteAsync()) { if (s.CanSeek) s.SetLength(0); d.SaveTo(s); }
+        var dir = Path.GetDirectoryName(f.Path.IsFile ? f.Path.LocalPath : null); if (dir != null) { st.SaveFolder = dir; st.Save(); }
+        return true;
+    }
+
+    public static string[] History() { try { return Directory.GetFiles(HistoryDir, "*.png").OrderByDescending(f => f, StringComparer.Ordinal).ToArray(); } catch { return Array.Empty<string>(); } }
+    public static void Remember(SKBitmap b) { if (App.Settings.KeepHistory) Remember(Png(b)); }
+    public static void Remember(byte[] png)
+    {
+        if (!App.Settings.KeepHistory) return;
+        try
+        {
+            App.Private(App.DataDir); App.Private(HistoryDir); File.WriteAllBytes(Path.Combine(HistoryDir, $"{DateTime.Now:yyyy-MM-dd HH-mm-ss-fff}.png"), png);
+            foreach (var old in History().Skip(Keep)) File.Delete(old);
+        }
+        catch (Exception ex) { App.Log("history: " + ex.Message); }
+    }
+}
+
+/// Text recognition: Apple's own engine on macOS (nitsnap-ocr), Tesseract on Linux if it is installed. Both work offline.
+static class Ocr
+{
+    static readonly string helper = Path.Combine(AppContext.BaseDirectory, "nitsnap-ocr");
+    public static bool Available => OperatingSystem.IsMacOS() ? File.Exists(helper) : Sh.Find("tesseract") != null;
+
+    public const int Most = 3;
+    public static string LastNote;
+    /// The languages in the menu: Tesseract's code and the name.
+    public static readonly (string Id, string Name)[] Languages =
+    {
+        ("eng", "English"), ("rus", "Русский"), ("heb", "עברית"), ("ukr", "Українська"), ("spa", "Español"), ("por", "Português"),
+        ("fra", "Français"), ("deu", "Deutsch"), ("ita", "Italiano"), ("ara", "العربية"), ("chi_sim", "简体中文"), ("jpn", "日本語")
+    };
+    /// Languages present on this computer.
+    public static string[] Installed()
+    {
+        var tool = Sh.Find("tesseract"); if (tool == null) return Array.Empty<string>();
+        return Sh.Run(tool, 10000, "--list-langs").Out.Split('\n').Select(x => x.Trim()).Where(x => x != "" && x != "osd" && !x.Contains(' ')).ToArray();
+    }
+
+    public static string Read(SKBitmap src)
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"nitsnap-{Guid.NewGuid():N}.png");
+        try
+        {
+            // Small screen text is recognized much better when enlarged.
+            int k = Math.Max(src.Width, src.Height) * 2 <= 5000 ? 2 : 1, m = 20;
+            using var big = Capture.New(src.Width * k + 2 * m, src.Height * k + 2 * m);
+            using (var g = new SKCanvas(big)) using (var p = new SKPaint { FilterQuality = SKFilterQuality.High }) { g.Clear(src.GetPixel(0, 0)); g.DrawBitmap(src, SKRect.Create(m, m, src.Width * k, src.Height * k), p); }
+            var png = Output.Png(big);
+            (int Code, string Out, string Err) r;
+            if (OperatingSystem.IsMacOS()) { File.WriteAllBytes(file, png); r = Sh.Run(helper, 30000, file); } // the temporary folder of macOS is private
+            else
+            {
+                var have = Installed(); var use = (App.Settings.TextLanguages ?? Array.Empty<string>()).Where(have.Contains).Take(Most).ToArray();
+                if (use.Length == 0) use = have.OrderByDescending(x => x == "eng").Take(1).ToArray();
+                r = Sh.Run(Sh.Find("tesseract"), 30000, png, "stdin", "stdout", "--psm", "6", "--dpi", "192", "-l", use.Length > 0 ? string.Join("+", use) : "eng");
+            }
+            if (r.Code != 0) throw new InvalidOperationException(r.Err);
+            LastNote = r.Err.Trim(); if (LastNote != "") App.Log("text recognition: " + LastNote);
+            // Tesseract puts spaces between Chinese and Japanese characters.
+            const string cjk = @"[\u3040-\u30ff\u3400-\u9fff\u3000-\u303f\uff00-\uffef]";
+            return System.Text.RegularExpressions.Regex.Replace(r.Out, $"(?<={cjk}) +(?={cjk})", "").Trim();
+        }
+        finally { try { File.Delete(file); } catch { } }
+    }
+}
+
+static class Autostart
+{
+    static string Home => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+    static string FilePath => OperatingSystem.IsMacOS() ? Path.Combine(Home, "Library/LaunchAgents/io.github.americal.nitsnap.plist")
+        : Path.Combine(Environment.GetEnvironmentVariable("XDG_CONFIG_HOME") is { Length: > 0 } x ? x : Path.Combine(Home, ".config"), "autostart/nitsnap.desktop");
+    public static bool On => File.Exists(FilePath);
+    public static void Set(bool on)
+    {
+        if (!on) { File.Delete(FilePath); return; }
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
+        if (OperatingSystem.IsMacOS())
+        {
+            string app = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../.."));
+            File.WriteAllText(FilePath, $"""
+                <?xml version="1.0" encoding="UTF-8"?>
+                <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+                <plist version="1.0"><dict>
+                  <key>Label</key><string>io.github.americal.nitsnap</string>
+                  <key>ProgramArguments</key><array><string>/usr/bin/open</string><string>-g</string><string>{System.Security.SecurityElement.Escape(app)}</string><string>--args</string><string>--background</string></array>
+                  <key>RunAtLoad</key><true/>
+                </dict></plist>
+                """);
+        }
+        else File.WriteAllText(FilePath, $"[Desktop Entry]\nType=Application\nName=NitSnap\nIcon=nitsnap\nExec=\"{Environment.ProcessPath}\" --background\nX-GNOME-Autostart-enabled=true\n");
+    }
+}
+
+/// A key that works in every program.
+abstract class Hotkey : IDisposable
+{
+    public string Id, Title;
+    public abstract void Dispose();
+
+    public static (string Id, string Title)[] Choices => OperatingSystem.IsMacOS()
+        ? new[] { ("cmd-shift-2", "⇧⌘2"), ("ctrl-alt-s", "⌃⌥S"), ("f13", "F13 (Print Screen)") }
+        : new[] { ("print", "Print Screen"), ("pause", "Pause"), ("scroll", "Scroll Lock") };
+
+    public static Hotkey Make(string id, Action pressed)
+    {
+        var c = Choices.FirstOrDefault(x => x.Id == id); if (c.Id == null) c = Choices[0];
+        try
+        {
+            Hotkey h = OperatingSystem.IsMacOS() ? MacHotkey.Try(c.Id, pressed) : OperatingSystem.IsLinux() && !Capture.Wayland ? X11Hotkey.Try(c.Id, pressed) : null;
+            if (h != null) { h.Id = c.Id; h.Title = c.Title; } else App.Log("key not available: " + c.Id);
+            return h;
+        }
+        catch (Exception ex) { App.Log("key: " + ex); return null; }
+    }
+}
+
+unsafe class MacHotkey : Hotkey
+{
+    const string Carbon = "/System/Library/Frameworks/Carbon.framework/Carbon";
+    [StructLayout(LayoutKind.Sequential)] struct Spec { public uint Class, Kind; }
+    [StructLayout(LayoutKind.Sequential)] struct KeyId { public uint Signature, Id; }
+    [DllImport(Carbon)] static extern IntPtr GetApplicationEventTarget();
+    [DllImport(Carbon)] static extern int InstallEventHandler(IntPtr target, delegate* unmanaged<IntPtr, IntPtr, IntPtr, int> f, nuint n, Spec* types, IntPtr data, out IntPtr handler);
+    [DllImport(Carbon)] static extern int RegisterEventHotKey(uint code, uint mods, KeyId id, IntPtr target, uint options, out IntPtr key);
+    [DllImport(Carbon)] static extern int UnregisterEventHotKey(IntPtr key);
+
+    static Action pressed; static bool installed; IntPtr key;
+    [UnmanagedCallersOnly] static int Handler(IntPtr call, IntPtr e, IntPtr data) { try { pressed?.Invoke(); } catch { } return 0; }
+
+    public static MacHotkey Try(string id, Action act)
+    {
+        pressed = act; var target = GetApplicationEventTarget();
+        if (!installed) { var spec = new Spec { Class = 0x6B657962 /* keyb */, Kind = 5 }; if (InstallEventHandler(target, &Handler, 1, &spec, IntPtr.Zero, out _) != 0) return null; installed = true; }
+        var (code, mods) = id switch { "ctrl-alt-s" => (1u, 0x1800u), "f13" => (105u, 0u), _ => (19u, 0x300u) };
+        return RegisterEventHotKey(code, mods, new KeyId { Signature = 0x4E697453, Id = 1 }, target, 0, out var k) == 0 ? new MacHotkey { key = k } : null;
+    }
+    public override void Dispose() { if (key != IntPtr.Zero) UnregisterEventHotKey(key); key = IntPtr.Zero; }
+}
+
+unsafe class X11Hotkey : Hotkey
+{
+    const string Lib = "libX11.so.6";
+    [DllImport(Lib)] static extern byte XKeysymToKeycode(IntPtr d, nuint sym);
+    [DllImport(Lib)] static extern int XGrabKey(IntPtr d, int code, uint mods, nuint w, int owner, int pointer, int keyboard);
+    [DllImport(Lib)] static extern int XSync(IntPtr d, int discard);
+    [DllImport(Lib)] static extern int XPending(IntPtr d);
+    [DllImport(Lib)] static extern int XNextEvent(IntPtr d, byte* e);
+    [DllImport(Lib)] static extern int XConnectionNumber(IntPtr d);
+    [DllImport(Lib)] static extern IntPtr XSetErrorHandler(IntPtr f);
+    [StructLayout(LayoutKind.Sequential)] struct PollFd { public int Fd; public short Events, Got; }
+    [DllImport("libc")] static extern int poll(PollFd* f, nuint n, int ms);
+
+    static volatile bool failed;
+    [UnmanagedCallersOnly] static int OnError(IntPtr d, IntPtr e) { failed = true; return 0; }
+    volatile bool stop; Thread thread;
+
+    public static X11Hotkey Try(string id, Action act)
+    {
+        var d = X11.XOpenDisplay(IntPtr.Zero); if (d == IntPtr.Zero) return null;
+        int code = XKeysymToKeycode(d, id switch { "pause" => 0xFF13, "scroll" => 0xFF14, _ => 0xFF61 });
+        if (code == 0) { X11.XCloseDisplay(d); return null; }
+        failed = false; delegate* unmanaged<IntPtr, IntPtr, int> f = &OnError; var old = XSetErrorHandler((IntPtr)f);
+        foreach (uint locks in new uint[] { 0, 2, 16, 18 }) XGrabKey(d, code, locks, X11.XDefaultRootWindow(d), 0, 1, 1); // with Caps Lock and Num Lock too
+        XSync(d, 0); XSetErrorHandler(old);
+        if (failed) { X11.XCloseDisplay(d); return null; }
+        var h = new X11Hotkey(); h.thread = new Thread(() => h.Loop(d, act)) { IsBackground = true, Name = "hotkey" }; h.thread.Start(); return h;
+    }
+    void Loop(IntPtr d, Action act)
+    {
+        var e = stackalloc byte[256]; var p = new PollFd { Fd = XConnectionNumber(d), Events = 1 };
+        while (!stop)
+        {
+            while (XPending(d) > 0) { XNextEvent(d, e); if (*(int*)e == 2) act(); }
+            poll(&p, 1, 300);
+        }
+        X11.XCloseDisplay(d); // also releases the key
+    }
+    public override void Dispose() { stop = true; thread?.Join(2000); }
+}

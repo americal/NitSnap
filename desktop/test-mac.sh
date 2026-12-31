@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Starts NitSnap.app and uses it like a person would: real keys and mouse.
+#   bash desktop/test-mac.sh arm64|x64
+set -uo pipefail
+cd "$(dirname "$0")/.."
+res="$PWD/results"; mkdir -p "$res"; bad=0
+app="$PWD/dist/${1:-arm64}/NitSnap.app"; exe="$app/Contents/MacOS/NitSnap"; data="$HOME/Library/Application Support/NitSnap"
+check() { if [ "$2" = "$3" ]; then echo "ok   $1: $2"; else echo "FAIL $1: $2 (expected $3)"; bad=1; fi; }
+limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+
+echo "== editor"; limit 120 "$exe" --uitest "$res/ui" || bad=1
+echo "== screenshot"; limit 60 "$exe" --shot "$res/shot.png" || bad=1
+
+echo "== real keys and mouse"
+swiftc desktop/test-input.swift -o /tmp/input || bad=1
+"$exe" --background > "$res/app.log" 2>&1 & pid=$!
+sleep 6; screencapture -x "$res/1-desktop.png"
+/tmp/input key 19 cmd shift; sleep 4; screencapture -x "$res/2-overlay.png"
+/tmp/input drag 200 200 700 500; sleep 1
+/tmp/input key 23; sleep .5; /tmp/input drag 260 260 420 360; sleep 1          # 5: rectangle
+/tmp/input key 26; sleep .5; /tmp/input click 460 300; sleep 1; /tmp/input text "Hello 123"; sleep 1   # 7: text
+screencapture -x "$res/3-drawing.png"
+osascript -e 'set the clipboard to "nothing"'; /tmp/input key 8 cmd; sleep 3
+osascript -e 'clipboard info' | tee "$res/clipboard.txt"
+grep -q -e PNGf -e TIFF "$res/clipboard.txt" && echo "ok   a picture is copied" || { echo "FAIL no picture on the clipboard"; bad=1; }
+osascript -e 'set f to open for access POSIX file "'"$res/clipboard.png"'" with write permission' -e 'write (the clipboard as «class PNGf») to f' -e 'close access f' || true
+screencapture -x "$res/4-after.png"
+/tmp/input key 19 cmd shift; sleep 3; /tmp/input drag 200 200 500 400; sleep 1; /tmp/input key 35 cmd; sleep 2; screencapture -x "$res/5-pin.png"; /tmp/input key 53; sleep 1   # P: pin, Esc
+"$exe" --history; sleep 3; screencapture -x "$res/6-history.png"; /tmp/input key 53; sleep 1
+check "screenshots in the history" "$(ls "$data/history" 2>/dev/null | wc -l | tr -d ' ')" 2
+check "nobody else can open the history" "$(stat -f %Lp "$data" "$data/history" | tr '\n' ' ')" "700 700 "
+"$exe" --quit; sleep 2
+if kill -0 $pid 2>/dev/null; then echo "FAIL it does not quit"; bad=1; kill $pid; else echo "ok   it quits"; fi
+
+echo "== log"; cat "$data/log.txt" "$res/app.log"; cp "$data/log.txt" "$res/log.txt"
+for f in "$res"/*.png "$res"/ui/*2x.png; do sips -Z 1600 "$f" >/dev/null 2>&1; done
+[ $bad = 0 ] && echo "RESULT: PASS" || echo "RESULT: FAIL"
+exit $bad
