@@ -15,12 +15,13 @@ static class UiTest
         try
         {
             foreach (float k in new[] { 1f, 2f }) Editor(dir, k, Expect);
+            foreach (var (w, h, k) in new[] { (1920, 1080, 1f), (2560, 1440, 1f), (3840, 2160, 2f) }) { Speed(w, h, k, false, log); Speed(w, h, k, true, log); }
             if (Ocr.Available)
             {
                 using var page = Capture.New(700, 160);
                 using (var g = new SKCanvas(page)) { g.Clear(SKColors.White); using var t = TextPainter.Draw("Copy the selected area, price 249.90\nMail: user@example.com, order 4512\nСнимок экрана готов", 17, SKColors.Black); g.DrawBitmap(t, 20, 20); }
                 File.WriteAllBytes(Path.Combine(dir, "text.png"), Output.Png(page));
-                var text = Ocr.Read(page); log.AppendLine("text recognition:\n" + text);
+                var text = Ocr.Read(page); log.AppendLine("text recognition:\n" + text + "\n" + Ocr.LastNote);
                 Expect("text is recognized", text.Contains("selected area") && text.Contains("249.90"), true);
                 Expect("second line", text.Contains("Mail: user@example.com, order 4512"), true);
                 Expect("Russian text", text.Contains("Снимок экрана"), true);
@@ -31,6 +32,28 @@ static class UiTest
         log.AppendLine(ok ? "RESULT: PASS" : "RESULT: FAIL");
         File.WriteAllText(Path.Combine(dir, "report.txt"), log.ToString()); Console.WriteLine(log);
         return ok ? 0 : 1;
+    }
+
+    /// Time of one picture when the processor draws everything, the slowest case: a graphics card is faster.
+    static void Speed(int w, int h, float k, bool light, StringBuilder log)
+    {
+        using var bg = Capture.New(w, h); using (var g = new SKCanvas(bg)) g.Clear(SKColors.SteelBlue);
+        var e = new Editor(bg, k, SKColors.Red, 4) { Light = light };
+        using var screen = Capture.New(w, h); using var c = new SKCanvas(screen); var line = new StringBuilder($"{w}x{h}{(light ? " light" : "")}, ms:");
+        SKPointI Pt(double x, double y) => new((int)(w * x), (int)(h * y));
+        void Drag(string name, double x1, double y1, double x2, double y2)
+        {
+            const int n = 40; var t = new double[n]; e.Down(Pt(x1, y1), false);
+            for (int i = 0; i < n; i++)
+            {
+                var s = System.Diagnostics.Stopwatch.StartNew(); double f = (i + 1.0) / n;
+                e.Move(Pt(x1 + (x2 - x1) * f, y1 + (y2 - y1) * f), false); e.Paint(c); c.Flush(); t[i] = s.Elapsed.TotalMilliseconds;
+            }
+            e.Up(Pt(x2, y2)); Array.Sort(t); line.Append($"  {name} {t[n / 2]:0.0} (slow {t[n * 95 / 100]:0.0})");
+        }
+        e.Paint(c); Thread.Sleep(150);
+        Drag("select", .2, .2, .8, .7); Drag("move", .5, .5, .55, .55); e.KeyDown(Key.D2, false, false); Drag("pencil", .3, .3, .7, .6);
+        e.KeyDown(Key.D9, false, false); Drag("blur", .35, .35, .7, .65); log.AppendLine(line.ToString()); e.Stop();
     }
 
     static void Editor(string dir, float k, Action<string, object, object> expect)

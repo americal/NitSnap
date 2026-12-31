@@ -19,6 +19,9 @@
     <DebugType>none</DebugType>
     <PathMap>$(MSBuildProjectDirectory)=desktop</PathMap>
     <AvaloniaVersion>11.3.24</AvaloniaVersion>
+    <!-- Frames.cs replaces Avalonia's drawing timer, so the version above must stay fixed. -->
+    <AvaloniaAccessUnstablePrivateApis>true</AvaloniaAccessUnstablePrivateApis>
+    <Avalonia_I_Want_To_Use_Private_Apis_In_Nuget_Package_And_Promise_To_Pin_The_Exact_Avalonia_Version_In_Package_Dependency>true</Avalonia_I_Want_To_Use_Private_Apis_In_Nuget_Package_And_Promise_To_Pin_The_Exact_Avalonia_Version_In_Package_Dependency>
   </PropertyGroup>
 
   <ItemGroup>

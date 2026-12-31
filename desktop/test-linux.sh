@@ -21,6 +21,7 @@ d = c.c_void_p(x.XOpenDisplay(None)); print("clipboard owner:", hex(x.XGetSelect
 EOF
 }
 export DISPLAY=:99 LANG=C.UTF-8; unset WAYLAND_DISPLAY
+mkdir -p "$HOME/.local/share/NitSnap/history"; chmod 755 "$HOME/.local/share/NitSnap" "$HOME/.local/share/NitSnap/history" # as an older version left it
 Xvfb :99 -screen 0 1600x900x24 >/dev/null 2>&1 & sleep 2
 # This window manager takes Print Screen for itself, as many desktops do.
 openbox >/dev/null 2>&1 & wm=$!; sleep 1
@@ -80,6 +81,7 @@ xdotool key Escape; sleep 1
 nitsnap --history; sleep 3; import -window root "$res/6-history.png"; xdotool key Escape; sleep 1
 nitsnap --about; sleep 2; import -window root "$res/8-about.png"; xdotool key Escape; sleep 1
 check "screenshots in the history" "$(ls "$HOME/.local/share/NitSnap/history" | wc -l)" 3
+check "nobody else can open the history" "$(stat -c %a "$HOME/.local/share/NitSnap" "$HOME/.local/share/NitSnap/history" | tr '\n' ' ')" "700 700 "
 nitsnap; sleep 2; import -window root "$res/7-second-start.png"
 near "a second start takes a screenshot" "$(pixel "$res/7-second-start.png" 50,880)" '#1d386f'
 xdotool key Escape; sleep 1

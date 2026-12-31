@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -32,15 +33,33 @@ static class TextPainter
         bool rgba = t.Format == PixelFormats.Rgba8888;
         t.CopyPixels(new PixelRect(px), b.GetPixels(), b.ByteCount, b.RowBytes);
         if (rgba) unsafe { var p = (byte*)b.GetPixels(); for (int i = 0; i < b.ByteCount; i += 4) (p[i], p[i + 2]) = (p[i + 2], p[i]); }
-        return b;
+        b.SetImmutable(); return b; // drawn without copying
     }
 }
 
 /// Shows the editor and passes the mouse and the keyboard to it.
 class Surface : Control
 {
-    readonly Editor ed;
-    public Surface(Editor e) { ed = e; Focusable = true; ed.Changed = () => { Cursor = new Cursor(ed.Cursor); InvalidateVisual(); }; }
+    readonly Editor ed; StandardCursorType? shown; long asked; int frames, late;
+    public Surface(Editor e)
+    {
+        ed = e; Focusable = true;
+        ed.Changed = () =>
+        {
+            if (shown != ed.Cursor) { shown = ed.Cursor; Cursor = new Cursor(ed.Cursor); }
+            if (ed.InMotion) Interlocked.CompareExchange(ref asked, Stopwatch.GetTimestamp(), 0);
+            InvalidateVisual();
+        };
+    }
+    /// Called on the drawing thread: how long did the mouse wait for its picture?
+    void Drawn()
+    {
+        long t = Interlocked.Exchange(ref asked, 0); if (t == 0) return;
+        frames++; if (Stopwatch.GetElapsedTime(t).TotalMilliseconds > 34) late++;
+    }
+    /// A third of the pictures came later than a thirtieth of a second.
+    public bool Slow => frames >= 20 && late * 3 >= frames;
+    public string Report => $"{frames} pictures while dragging, {late} late";
 
     SKPointI At(PointerEventArgs e) { var p = e.GetPosition(this); return new((int)(p.X * ed.W / Bounds.Width), (int)(p.Y * ed.H / Bounds.Height)); }
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -71,14 +90,14 @@ class Surface : Control
     public override void Render(DrawingContext c)
     {
         using var rec = new SKPictureRecorder(); ed.Paint(rec.BeginRecording(new SKRect(0, 0, ed.W, ed.H)));
-        c.Custom(new Op(new Rect(Bounds.Size), rec.EndRecording(), ed.W, ed.H));
+        c.Custom(new Op(this, new Rect(Bounds.Size), rec.EndRecording(), ed.W, ed.H));
     }
 
     /// The picture is recorded on the window's thread and played on the drawing thread.
     sealed class Op : ICustomDrawOperation
     {
-        readonly SKPicture pic; readonly int w, h;
-        public Op(Rect b, SKPicture p, int w, int h) { Bounds = b; pic = p; this.w = w; this.h = h; }
+        readonly Surface to; readonly SKPicture pic; readonly int w, h;
+        public Op(Surface s, Rect b, SKPicture p, int w, int h) { to = s; Bounds = b; pic = p; this.w = w; this.h = h; }
         public Rect Bounds { get; }
         public bool HitTest(Point p) => Bounds.Contains(p);
         public bool Equals(ICustomDrawOperation o) => false;
@@ -87,7 +106,7 @@ class Surface : Control
         {
             if (c.TryGetFeature<ISkiaSharpApiLeaseFeature>() is not { } f) return;
             using var lease = f.Lease(); var g = lease.SkCanvas;
-            g.Save(); g.Scale((float)(Bounds.Width / w), (float)(Bounds.Height / h)); g.DrawPicture(pic); g.Restore();
+            g.Save(); g.Scale((float)(Bounds.Width / w), (float)(Bounds.Height / h)); g.DrawPicture(pic); g.Restore(); to.Drawn();
         }
     }
 }
@@ -96,11 +115,11 @@ class OverlayWindow : Window
 {
     readonly Shot shot; readonly Editor ed; readonly TaskCompletionSource closed = new();
     /// What to do after the window closes.
-    public SKBitmap PinImage; public SKPoint PinAt; public string OcrText; public bool OpenHistory;
+    public SKBitmap PinImage; public SKPoint PinAt; public string OcrText; public bool OpenHistory, Slow;
 
     public OverlayWindow(Shot s)
     {
-        shot = s; ed = new Editor(s.Image, s.Scale, new SKColor(App.Settings.Color), App.Settings.Thickness);
+        shot = s; ed = new Editor(s.Image, s.Scale, new SKColor(App.Settings.Color), App.Settings.Thickness) { Light = App.Settings.LightMode == "on" };
         Title = "NitSnap"; SystemDecorations = SystemDecorations.None; ShowInTaskbar = false; Topmost = true; CanResize = false; Background = Brushes.Black;
         var view = new Surface(ed); Content = view;
         ed.Closing = Close; ed.HistoryWanted = () => { OpenHistory = true; Close(); };
@@ -115,11 +134,12 @@ class OverlayWindow : Window
         Opened += (_, _) =>
         {
             if (OperatingSystem.IsMacOS() && NsWindow != IntPtr.Zero) Mac.Cover(NsWindow, s.Area);
-            Activate(); view.Focus();
+            Frames.Start(ed.Light); Activate(); view.Focus();
             Dispatcher.UIThread.Post(() => { Activate(); view.Focus(); App.Log($"window {ClientSize} at {Position}, scale {RenderScaling}"); }, DispatcherPriority.Background);
         };
         Closed += (_, _) =>
         {
+            Frames.Stop(); Slow = view.Slow; App.Log(view.Report);
             ed.Stop(); App.Settings.Color = (uint)ed.Color; App.Settings.Thickness = ed.Thickness; App.Settings.Save(); closed.TrySetResult();
         };
     }
@@ -133,7 +153,7 @@ class OverlayWindow : Window
         var b = ed.Render();
         switch (a)
         {
-            case "copy": await Output.Copy(this, b); Output.Remember(b); Close(); break;
+            case "copy": var png = Output.Png(b); await Output.Copy(this, png); Close(); _ = Task.Run(() => Output.Remember(png)); break;
             case "pin": PinImage = b; PinAt = new(shot.Area.Left + ed.SelectionAt.X / Unit, shot.Area.Top + ed.SelectionAt.Y / Unit); Output.Remember(b); Close(); break;
             case "save":
                 ed.Busy = true; Topmost = false; if (OperatingSystem.IsMacOS()) Mac.Level(NsWindow, 0);
@@ -183,6 +203,22 @@ class MessageWindow : Dialog
     {
         Title = title; Width = 500; SizeToContent = SizeToContent.Height; CanResize = false;
         Content = new DockPanel { Margin = new Thickness(22), Children = { Bar(Btn("OK", true, Close)), new SelectableTextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 14, Foreground = Ink } } };
+    }
+}
+
+/// Asks about the light mode after slow drawing was noticed.
+class LightWindow : Dialog
+{
+    public LightWindow(Action yes)
+    {
+        Title = "NitSnap"; Width = 500; SizeToContent = SizeToContent.Height; CanResize = false;
+        Content = new DockPanel { Margin = new Thickness(22), Children =
+        {
+            Bar(Btn(L.T("Turn on", "Включить"), true, () => { yes(); Close(); }), Btn(L.T("Not now", "Не сейчас"), false, Close)),
+            new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 14, Foreground = Ink, Text = L.T(
+                "Drawing is slow on this computer. Turn on the light mode? It has no shadows and gives the computer less work.\n\nYou can change it any time in the icon menu.",
+                "На этом компьютере рисование идёт рывками. Включить облегчённый режим? В нём нет теней и меньше нагрузка на компьютер.\n\nИзменить это можно в любой момент в меню значка.") }
+        } };
     }
 }
 

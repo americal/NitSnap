@@ -21,7 +21,7 @@ class Editor
     public readonly SKBitmap Shot;
     public readonly int W, H;
     readonly float k;
-    readonly SKImage image;
+    readonly SKImage image; readonly Task<SKImage> blurred, dark; // both are made in the background while the window opens
     List<Shape> shapes = new();
     readonly Stack<List<Shape>> undo = new(), redo = new();
     readonly List<Btn> items = new();
@@ -33,6 +33,10 @@ class Editor
     readonly DispatcherTimer blink = new() { Interval = TimeSpan.FromMilliseconds(500) }, statusOff = new() { Interval = TimeSpan.FromMilliseconds(1800) };
     string status; bool caretOn, erased; SKColor color; int thickness;
 
+    /// Light mode for slow computers: no shadows, less smoothing.
+    public bool Light;
+    /// The mouse is dragging something.
+    public bool InMotion => mode != Mode.Idle;
     /// Set while a dialog is open or text is being read: only Esc works then.
     public bool Busy;
     /// The window does these.
@@ -50,7 +54,8 @@ class Editor
 
     public Editor(SKBitmap shot, float scale, SKColor color, int thickness)
     {
-        Shot = shot; W = shot.Width; H = shot.Height; k = scale; image = SKImage.FromBitmap(shot);
+        Shot = shot; W = shot.Width; H = shot.Height; k = scale; shot.SetImmutable(); image = SKImage.FromBitmap(shot);
+        blurred = Task.Run(() => Shape.Blur(shot, scale)); dark = Task.Run(Darken);
         this.color = color; this.thickness = Math.Clamp(thickness, 1, 20);
 
         void T(Tool t, string key, string hint) => items.Add(new Btn { Id = "tool", Tool = t, Key = key, Hint = hint });
@@ -76,6 +81,13 @@ class Editor
     bool ShowOpts => tool is not (Tool.None or Tool.Eraser or Tool.Blur or Tool.Picker);
     int EraserR => S(10);
     static bool In(SKRectI r, SKPointI p) => r.Contains(p);
+    static readonly SKColor Veil = new(8, 10, 16, 125);
+    SKImage Darken()
+    {
+        using var b = Capture.New(W, H);
+        using (var g = new SKCanvas(b)) { g.DrawImage(image, 0, 0); using var p = new SKPaint { Color = Veil }; g.DrawRect(0, 0, W, H, p); }
+        b.SetImmutable(); return SKImage.FromBitmap(b);
+    }
 
     // ---------- layout ----------
     void DoLayout()
@@ -171,6 +183,7 @@ class Editor
                 current = new Shape { Tool = tool, Color = color, Width = thickness, K = k, P = { p } };
                 if (tool == Tool.Step) current.Number = shapes.Where(s => s.Tool == Tool.Step).Select(s => s.Number).DefaultIfEmpty(0).Max() + 1;
                 else if (tool is not (Tool.Pencil or Tool.Marker)) current.P.Add(p);
+                if (tool == Tool.Blur) current.Blurred = blurred.Result;
                 mode = Mode.Drawing;
             }
         }
@@ -199,7 +212,7 @@ class Editor
             case Mode.Drawing:
                 if (current.Tool is Tool.Pencil or Tool.Marker) { if (current.P[^1] != p) current.P.Add(p); }
                 else if (current.Tool == Tool.Step) current.P[0] = p;
-                else if (current.Tool == Tool.Blur) { current.P[1] = p; current.MakePatch(Shot); }
+                else if (current.Tool == Tool.Blur) current.P[1] = p;
                 else current.P[1] = shift ? Snap(current.P[0], p, current.Tool) : p;
                 break;
             case Mode.Erasing: Erase(prev, p); break;
@@ -230,7 +243,8 @@ class Editor
         if (mode == Mode.Idle) return;
         if (mode == Mode.Drawing)
         {
-            if (current.Tool != Tool.Blur || current.Patch != null) { Remember(); shapes.Add(current); }
+            var box = Shape.Norm(current.P[0], current.P[^1]);
+            if (current.Tool != Tool.Blur || box.Width > 1 && box.Height > 1) { Remember(); shapes.Add(current); }
             current = null;
         }
         if (mode == Mode.Bar) // remember only what fitted on the screen
@@ -386,7 +400,7 @@ class Editor
     static void Fill(SKCanvas g, SKRect r, float rad, SKColor c) { using var p = new SKPaint { Color = c, IsAntialias = true }; g.DrawRoundRect(r, rad, rad, p); }
     void Card(SKCanvas g, SKRect r, float rad)
     {
-        using (var sh = new SKPaint { Color = SKColors.Black.WithAlpha(90), IsAntialias = true, MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, S(6)) })
+        if (!Light) using (var sh = new SKPaint { Color = SKColors.Black.WithAlpha(90), IsAntialias = true, MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, S(6)) })
             g.DrawRoundRect(SKRect.Create(r.Left, r.Top + S(3), r.Width, r.Height), rad, rad, sh);
         Fill(g, r, rad, Panel);
         using var pen = new SKPaint { Color = SKColors.White.WithAlpha(60), IsStroke = true, StrokeWidth = 1, IsAntialias = true };
@@ -410,12 +424,14 @@ class Editor
 
     public void Paint(SKCanvas g)
     {
-        g.DrawImage(image, 0, 0);
-        bool any = sel.Width > 0 && sel.Height > 0;
+        bool any = sel.Width > 0 && sel.Height > 0, ready = dark.IsCompletedSuccessfully;
+        // Every point is painted once: the dark picture around the frame, the bright one inside.
         g.Save();
         if (any) g.ClipRect(sel, SKClipOperation.Difference);
-        using (var dim = new SKPaint { Color = new SKColor(8, 10, 16, 125) }) g.DrawRect(0, 0, W, H, dim);
+        g.DrawImage(ready ? dark.Result : image, 0, 0);
+        if (!ready) using (var dim = new SKPaint { Color = Veil }) g.DrawRect(0, 0, W, H, dim);
         g.Restore();
+        if (any) { SKRect r = sel; g.DrawImage(image, r, r); }
 
         if (!any)
         {
@@ -440,7 +456,7 @@ class Editor
         using (var a = new SKPaint { Color = Accent, IsStroke = true, StrokeWidth = S(2) }) g.DrawRect(SKRect.Inflate(sel, S(1), S(1)), a);
         if (mode != Mode.Selecting)
         {
-            using var white = new SKPaint { Color = SKColors.White, IsAntialias = true }; using var ring = new SKPaint { Color = Accent, IsAntialias = true, IsStroke = true, StrokeWidth = S(2) };
+            using var white = new SKPaint { Color = SKColors.White, IsAntialias = !Light }; using var ring = new SKPaint { Color = Accent, IsAntialias = !Light, IsStroke = true, StrokeWidth = S(2) };
             foreach (var p in Grips()) { g.DrawCircle(p, S(5), white); g.DrawCircle(p, S(5), ring); }
         }
         bool panels = mode is not (Mode.Selecting or Mode.Moving or Mode.Resizing);

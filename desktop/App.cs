@@ -36,6 +36,7 @@ static class Program
             string cmd = args.Contains("--quit") ? "quit" : args.Contains("--history") ? "history" : args.Contains("--about") ? "about" : args.Contains("--background") ? "nothing" : "capture";
             if (Remote.Send(cmd) || cmd == "quit") return 0;
         }
+        Frames.Use();
         return AppBuilder.Configure<App>().UsePlatformDetect()
             .With(new MacOSPlatformOptions { ShowInDock = false, DisableDefaultApplicationMenuItems = true })
             .With(new X11PlatformOptions { WmClass = "nitsnap" })
@@ -77,7 +78,16 @@ class App : Application
     public static readonly string DataDir = Path.Combine(Environment.GetFolderPath(OperatingSystem.IsMacOS() ? Environment.SpecialFolder.ApplicationData : Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "NitSnap");
     public static void Log(string s)
     {
-        try { Directory.CreateDirectory(DataDir); File.AppendAllText(Path.Combine(DataDir, "log.txt"), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {s}\n"); } catch { }
+        try { Private(DataDir); File.AppendAllText(Path.Combine(DataDir, "log.txt"), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {s}\n"); } catch { }
+    }
+
+    /// Makes a folder that other users of this computer cannot open: screenshots may show anything.
+    public static void Private(string dir)
+    {
+        if (OperatingSystem.IsWindows()) { Directory.CreateDirectory(dir); return; }
+        const UnixFileMode mine = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+        Directory.CreateDirectory(dir, mine);
+        if (File.GetUnixFileMode(dir) != mine) File.SetUnixFileMode(dir, mine);
     }
 
     IClassicDesktopStyleApplicationLifetime life;
@@ -175,6 +185,10 @@ class App : Application
             Add(L.T("Add a language…", "Добавить язык…"), LanguageHelp, null, text);
             m.Items.Add(new NativeMenuItem(L.T("Text recognition languages", "Языки распознавания текста")) { Menu = text });
         }
+        var light = new NativeMenu();
+        foreach (var (id, title) in new[] { ("auto", L.T("Offer it if drawing is slow", "Предложить, если тормозит")), ("on", L.T("On", "Включён")), ("off", L.T("Off", "Выключен")) })
+            Add(title, () => { Settings.LightMode = id; Settings.Save(); MakeMenu(); }, Settings.LightMode == id, light);
+        m.Items.Add(new NativeMenuItem(L.T("Light mode for slow computers", "Облегчённый режим")) { Menu = light });
         Add(L.T("Keep screenshot history", "Хранить историю снимков"), () => { Settings.KeepHistory = !Settings.KeepHistory; Settings.Save(); MakeMenu(); }, Settings.KeepHistory);
         Add(L.T("Open screenshots folder", "Открыть папку снимков"), () => { Directory.CreateDirectory(Settings.SaveFolder); _ = root.Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(Settings.SaveFolder)); });
         Add(L.T("Start at login", "Запускать при входе"), () => { try { Autostart.Set(!Autostart.On); } catch (Exception ex) { Log("autostart: " + ex); } MakeMenu(); }, Autostart.On);
@@ -206,6 +220,11 @@ class App : Application
             if (w.PinImage != null) new PinWindow(w.PinImage, w.PinAt, shot.Scale).Show();
             if (w.OpenHistory) ShowHistory();
             if (w.OcrText != null) new TextWindow(w.OcrText).Show();
+            if (w.Slow && Settings.LightMode == "auto" && (DateTime.UtcNow - Settings.LightOffered).TotalDays >= 14) // asked rarely, and never after a choice in the menu
+            {
+                Settings.LightOffered = DateTime.UtcNow; Settings.Save();
+                new LightWindow(() => { Settings.LightMode = "on"; Settings.Save(); MakeMenu(); }).Show();
+            }
         }
         catch (Exception ex)
         {
@@ -232,11 +251,12 @@ static class Output
 
     public static byte[] Png(SKBitmap b) { using var i = SKImage.FromBitmap(b); using var d = i.Encode(SKEncodedImageFormat.Png, 100); return d.ToArray(); }
 
-    public static async Task Copy(TopLevel w, SKBitmap b)
+    public static Task Copy(TopLevel w, SKBitmap b) => Copy(w, Png(b));
+    public static async Task Copy(TopLevel w, byte[] png)
     {
-        if (OperatingSystem.IsLinux()) { X11Clipboard.SetPng(Png(b)); return; }
+        if (OperatingSystem.IsLinux()) { X11Clipboard.SetPng(png); return; }
         var data = new DataTransfer(); var item = new DataTransferItem();
-        item.SetBitmap(new Bitmap(new MemoryStream(Png(b)))); data.Add(item);
+        item.SetBitmap(new Bitmap(new MemoryStream(png))); data.Add(item);
         await w.Clipboard.SetDataAsync(data);
     }
     public static Task CopyText(TopLevel w, string s)
@@ -264,12 +284,13 @@ static class Output
     }
 
     public static string[] History() { try { return Directory.GetFiles(HistoryDir, "*.png").OrderByDescending(f => f, StringComparer.Ordinal).ToArray(); } catch { return Array.Empty<string>(); } }
-    public static void Remember(SKBitmap b)
+    public static void Remember(SKBitmap b) { if (App.Settings.KeepHistory) Remember(Png(b)); }
+    public static void Remember(byte[] png)
     {
         if (!App.Settings.KeepHistory) return;
         try
         {
-            Directory.CreateDirectory(HistoryDir); File.WriteAllBytes(Path.Combine(HistoryDir, $"{DateTime.Now:yyyy-MM-dd HH-mm-ss-fff}.png"), Png(b));
+            App.Private(App.DataDir); App.Private(HistoryDir); File.WriteAllBytes(Path.Combine(HistoryDir, $"{DateTime.Now:yyyy-MM-dd HH-mm-ss-fff}.png"), png);
             foreach (var old in History().Skip(Keep)) File.Delete(old);
         }
         catch (Exception ex) { App.Log("history: " + ex.Message); }
@@ -283,6 +304,7 @@ static class Ocr
     public static bool Available => OperatingSystem.IsMacOS() ? File.Exists(helper) : Sh.Find("tesseract") != null;
 
     public const int Most = 3;
+    public static string LastNote;
     /// The languages in the menu: Tesseract's code and the name.
     public static readonly (string Id, string Name)[] Languages =
     {
@@ -305,16 +327,17 @@ static class Ocr
             int k = Math.Max(src.Width, src.Height) * 2 <= 5000 ? 2 : 1, m = 20;
             using var big = Capture.New(src.Width * k + 2 * m, src.Height * k + 2 * m);
             using (var g = new SKCanvas(big)) using (var p = new SKPaint { FilterQuality = SKFilterQuality.High }) { g.Clear(src.GetPixel(0, 0)); g.DrawBitmap(src, SKRect.Create(m, m, src.Width * k, src.Height * k), p); }
-            File.WriteAllBytes(file, Output.Png(big));
+            var png = Output.Png(big);
             (int Code, string Out, string Err) r;
-            if (OperatingSystem.IsMacOS()) r = Sh.Run(helper, 30000, file);
+            if (OperatingSystem.IsMacOS()) { File.WriteAllBytes(file, png); r = Sh.Run(helper, 30000, file); } // the temporary folder of macOS is private
             else
             {
                 var have = Installed(); var use = (App.Settings.TextLanguages ?? Array.Empty<string>()).Where(have.Contains).Take(Most).ToArray();
                 if (use.Length == 0) use = have.OrderByDescending(x => x == "eng").Take(1).ToArray();
-                r = Sh.Run(Sh.Find("tesseract"), 30000, file, "-", "--psm", "6", "--dpi", "192", "-l", use.Length > 0 ? string.Join("+", use) : "eng");
+                r = Sh.Run(Sh.Find("tesseract"), 30000, png, "stdin", "stdout", "--psm", "6", "--dpi", "192", "-l", use.Length > 0 ? string.Join("+", use) : "eng");
             }
             if (r.Code != 0) throw new InvalidOperationException(r.Err);
+            LastNote = r.Err.Trim(); if (LastNote != "") App.Log("text recognition: " + LastNote);
             // Tesseract puts spaces between Chinese and Japanese characters.
             const string cjk = @"[\u3040-\u30ff\u3400-\u9fff\u3000-\u303f\uff00-\uffef]";
             return System.Text.RegularExpressions.Regex.Replace(r.Out, $"(?<={cjk}) +(?={cjk})", "").Trim();

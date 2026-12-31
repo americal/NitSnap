@@ -28,12 +28,15 @@ static class L
 /// Runs a small system tool and waits for it.
 static class Sh
 {
-    public static (int Code, string Out, string Err) Run(string file, int ms, params string[] args)
+    public static (int Code, string Out, string Err) Run(string file, int ms, params string[] args) => Run(file, ms, (byte[])null, args);
+    /// "input" goes to the tool's standard input.
+    public static (int Code, string Out, string Err) Run(string file, int ms, byte[] input, params string[] args)
     {
-        var i = new ProcessStartInfo(file) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
+        var i = new ProcessStartInfo(file) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = input != null };
         foreach (var a in args) i.ArgumentList.Add(a);
         using var p = Process.Start(i);
         var o = p.StandardOutput.ReadToEndAsync(); var e = p.StandardError.ReadToEndAsync();
+        if (input != null) Task.Run(() => { try { using var s = p.StandardInput.BaseStream; s.Write(input); } catch (IOException) { } }); // it may stop reading early
         if (!p.WaitForExit(ms)) { try { p.Kill(true); } catch { } throw new TimeoutException(Path.GetFileName(file) + " did not answer"); }
         return (p.ExitCode, o.Result, e.Result);
     }
@@ -51,6 +54,9 @@ class Settings
     public bool KeepHistory { get; set; } = true;
     /// Languages for text recognition with Tesseract, up to three: more are slower and make more mistakes.
     public string[] TextLanguages { get; set; } = { "eng", "rus" };
+    /// Light mode for slow computers: "auto" offers it when drawing is slow, "on", "off".
+    public string LightMode { get; set; } = "auto";
+    public DateTime LightOffered { get; set; }
 
     static readonly object gate = new();
     static string FilePath => Path.Combine(App.DataDir, "settings.json");
@@ -60,7 +66,7 @@ class Settings
     }
     public void Save()
     {
-        try { lock (gate) { Directory.CreateDirectory(App.DataDir); File.WriteAllText(FilePath, JsonSerializer.Serialize(this)); } }
+        try { lock (gate) { App.Private(App.DataDir); File.WriteAllText(FilePath, JsonSerializer.Serialize(this)); } }
         catch (Exception ex) { App.Log("settings: " + ex.Message); }
     }
 }
@@ -75,7 +81,8 @@ class Shape
     public List<SKPointI> P = new();
     public string Text = "";
     public int Number;                // step number
-    public SKBitmap Patch;            // blurred part of the screenshot, or the ready text
+    public SKBitmap Patch;            // the ready text
+    public SKImage Blurred;           // the whole screenshot, blurred: a blur shows a part of it
     string patchKey;
 
     float Stroke => (Tool == Tool.Marker ? Width * 4 + 8 : Width) * K;
@@ -84,33 +91,37 @@ class Shape
 
     public static SKRectI Norm(SKPointI a, SKPointI b) => new(Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Max(a.X, b.X), Math.Max(a.Y, b.Y));
 
-    /// Strong blur: large averaged cells plus random noise, which makes it hard to guess the text from the cells.
-    public void MakePatch(SKBitmap shot)
+    /// The whole screenshot blurred beyond reading. Large averaged cells, then the neighbors are mixed up and get random noise:
+    /// comparing the cells with rendered letters, the usual way to undo a mosaic, finds nothing to compare.
+    /// Made once, so moving the blur over the picture costs nothing.
+    public static unsafe SKImage Blur(SKBitmap shot, float k)
     {
-        Patch = null;
-        var r = SKRectI.Intersect(Norm(P[0], P[^1]), new SKRectI(0, 0, shot.Width, shot.Height));
-        if (r.Width < 2 || r.Height < 2) return;
-        int cell = (int)(16 * K), w = (r.Width + cell - 1) / cell, h = (r.Height + cell - 1) / cell;
-        using var small = new SKBitmap(new SKImageInfo(w, h, SKColorType.Bgra8888, SKAlphaType.Premul));
-        var px = shot.GetPixelSpan(); int row = shot.RowBytes;
-        for (int y = 0; y < h; y++)
+        int cell = (int)(16 * k), W = shot.Width, H = shot.Height, w = (W + cell - 1) / cell, h = (H + cell - 1) / cell, row = shot.RowBytes;
+        var avg = new int[w * h * 3]; var px = (byte*)shot.GetPixels();
+        Parallel.For(0, h, y =>
+        {
             for (int x = 0; x < w; x++)
             {
-                long b = 0, g = 0, d = 0; int n = 0;
-                int y0 = r.Top + y * cell, y1 = Math.Min(y0 + cell, r.Bottom), x0 = r.Left + x * cell, x1 = Math.Min(x0 + cell, r.Right);
-                for (int j = y0; j < y1; j += 2)
-                    for (int i = x0; i < x1; i += 2) { int o = j * row + i * 4; b += px[o]; g += px[o + 1]; d += px[o + 2]; n++; }
-                byte V(long s) => (byte)Math.Clamp(s / n + noise, 0, 255);
-                noise = Random.Shared.Next(-9, 10);
-                small.SetPixel(x, y, new SKColor(V(d), V(g), V(b)));
+                int b = 0, g = 0, r = 0, n = 0;
+                for (int j = y * cell; j < Math.Min(H, (y + 1) * cell); j += 2)
+                    for (int i = x * cell; i < Math.Min(W, (x + 1) * cell); i += 2) { var p = px + (long)j * row + i * 4; b += p[0]; g += p[1]; r += p[2]; n++; }
+                int o = (y * w + x) * 3; avg[o] = b / n; avg[o + 1] = g / n; avg[o + 2] = r / n;
             }
-        var big = new SKBitmap(new SKImageInfo(r.Width, r.Height, SKColorType.Bgra8888, SKAlphaType.Premul));
-        using var c = new SKCanvas(big); using var paint = new SKPaint { FilterQuality = SKFilterQuality.High };
-        c.DrawBitmap(small, new SKRect(0, 0, w * cell, h * cell), paint); c.Flush();
-        Patch = big;
+        });
+        // Random numbers that cannot be guessed, otherwise the mixing could be undone.
+        var rnd = System.Security.Cryptography.RandomNumberGenerator.GetBytes(w * h * 2);
+        for (int y = 0, q = 0; y < h; y++)
+            for (int x = 0; x < w; x++, q += 2)
+            {
+                int a = (y * w + x) * 3, b = (Math.Clamp(y + rnd[q] / 86 - 1, 0, h - 1) * w + Math.Clamp(x + rnd[q] % 5 - 2, 0, w - 1)) * 3, noise = rnd[q + 1] % 25 - 12;
+                for (int c = 0; c < 3; c++) { int t = avg[a + c]; avg[a + c] = Math.Clamp(avg[b + c] + noise, 0, 255); avg[b + c] = t; }
+            }
+        using var small = Capture.New(w, h);
+        for (int i = 0; i < w * h; i++) small.SetPixel(i % w, i / w, new SKColor((byte)avg[i * 3 + 2], (byte)avg[i * 3 + 1], (byte)avg[i * 3]));
+        using var big = Capture.New(W, H);
+        using (var g = new SKCanvas(big)) using (var paint = new SKPaint { FilterQuality = SKFilterQuality.High }) g.DrawBitmap(small, new SKRect(0, 0, w * cell, h * cell), paint);
+        big.SetImmutable(); return SKImage.FromBitmap(big);
     }
-    long noise;
-
     public void MakeText(string shown)
     {
         string key = $"{shown}|{Width}|{Color}";
@@ -173,7 +184,7 @@ class Shape
             case Tool.Rect: g.DrawRect(Norm(P[0], P[^1]), pen); break;
             case Tool.Blur:
                 var box = Norm(P[0], P[^1]);
-                if (Patch != null) g.DrawBitmap(Patch, box.Left, box.Top);
+                if (Blurred != null) { var part = SKRect.Create(box.Left, box.Top, box.Width, box.Height); g.DrawImage(Blurred, part, part); }
                 if (faded) { using var veil = new SKPaint { Color = SKColors.White.WithAlpha(120) }; g.DrawRect(box, veil); }
                 break;
             case Tool.Step:

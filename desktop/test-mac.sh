@@ -28,6 +28,7 @@ screencapture -x "$res/4-after.png"
 /tmp/input key 19 cmd shift; sleep 3; /tmp/input drag 200 200 500 400; sleep 1; /tmp/input key 35 cmd; sleep 2; screencapture -x "$res/5-pin.png"; /tmp/input key 53; sleep 1   # P: pin, Esc
 "$exe" --history; sleep 3; screencapture -x "$res/6-history.png"; /tmp/input key 53; sleep 1
 check "screenshots in the history" "$(ls "$data/history" 2>/dev/null | wc -l | tr -d ' ')" 2
+check "nobody else can open the history" "$(stat -f %Lp "$data" "$data/history" | tr '\n' ' ')" "700 700 "
 "$exe" --quit; sleep 2
 if kill -0 $pid 2>/dev/null; then echo "FAIL it does not quit"; bad=1; kill $pid; else echo "ok   it quits"; fi
 
