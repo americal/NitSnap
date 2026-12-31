@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Installs the package and uses NitSnap like a person would: real keys and mouse on a virtual screen.
+# Needs xvfb openbox xdotool xclip imagemagick x11-xserver-utils dbus python3-dbus python3-gi.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+res="$PWD/results"; mkdir -p "$res"; bad=0
+check() { if [ "$2" = "$3" ]; then echo "ok   $1: $2"; else echo "FAIL $1: $2 (expected $3)"; bad=1; fi; }
+near() { python3 - "$2" "$3" <<'EOF' && echo "ok   $1: $2" || { echo "FAIL $1: $2 (expected about $3)"; bad=1; }
+import sys
+a, b = (sys.argv[1].lstrip('#')[:6], sys.argv[2].lstrip('#'))
+sys.exit(0 if len(a) == 6 and all(abs(int(a[i:i+2], 16) - int(b[i:i+2], 16)) <= 2 for i in (0, 2, 4)) else 1)
+EOF
+}
+pixel() { convert "$1" -alpha off -depth 8 -format "#%[hex:p{$2}]" info: 2>/dev/null; }
+size() { identify -format '%wx%h' "$1" 2>/dev/null; }
+
+export DISPLAY=:99 LANG=C.UTF-8; unset WAYLAND_DISPLAY
+Xvfb :99 -screen 0 1600x900x24 >/dev/null 2>&1 & sleep 2
+openbox >/dev/null 2>&1 & sleep 1
+xsetroot -solid '#3366cc'
+
+echo "== editor"; nitsnap --uitest "$res/ui" || bad=1
+
+echo "== screenshot"
+nitsnap --shot "$res/shot.png" || bad=1
+check "size" "$(size "$res/shot.png")" 1600x900
+near "color" "$(pixel "$res/shot.png" 50,50)" '#3366cc'
+
+echo "== real keys and mouse"
+nitsnap --background > "$res/app.log" 2>&1 & app=$!
+sleep 4
+import -window root "$res/1-desktop.png"
+xdotool mousemove 800 450 key Print; sleep 3
+import -window root "$res/2-overlay.png"
+near "the screen is dimmed" "$(pixel "$res/2-overlay.png" 50,880)" '#1e397f'
+xdotool mousemove 400 200 mousedown 1 mousemove 700 400 mousemove 1000 500 mouseup 1; sleep .5
+xdotool key 5 mousemove 500 260 mousedown 1 mousemove 600 300 mousemove 700 360 mouseup 1; sleep .3
+xdotool key 7 mousemove 760 300 click 1; sleep .5; xdotool type --delay 60 'Hello 123'; sleep .5
+import -window root "$res/3-drawing.png"
+near "the selection is bright" "$(pixel "$res/3-drawing.png" 450,450)" '#3366cc'
+near "the rectangle is red" "$(pixel "$res/3-drawing.png" 600,260)" '#ff3b30'
+xdotool key ctrl+c; sleep 2
+timeout 10 xclip -selection clipboard -t image/png -o > "$res/clipboard.png"
+check "copied size" "$(size "$res/clipboard.png")" 600x300
+near "copied color" "$(pixel "$res/clipboard.png" 50,250)" '#3366cc'
+near "copied rectangle" "$(pixel "$res/clipboard.png" 200,60)" '#ff3b30'
+import -window root "$res/4-after.png"
+near "the window is closed" "$(pixel "$res/4-after.png" 50,880)" '#3366cc'
+
+echo "== picker, pin, history"
+xdotool key Print; sleep 2; xdotool key i; xdotool mousemove 300 300; sleep .3; xdotool mousemove 301 301 click 1; sleep .7
+check "picked color" "$(timeout 5 xclip -selection clipboard -o)" '#3366CC'
+xdotool key Escape; sleep 1
+xdotool key Print; sleep 2; xdotool mousemove 300 200 mousedown 1 mousemove 500 300 mousemove 600 400 mouseup 1; sleep .5; xdotool key ctrl+p; sleep 2
+xdotool mousemove 450 300; sleep .3; xdotool mousemove_relative 5 5; sleep .5
+import -window root "$res/5-pin.png"
+near "the pinned shot has a frame" "$(pixel "$res/5-pin.png" 301,300)" '#4c8dff'
+xdotool key Escape; sleep 1
+nitsnap --history; sleep 3; import -window root "$res/6-history.png"; xdotool key Escape; sleep 1
+check "screenshots in the history" "$(ls "$HOME/.local/share/NitSnap/history" | wc -l)" 2
+nitsnap; sleep 2; import -window root "$res/7-second-start.png"
+near "a second start takes a screenshot" "$(pixel "$res/7-second-start.png" 50,880)" '#1e397f'
+xdotool key Escape; sleep 1
+nitsnap --quit; sleep 2
+if kill -0 $app 2>/dev/null; then echo "FAIL it does not quit"; bad=1; kill $app; else echo "ok   it quits"; fi
+
+echo "== Wayland request (a stand-in for the desktop answers)"
+WAYLAND_DISPLAY=wayland-test dbus-run-session -- bash -c "python3 desktop/test-portal.py '$res/shot.png' & sleep 2; timeout 60 nitsnap --shot '$res/portal.png'" || bad=1
+check "size" "$(size "$res/portal.png")" 1600x900
+near "color" "$(pixel "$res/portal.png" 50,50)" '#3366cc'
+
+cp "$HOME/.local/share/NitSnap/log.txt" "$res/log.txt" 2>/dev/null; echo "== log"; cat "$res/log.txt" "$res/app.log"
+[ $bad = 0 ] && echo "RESULT: PASS" || echo "RESULT: FAIL"
+exit $bad
