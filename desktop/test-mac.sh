@@ -25,10 +25,23 @@ osascript -e 'clipboard info' | tee "$res/clipboard.txt"
 grep -q -e PNGf -e TIFF "$res/clipboard.txt" && echo "ok   a picture is copied" || { echo "FAIL no picture on the clipboard"; bad=1; }
 osascript -e 'set f to open for access POSIX file "'"$res/clipboard.png"'" with write permission' -e 'write (the clipboard as «class PNGf») to f' -e 'close access f' || true
 screencapture -x "$res/4-after.png"
-/tmp/input key 19 cmd shift; sleep 3; /tmp/input drag 200 200 500 400; sleep 1; /tmp/input key 35 cmd; sleep 2; screencapture -x "$res/5-pin.png"; /tmp/input key 53; sleep 1   # P: pin, Esc
+/tmp/input key 19 cmd shift; sleep 3; /tmp/input drag 200 200 500 400; sleep 1; /tmp/input key 35 cmd; sleep 2; screencapture -x "$res/5-pin.png"   # P: pin
+pinned() { /tmp/input windows | grep -x -e 300x200 -e 400x267 | head -1; }
+check "pinned size" "$(pinned)" 300x200
+/tmp/input drag 498 398 598 465; sleep 1; screencapture -x "$res/5-pin-bigger.png"; check "a corner enlarges it" "$(pinned)" 400x267
+/tmp/input double 350 300; sleep 1; check "a double click restores the size" "$(pinned)" 300x200
+/tmp/input key 53; sleep 1; check "Esc closes it" "$(pinned)" ""
 "$exe" --history; sleep 3; screencapture -x "$res/6-history.png"; /tmp/input key 53; sleep 1
 check "screenshots in the history" "$(ls "$data/history" 2>/dev/null | wc -l | tr -d ' ')" 2
 check "nobody else can open the history" "$(stat -f %Lp "$data" "$data/history" | tr '\n' ' ')" "700 700 "
+echo "== the whole monitor, all monitors"
+for keys in "cmd shift opt" "cmd shift ctrl"; do
+  osascript -e 'set the clipboard to "nothing"'; /tmp/input key 19 $keys; sleep 4; screencapture -x "$res/9-${keys##* }.png"
+  osascript -e 'clipboard info' | grep -q -e PNGf -e TIFF && echo "ok   copied with $keys" || { echo "FAIL nothing is copied with $keys"; bad=1; }
+done
+day="$HOME/Pictures/NitSnap/$(date +%F)"; ls -l "$day"
+check "files in the folder of the day" "$(ls "$day" 2>/dev/null | wc -l | tr -d ' ')" 4
+check "nobody else can open the folder" "$(stat -f %Lp "$HOME/Pictures/NitSnap")" 700
 "$exe" --quit; sleep 2
 if kill -0 $pid 2>/dev/null; then echo "FAIL it does not quit"; bad=1; kill $pid; else echo "ok   it quits"; fi
 

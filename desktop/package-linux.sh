@@ -11,6 +11,7 @@ mkdir -p "$out"
 
 dotnet publish NitSnap.Desktop.csproj -c Release -r "linux-$arch" --self-contained -p:PublishSingleFile=true -o "$work/app" --nologo -v q
 chmod 755 "$work/app/NitSnap"
+cp ../LICENSE "$work/app/GPL-3.0.txt"; bash licenses.sh "linux-$arch" linux "$work/app/Licenses.txt"
 
 cat > "$work/nitsnap.desktop" <<'EOF'
 [Desktop Entry]
@@ -44,7 +45,7 @@ cp -r "$work/app/." "$root/opt/nitsnap/"
 ln -s /opt/nitsnap/NitSnap "$root/usr/bin/nitsnap"
 cp "$work/nitsnap.desktop" "$root/usr/share/applications/"
 cp ../assets/logo.png "$root/usr/share/icons/hicolor/256x256/apps/nitsnap.png"
-cp ../LICENSE "$root/usr/share/doc/nitsnap/copyright"
+{ printf 'NitSnap, https://github.com/americal/NitSnap\nCopyright 2026 Michael Shapar\nLicense: GPL-3.0-only, the full text is below. The licenses of the included libraries are in /opt/nitsnap/Licenses.txt\n\n'; cat ../LICENSE; } > "$root/usr/share/doc/nitsnap/copyright"
 cat > "$root/DEBIAN/control" <<EOF
 Package: nitsnap
 Version: $version

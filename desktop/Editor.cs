@@ -8,14 +8,14 @@ namespace NitSnap;
 /// works in pixels of the screenshot and paints itself on a Skia canvas.
 class Editor
 {
-    enum Mode { Idle, Selecting, Moving, Resizing, Drawing, Erasing, Slider, Bar }
+    enum Mode { Idle, Selecting, Moving, Resizing, Drawing, Erasing, Slider, Bar, Carrying, Pulling }
     class Btn { public string Id, Hint, Key; public Tool Tool; public SKRectI R; }
 
     static readonly SKColor[] Palette =
     {
         new(255, 59, 48), new(255, 149, 0), new(255, 214, 10), new(52, 199, 89), new(0, 122, 255), new(175, 82, 222), SKColors.White, SKColors.Black
     };
-    static readonly SKColor Accent = new(76, 141, 255), Panel = new(32, 33, 36, 248), Ink = new(236, 237, 240), Muted = new(150, 153, 160);
+    static SKColor Accent => Look.Accent; static SKColor Panel => Look.Panel; static SKColor Ink => Look.Ink; static SKColor Muted => Look.Muted;
     static readonly string Mod = OperatingSystem.IsMacOS() ? "⌘" : "Ctrl+";
 
     public readonly SKBitmap Shot;
@@ -61,7 +61,7 @@ class Editor
         void T(Tool t, string key, string hint) => items.Add(new Btn { Id = "tool", Tool = t, Key = key, Hint = hint });
         void A(string id, string key, string hint) => items.Add(new Btn { Id = id, Key = key, Hint = hint });
         void Sep() => items.Add(new Btn { Id = "|" });
-        T(Tool.None, "1", L.T("Move the frame", "Двигать рамку")); T(Tool.Pencil, "2", L.T("Pencil", "Карандаш")); T(Tool.Line, "3", L.T("Line", "Линия")); T(Tool.Arrow, "4", L.T("Arrow", "Стрелка"));
+        T(Tool.None, "1", L.T("Select, move, resize", "Выбрать, двигать, менять размер")); T(Tool.Pencil, "2", L.T("Pencil", "Карандаш")); T(Tool.Line, "3", L.T("Line", "Линия")); T(Tool.Arrow, "4", L.T("Arrow", "Стрелка"));
         T(Tool.Rect, "5", L.T("Rectangle", "Прямоугольник")); T(Tool.Marker, "6", L.T("Marker", "Маркер")); T(Tool.Text, "7", L.T("Text", "Текст")); T(Tool.Step, "8", L.T("Step number", "Номер шага"));
         T(Tool.Blur, "9", L.T("Blur", "Размытие")); T(Tool.Eraser, "0", L.T("Eraser", "Ластик"));
         Sep();
@@ -78,7 +78,7 @@ class Editor
     public bool Typing => current?.Tool == Tool.Text;
     public bool HasSel => sel.Width > 2 && sel.Height > 2;
     bool Ready => HasSel && mode == Mode.Idle && !Busy;
-    bool ShowOpts => tool is not (Tool.None or Tool.Eraser or Tool.Blur or Tool.Picker);
+    bool ShowOpts => tool is not (Tool.None or Tool.Eraser or Tool.Blur or Tool.Picker) || pick != null && pick.Tool != Tool.Blur;
     int EraserR => S(10);
     static bool In(SKRectI r, SKPointI p) => r.Contains(p);
     static readonly SKColor Veil = new(8, 10, 16, 125);
@@ -92,8 +92,8 @@ class Editor
     // ---------- layout ----------
     void DoLayout()
     {
-        int b = S(36), pad = S(6), sep = S(13), gap = S(10), m = S(6);
-        int Wd(Btn x) => x.Id == "|" ? sep : x.Id == "copy" ? S(L.Russian ? 128 : 88) : b;
+        int b = S(40), pad = S(6), sep = S(13), gap = S(10), m = S(6);
+        int Wd(Btn x) => x.Id == "|" ? sep : x.Id == "copy" ? S(L.Russian ? 142 : 98) : b;
         int w = items.Sum(Wd) + 2 * pad, h = b + 2 * pad, oh = S(42);
         int sw = S(28), ow = sw * Palette.Length + sep + S(130) + S(40) + 2 * pad;
 
@@ -119,11 +119,63 @@ class Editor
         slider = SKRectI.Create(px + sep, opts.Top, S(120), oh);
     }
 
-    IEnumerable<SKPointI> Grips()
+    IEnumerable<SKPointI> Grips() => Grips(sel);
+    static IEnumerable<SKPointI> Grips(SKRectI r)
     {
-        int cx = sel.MidX, cy = sel.MidY;
-        yield return new(sel.Left, sel.Top); yield return new(cx, sel.Top); yield return new(sel.Right, sel.Top); yield return new(sel.Right, cy);
-        yield return new(sel.Right, sel.Bottom); yield return new(cx, sel.Bottom); yield return new(sel.Left, sel.Bottom); yield return new(sel.Left, cy);
+        int cx = r.MidX, cy = r.MidY;
+        yield return new(r.Left, r.Top); yield return new(cx, r.Top); yield return new(r.Right, r.Top); yield return new(r.Right, cy);
+        yield return new(r.Right, r.Bottom); yield return new(cx, r.Bottom); yield return new(r.Left, r.Bottom); yield return new(r.Left, cy);
+    }
+
+    // ---------- a drawn object: choose, move, resize ----------
+    Shape pick, over, from, edited; // the chosen one, the one under the mouse, the chosen one before the change, the copy that is being changed
+    bool pulled;
+    static SKRectI FrameOf(Shape s) => SKRectI.Inflate(s.Frame, s.Rim, s.Rim);
+    /// The points an object can be pulled by.
+    List<(int Id, SKPointI At)> Handles(Shape s)
+    {
+        if (s.IsLine) return new() { (0, s.P[0]), (1, s.P[1]) };
+        var r = FrameOf(s); bool corners = s.Tool is Tool.Text or Tool.Step;
+        return Grips(r).Select((p, i) => (i, p)).Where(h => h.i % 2 == 0 || !corners && (h.i % 4 == 1 ? r.Width : r.Height) >= S(44)).ToList();
+    }
+    int HandleAt(SKPointI p)
+    {
+        if (pick == null || tool != Tool.None) return -1;
+        int r = S(8); foreach (var (id, q) in Handles(pick)) if (Math.Abs(q.X - p.X) <= r && Math.Abs(q.Y - p.Y) <= r) return id;
+        return -1;
+    }
+    /// A rectangle is chosen by its line; once chosen, it can be carried by any place inside.
+    Shape ShapeAt(SKPointI p) => shapes.FindLast(s => s.Hit(p, S(5))) ?? (pick is { IsLine: false } && In(FrameOf(pick), p) ? pick : null);
+    void Pick(Shape s)
+    {
+        if (pick == s) return; pick = s; edited = null;
+        if (s != null && s.Tool != Tool.Blur) { color = s.Color; thickness = Math.Clamp((int)Math.Round(s.Width), 1, 20); }
+    }
+    /// The chosen object as a copy that may be changed, the undo history keeps the old one. A series of changes is one undo step.
+    Shape Edit()
+    {
+        if (edited != pick) { int i = shapes.IndexOf(pick); Remember(); shapes = new(shapes); shapes[i] = pick = edited = pick.Clone(); }
+        return pick;
+    }
+    /// The picture of a text is made again after a change of its color or size.
+    void Edited() { if (pick.Tool == Tool.Text) pick.MakeText(pick.Text); }
+    void Change(int dx, int dy, bool even)
+    {
+        if (!pulled) { if (Math.Abs(dx) + Math.Abs(dy) < S(3)) return; Edit(); pulled = true; }
+        if (mode == Mode.Carrying) pick.Carry(from, dx, dy); else pick.Pull(from, grip, dx, dy, even);
+    }
+    /// The frame of an object under the mouse, or the frame of the chosen one with the points to pull.
+    void Outline(SKCanvas g, Shape s, bool chosen)
+    {
+        if (!s.IsLine)
+        {
+            var r = SKRect.Create(FrameOf(s).Left + .5f, FrameOf(s).Top + .5f, FrameOf(s).Width, FrameOf(s).Height);
+            using var p = new SKPaint { Color = SKColors.Black.WithAlpha(110), IsStroke = true, StrokeWidth = S(1) }; g.DrawRect(r, p);
+            p.Color = Accent; p.PathEffect = SKPathEffect.CreateDash(new float[] { S(5), S(3) }, 0); g.DrawRect(r, p);
+        }
+        if (!chosen && !s.IsLine) return;
+        using var white = new SKPaint { Color = SKColors.White, IsAntialias = true }; using var ring = new SKPaint { Color = Accent, IsAntialias = true, IsStroke = true, StrokeWidth = S(2) };
+        foreach (var (_, p) in Handles(s)) { g.DrawCircle(p, S(chosen ? 5 : 3), white); g.DrawCircle(p, S(chosen ? 5 : 3), ring); }
     }
     int GripAt(SKPointI p)
     {
@@ -141,10 +193,12 @@ class Editor
     {
         mouse = down = p;
         if (mode != Mode.Idle || Busy) return;
+        edited = null;
         if (right)
         {
             if (Typing) CommitText();
             else if (tool != Tool.None) SetTool(Tool.None);
+            else if (pick != null) Pick(null);
             else if (!HasSel) { Closing(); return; }
             else if (shapes.Count == 0) { sel = SKRectI.Empty; barShift = default; }
             UpdateCursor(); Changed(); return;
@@ -155,20 +209,22 @@ class Editor
             if (ShowOpts && In(slider, p)) { mode = Mode.Slider; Slide(p.X); }
             else if (ShowOpts && In(opts, p))
             {
-                foreach (var (r, c) in swatches) if (In(r, p)) { color = c; if (current != null) current.Color = c; }
+                foreach (var (r, c) in swatches) if (In(r, p)) { color = c; if (current != null) current.Color = c; else if (pick != null) { Edit().Color = c; Edited(); } }
             }
             else { mode = Mode.Bar; startShift = barShift; }
             Changed(); return;
         }
         if (tool == Tool.Picker) { PickColor(p); return; }
 
-        int g = GripAt(p);
+        int g = HandleAt(p);
+        if (g >= 0) { mode = Mode.Pulling; grip = g; from = pick; pulled = false; Changed(); return; }
+        g = GripAt(p);
         if (g >= 0) { CommitText(); mode = Mode.Resizing; grip = g; startSel = sel; }
         else if (HasSel && In(sel, p))
         {
             bool wasTyping = Typing;
             CommitText();
-            if (tool == Tool.None) { mode = Mode.Moving; startSel = sel; }
+            if (tool == Tool.None) { Pick(ShapeAt(p)); from = pick; over = null; pulled = false; mode = pick != null ? Mode.Carrying : Mode.Moving; startSel = sel; }
             else if (tool == Tool.Eraser) { mode = Mode.Erasing; erased = false; Erase(p, p); }
             else if (tool == Tool.Text)
             {
@@ -188,6 +244,7 @@ class Editor
             }
         }
         else if (Typing) CommitText();
+        else if (pick != null) Pick(null);
         else if (shapes.Count == 0) { mode = Mode.Selecting; sel = SKRectI.Create(p.X, p.Y, 0, 0); barShift = default; SetTool(Tool.None); }
         Changed();
     }
@@ -215,14 +272,16 @@ class Editor
                 else if (current.Tool == Tool.Blur) current.P[1] = p;
                 else current.P[1] = shift ? Snap(current.P[0], p, current.Tool) : p;
                 break;
+            case Mode.Carrying: case Mode.Pulling: Change(dx, dy, shift); break;
             case Mode.Erasing: Erase(prev, p); break;
             case Mode.Slider: Slide(p.X); break;
             case Mode.Bar: barShift = new(startShift.X + dx, startShift.Y + dy); DoLayout(); break;
             default:
                 var h = BtnAt(p);
                 var tg = tool == Tool.Eraser && HasSel && In(sel, p) && !OnPanel(p) ? shapes.FindLast(s => s.Hit(p, EraserR)) : null;
-                bool redraw = h != hover || tg != target || (tool == Tool.Eraser && HasSel) || tool == Tool.Picker;
-                hover = h; target = tg;
+                var under = tool == Tool.None && HasSel && In(sel, p) && !OnPanel(p) && HandleAt(p) < 0 && GripAt(p) < 0 ? ShapeAt(p) : null;
+                bool redraw = h != hover || tg != target || under != over || (tool == Tool.Eraser && HasSel) || tool == Tool.Picker;
+                hover = h; target = tg; over = under;
                 UpdateCursor();
                 if (redraw) Changed();
                 return;
@@ -230,7 +289,7 @@ class Editor
         Changed();
     }
 
-    static SKPointI Snap(SKPointI a, SKPointI b, Tool t)
+    internal static SKPointI Snap(SKPointI a, SKPointI b, Tool t)
     {
         int dx = b.X - a.X, dy = b.Y - a.Y;
         if (t == Tool.Rect) { int m = Math.Max(Math.Abs(dx), Math.Abs(dy)); return new(a.X + (dx < 0 ? -m : m), a.Y + (dy < 0 ? -m : m)); }
@@ -253,14 +312,21 @@ class Editor
             var home = bar.Location; barShift = new(shown.X - home.X, shown.Y - home.Y); DoLayout();
             if (bar.Location != shown) { barShift = want; DoLayout(); }
         }
-        mode = Mode.Idle; target = null;
+        if (mode is Mode.Carrying or Mode.Pulling && pick.Tool != Tool.Blur) thickness = Math.Clamp((int)Math.Round(pick.Width), 1, 20);
+        mode = Mode.Idle; target = null; edited = null;
         if (!HasSel) sel = SKRectI.Empty;
         DoLayout(); hover = BtnAt(p); UpdateCursor(); Changed();
     }
 
     public void Wheel(double d) { if (d != 0) SetThickness(thickness + Math.Sign(d)); }
     void Slide(int x) => SetThickness(1 + (int)Math.Round((x - slider.Left - S(6)) * 19.0 / (slider.Width - S(12))));
-    void SetThickness(int v) { thickness = Math.Clamp(v, 1, 20); if (current != null) current.Width = thickness; Changed(); }
+    void SetThickness(int v)
+    {
+        if (mode is Mode.Carrying or Mode.Pulling) return;
+        bool same = thickness == Math.Clamp(v, 1, 20); thickness = Math.Clamp(v, 1, 20);
+        if (current != null) current.Width = thickness; else if (pick != null && pick.Tool != Tool.Blur && !same) { Edit().Width = thickness; Edited(); }
+        Changed();
+    }
 
     void Erase(SKPointI a, SKPointI b)
     {
@@ -280,15 +346,17 @@ class Editor
         var c = StandardCursorType.Cross;
         if (HasSel && (tool != Tool.Picker || OnPanel(mouse)))
         {
-            int g = GripAt(mouse);
+            int h = HandleAt(mouse), g = h >= 0 ? h : GripAt(mouse);
             if (OnPanel(mouse)) c = BtnAt(mouse) != null || (ShowOpts && In(opts, mouse)) ? StandardCursorType.Hand : StandardCursorType.SizeAll;
+            else if (h >= 0 && pick.IsLine) c = StandardCursorType.Cross;
+            else if (over != null && over != pick) c = StandardCursorType.Hand;
             else if (g >= 0) c = g switch { 0 => StandardCursorType.TopLeftCorner, 4 => StandardCursorType.BottomRightCorner, 2 => StandardCursorType.TopRightCorner, 6 => StandardCursorType.BottomLeftCorner, 1 or 5 => StandardCursorType.SizeNorthSouth, _ => StandardCursorType.SizeWestEast };
             else if (In(sel, mouse)) c = tool switch { Tool.None => StandardCursorType.SizeAll, Tool.Text => StandardCursorType.Ibeam, _ => StandardCursorType.Cross };
         }
         Cursor = c;
     }
 
-    void SetTool(Tool t) { CommitText(); tool = t; target = null; UpdateCursor(); Changed(); }
+    void SetTool(Tool t) { CommitText(); tool = t; target = null; over = null; Pick(null); UpdateCursor(); Changed(); }
 
     void Press(Btn b)
     {
@@ -322,7 +390,7 @@ class Editor
             }
             return true;
         }
-        if (key == Key.Escape) { if (Typing) { current = null; blink.Stop(); Changed(); } else Closing(); return true; }
+        if (key == Key.Escape) { if (Typing) { current = null; blink.Stop(); Changed(); } else if (pick != null && mode == Mode.Idle) { Pick(null); Changed(); } else Closing(); return true; }
         if (Typing)
         {
             if (key == Key.Enter) { AddText("\n"); return true; }
@@ -337,6 +405,11 @@ class Editor
         if (key == Key.Enter) { if (Ready) ActionWanted("copy"); }
         else if (key == Key.I && mode == Mode.Idle) SetTool(tool == Tool.Picker ? Tool.None : Tool.Picker);
         else if (key == Key.H && !HasSel && mode == Mode.Idle) HistoryWanted();
+        else if (pick != null && mode == Mode.Idle && key is Key.Delete or Key.Back) { if (pick != null) { Remember(); shapes = shapes.Where(s => s != pick).ToList(); Pick(null); over = null; Changed(); } }
+        else if (pick != null && mode == Mode.Idle && key is >= Key.Left and <= Key.Down)
+        {
+            int step = S(shift ? 10 : 1); Edit().Carry(pick.Clone(), key == Key.Left ? -step : key == Key.Right ? step : 0, key == Key.Up ? -step : key == Key.Down ? step : 0); over = null; Changed();
+        }
         else if (HasSel && mode == Mode.Idle)
         {
             int n = key is >= Key.D0 and <= Key.D9 ? (key - Key.D0 + 9) % 10 : key is >= Key.NumPad0 and <= Key.NumPad9 ? (key - Key.NumPad0 + 9) % 10 : -1;
@@ -351,7 +424,7 @@ class Editor
     }
 
     // ---------- undo history ----------
-    void Remember() { undo.Push(new(shapes)); redo.Clear(); }
+    void Remember() { undo.Push(new(shapes)); redo.Clear(); edited = null; }
     void CommitText()
     {
         if (!Typing) return;
@@ -362,16 +435,19 @@ class Editor
     {
         if (Typing) { current = null; blink.Stop(); }
         else if (mode == Mode.Idle && undo.Count > 0) { redo.Push(shapes); shapes = undo.Pop(); }
-        target = null; Changed();
+        target = null; over = null; Pick(null); Changed();
     }
     void Redo()
     {
         if (Typing || mode != Mode.Idle || redo.Count == 0) return;
-        undo.Push(shapes); shapes = redo.Pop(); target = null; Changed();
+        undo.Push(shapes); shapes = redo.Pop(); target = null; over = null; Pick(null); Changed();
     }
 
     // ---------- for the tests and the pictures in the README ----------
     public int ShapeCount => shapes.Count;
+    public Shape Picked => pick;
+    public Shape At(int i) => shapes[i];
+    public SKPointI HandleOf(int id) => Handles(pick).First(h => h.Id == id).At;
     public SKPointI Center(string id, Tool t = Tool.None) { DoLayout(); var r = items.First(i => i.Id == id && (id != "tool" || i.Tool == t)).R; return new(r.MidX, r.MidY); }
     public SKPointI Swatch(int i) { DoLayout(); return new(swatches[i].R.MidX, swatches[i].R.MidY); }
 
@@ -403,22 +479,28 @@ class Editor
         if (!Light) using (var sh = new SKPaint { Color = SKColors.Black.WithAlpha(90), IsAntialias = true, MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, S(6)) })
             g.DrawRoundRect(SKRect.Create(r.Left, r.Top + S(3), r.Width, r.Height), rad, rad, sh);
         Fill(g, r, rad, Panel);
-        using var pen = new SKPaint { Color = SKColors.White.WithAlpha(60), IsStroke = true, StrokeWidth = 1, IsAntialias = true };
+        using var pen = new SKPaint { Color = Look.Soft(60), IsStroke = true, StrokeWidth = 1, IsAntialias = true };
         g.DrawRoundRect(SKRect.Inflate(r, -.5f, -.5f), rad, rad, pen);
     }
 
     /// A pill with text; keys are drawn in a box. "at" is the top left corner, or the horizontal center.
-    void Pill(SKCanvas g, SKPointI at, bool center, bool up, params (string Text, bool Key)[] parts)
+    void Pill(SKCanvas g, SKPointI at, bool center, bool up, params (string Text, bool Key)[] parts) => Pill(g, at, center, up, 14, parts);
+    /// Sizes above 14 are for the big hint: more air, a frame and a shadow, so that it is seen on any picture.
+    void Pill(SKCanvas g, SKPointI at, bool center, bool up, int size, params (string Text, bool Key)[] parts)
     {
-        var ws = parts.Select(p => (int)Math.Ceiling(Ui.Measure(p.Text, S(13))) + S(p.Key ? 12 : 8)).ToArray();
-        int h = S(28), w = ws.Sum() + S(4) * (parts.Length - 1) + S(12);
-        int x = Math.Clamp(center ? at.X - w / 2 : at.X, 0, Math.Max(0, W - w - S(4))), y = up ? at.Y - h : at.Y, px = x + S(6);
-        Fill(g, SKRect.Create(x, y, w, h), S(8), Panel);
+        bool big = size > 14; int Z(float v) => S(v * size / 13);
+        var ws = parts.Select(p => (int)Math.Ceiling(Ui.Measure(p.Text, S(size), big && p.Key)) + Z(p.Key ? 12 : 8)).ToArray();
+        int Gap(int i) => i == 0 ? 0 : big && parts[i].Key ? Z(12) : Z(4);
+        int h = Z(big ? 34 : 28), pad = Z(big ? 10 : 6), w = ws.Sum() + parts.Select((_, i) => Gap(i)).Sum() + 2 * pad;
+        if (big && w > W - S(24)) { Pill(g, at, center, up, size - 1, parts); return; }
+        int x = Math.Clamp(center ? at.X - w / 2 : at.X, 0, Math.Max(0, W - w - S(4))), y = up ? at.Y - h : at.Y, px = x + pad;
+        if (big) Card(g, SKRect.Create(x, y, w, h), S(10)); else Fill(g, SKRect.Create(x, y, w, h), S(8), Panel);
         for (int i = 0; i < parts.Length; i++)
         {
-            if (parts[i].Key) Fill(g, SKRect.Create(px, y + S(5), ws[i], h - S(10)), S(5), SKColors.White.WithAlpha(45));
-            Ui.Text(g, parts[i].Text, SKRect.Create(px, y, ws[i], h), S(13), Ink);
-            px += ws[i] + S(4);
+            px += Gap(i); int e = Z(big ? 6 : 5);
+            if (parts[i].Key) Fill(g, SKRect.Create(px, y + e, ws[i], h - 2 * e), S(5), Look.Soft((byte)(big ? 70 : 45)));
+            Ui.Text(g, parts[i].Text, SKRect.Create(px, y, ws[i], h), S(size), Look.Strong, big && parts[i].Key);
+            px += ws[i];
         }
     }
 
@@ -436,8 +518,8 @@ class Editor
         if (!any)
         {
             if (mode == Mode.Idle)
-                Pill(g, new(W / 2, S(44)), true, false, (L.T("Drag to select an area", "Выделите область мышкой"), false), (Mod + "A", true), (L.T("whole monitor", "весь монитор"), false), ("I", true), (L.T("color picker", "пипетка"), false), ("H", true), (L.T("history", "история"), false), ("Esc", true), (L.T("cancel", "отмена"), false));
-            if (mode == Mode.Idle && status != null) Pill(g, new(W / 2, S(80)), true, false, (status, false));
+                Pill(g, new(W / 2, S(44)), true, false, 17, (L.T("Drag to select an area", "Выделите область мышкой"), false), (Mod + "A", true), (L.T("whole monitor", "весь монитор"), false), ("I", true), (L.T("color picker", "пипетка"), false), ("H", true), (L.T("history", "история"), false), ("Esc", true), (L.T("cancel", "отмена"), false));
+            if (mode == Mode.Idle && status != null) Pill(g, new(W / 2, S(106)), true, false, (status, false));
             if (tool == Tool.Picker) Loupe(g);
             return;
         }
@@ -459,6 +541,8 @@ class Editor
             using var white = new SKPaint { Color = SKColors.White, IsAntialias = !Light }; using var ring = new SKPaint { Color = Accent, IsAntialias = !Light, IsStroke = true, StrokeWidth = S(2) };
             foreach (var p in Grips()) { g.DrawCircle(p, S(5), white); g.DrawCircle(p, S(5), ring); }
         }
+        if (over != null && over != pick) Outline(g, over, false);
+        if (pick != null) Outline(g, pick, true);
         bool panels = mode is not (Mode.Selecting or Mode.Moving or Mode.Resizing);
         if (panels) DoLayout();
         var chip = SKRectI.Create(sel.Left, sel.Top - S(36), S(110), S(28));
@@ -526,13 +610,13 @@ class Editor
 
     void Icon(SKCanvas g, string name, SKRect cell, SKColor c)
     {
-        float z = S(20) / 20f; using var p = new SKPaint { Color = c, IsAntialias = true, IsStroke = name != "None", StrokeWidth = 1.5f, StrokeCap = SKStrokeCap.Round, StrokeJoin = SKStrokeJoin.Round };
+        float z = S(22) / 20f; using var p = new SKPaint { Color = c, IsAntialias = true, IsStroke = name != "None", StrokeWidth = 1.5f, StrokeCap = SKStrokeCap.Round, StrokeJoin = SKStrokeJoin.Round };
         g.Save(); g.Translate(cell.MidX - 10 * z, cell.MidY - 10 * z); g.Scale(z); g.DrawPath(icons[name], p); g.Restore();
     }
 
     void DrawPanels(SKCanvas g)
     {
-        using var line = new SKPaint { Color = SKColors.White.WithAlpha(50), StrokeWidth = 1 };
+        using var line = new SKPaint { Color = Look.Soft(50), StrokeWidth = 1 };
         Card(g, bar, S(12));
         foreach (int x in seps) g.DrawLine(x, bar.Top + S(14), x, bar.Bottom - S(14), line);
         foreach (var b in items)
@@ -542,23 +626,23 @@ class Editor
             bool on = b.Id == "tool" && b.Tool == tool, hot = b == hover && Enabled(b);
             if (b.Id == "copy") Fill(g, cell, S(8), hot ? new SKColor(104, 160, 255) : Accent);
             else if (on) Fill(g, cell, S(8), Accent);
-            else if (hot) Fill(g, cell, S(8), SKColors.White.WithAlpha(38));
-            var col = !Enabled(b) ? new SKColor(90, 92, 98) : on || b.Id == "copy" ? SKColors.White : Ink;
+            else if (hot) Fill(g, cell, S(8), Look.Soft(38));
+            var col = !Enabled(b) ? Look.Off : on || b.Id == "copy" ? SKColors.White : Ink;
             if (b.Id == "copy")
             {
                 Icon(g, "copy", SKRect.Create(b.R.Left + S(8), b.R.Top, S(22), b.R.Height), col);
-                Ui.Text(g, L.T("Copy", "Копировать"), SKRect.Create(b.R.Left + S(30), b.R.Top, b.R.Width - S(36), b.R.Height), S(13), col, true);
+                Ui.Text(g, L.T("Copy", "Копировать"), SKRect.Create(b.R.Left + S(32), b.R.Top, b.R.Width - S(36), b.R.Height), S(14.5f), col, true);
             }
             else if (b.Id != "tool") Icon(g, b.Id, b.R, col);
-            else if (b.Tool == Tool.Text) Ui.Text(g, "T", b.R, S(19), col, true);
+            else if (b.Tool == Tool.Text) Ui.Text(g, "T", b.R, S(21), col, true);
             else if (b.Tool == Tool.Step)
             {
-                using var pen = new SKPaint { Color = col, IsAntialias = true, IsStroke = true, StrokeWidth = 1.6f * k }; g.DrawCircle(b.R.MidX, b.R.MidY, S(9), pen);
-                Ui.Text(g, "1", b.R, S(12), col, true);
+                using var pen = new SKPaint { Color = col, IsAntialias = true, IsStroke = true, StrokeWidth = 1.6f * k }; g.DrawCircle(b.R.MidX, b.R.MidY, S(10), pen);
+                Ui.Text(g, "1", b.R, S(13), col, true);
             }
             else if (b.Tool == Tool.Blur)
             {
-                float cs = S(4), x0 = b.R.MidX - 2 * cs, y0 = b.R.MidY - 2 * cs; using var q = new SKPaint();
+                float cs = S(5), x0 = b.R.MidX - 2 * cs, y0 = b.R.MidY - 2 * cs; using var q = new SKPaint();
                 for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) { q.Color = col.WithAlpha((byte)((i + j) % 2 == 0 ? 255 : 90)); g.DrawRect(x0 + i * cs, y0 + j * cs, cs, cs, q); }
             }
             else Icon(g, b.Tool.ToString(), b.R, col);
@@ -570,19 +654,19 @@ class Editor
             foreach (var (r, c) in swatches)
             {
                 using var cb = new SKPaint { Color = c, IsAntialias = true }; g.DrawCircle(r.MidX, r.MidY, S(9), cb);
-                using var rim = new SKPaint { Color = SKColors.White.WithAlpha(90), IsAntialias = true, IsStroke = true, StrokeWidth = 1 }; g.DrawCircle(r.MidX, r.MidY, S(9), rim);
-                if (c == color) { rim.Color = SKColors.White; rim.StrokeWidth = S(2); g.DrawCircle(r.MidX, r.MidY, S(12), rim); }
+                using var rim = new SKPaint { Color = Look.Soft(90), IsAntialias = true, IsStroke = true, StrokeWidth = 1 }; g.DrawCircle(r.MidX, r.MidY, S(9), rim);
+                if (c == color) { rim.Color = Look.Strong; rim.StrokeWidth = S(2); g.DrawCircle(r.MidX, r.MidY, S(12), rim); }
             }
             g.DrawLine(slider.Left - S(6), opts.Top + S(11), slider.Left - S(6), opts.Bottom - S(11), line);
             float x0 = slider.Left + S(6), x1 = slider.Right - S(6), y = opts.Top + opts.Height / 2f, kx = x0 + (x1 - x0) * (thickness - 1) / 19f;
-            Fill(g, SKRect.Create(x0, y - S(2), x1 - x0, S(4)), S(2), SKColors.White.WithAlpha(70));
+            Fill(g, SKRect.Create(x0, y - S(2), x1 - x0, S(4)), S(2), Look.Soft(70));
             Fill(g, SKRect.Create(x0, y - S(2), Math.Max(S(4), kx - x0), S(4)), S(2), Accent);
-            using var knob = new SKPaint { Color = SKColors.White, IsAntialias = true }; g.DrawCircle(kx, y, S(7), knob);
-            Ui.Text(g, thickness.ToString(), new SKRect(slider.Right, opts.Top, opts.Right, opts.Bottom), S(13), Muted);
+            using var knob = new SKPaint { Color = Look.Knob, IsAntialias = true }; g.DrawCircle(kx, y, S(7), knob);
+            Ui.Text(g, thickness.ToString(), new SKRect(slider.Right, opts.Top, opts.Right, opts.Bottom), S(14), Muted);
         }
 
         // The hint goes above the bar, below it or past the colors: never over them and never off the screen.
-        int tipH = S(34);
+        int tipH = S(38);
         bool optsAbove = ShowOpts && opts.Top < bar.Top, up = !optsAbove && bar.Top > tipH || bar.Bottom + tipH > H;
         int tipY = up ? (optsAbove ? opts.Top : bar.Top) - S(6) : bar.Bottom + S(6);
         if (status != null) Pill(g, new(bar.MidX, tipY), true, up, (status, false));

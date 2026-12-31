@@ -16,6 +16,8 @@ namespace NitSnap;
 
 /// nitsnap                start, or take a screenshot if it is already running
 /// nitsnap --capture      the same; assign this command to a key if the desktop does not give the key away
+/// nitsnap --screen       copy the whole monitor at once
+/// nitsnap --all          copy all monitors at once
 /// nitsnap --history      recent screenshots
 /// nitsnap --about        version and author
 /// nitsnap --quit         stop the running copy
@@ -33,7 +35,7 @@ static class Program
         App.Settings = Settings.Load(); L.Use(App.Settings.Language);
         if (!args.Any(a => a is "--uitest" or "--shot"))
         {
-            string cmd = args.Contains("--quit") ? "quit" : args.Contains("--history") ? "history" : args.Contains("--about") ? "about" : args.Contains("--background") ? "nothing" : "capture";
+            string cmd = args.Contains("--quit") ? "quit" : args.Contains("--history") ? "history" : args.Contains("--about") ? "about" : args.Contains("--screen") ? "screen" : args.Contains("--all") ? "all" : args.Contains("--background") ? "nothing" : "capture";
             if (Remote.Send(cmd) || cmd == "quit") return 0;
         }
         Frames.Use();
@@ -92,9 +94,16 @@ class App : Application
 
     IClassicDesktopStyleApplicationLifetime life;
     Window root;               // never shown: gives access to the monitors and the clipboard
-    TrayIcon tray; Hotkey hotkey; bool busy, keyTaken; HistoryWindow history;
+    TrayIcon tray; readonly Hotkey[] keys = new Hotkey[4]; bool busy, keyTaken; HistoryWindow history; Toast toast; // keys: 1 an area, 2 the monitor, 3 all monitors
 
     public override void Initialize() { Styles.Add(new FluentTheme()); RequestedThemeVariant = ThemeVariant.Dark; Name = "NitSnap"; }
+    /// The theme from the settings. If the system does not tell its own, the dark one is used.
+    async Task SetTheme()
+    {
+        string want = Settings.Theme; bool dark = want != "light";
+        if (want is not ("light" or "dark")) dark = OperatingSystem.IsLinux() ? await Portal.Dark() ?? true : PlatformSettings?.GetColorValues().ThemeVariant != Avalonia.Platform.PlatformThemeVariant.Light;
+        Look.Dark = dark; RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
+    }
 
     public override void OnFrameworkInitializationCompleted()
     {
@@ -109,17 +118,19 @@ class App : Application
         using (var s = typeof(App).Assembly.GetManifestResourceStream("logo.png")) tray = new TrayIcon { Icon = new WindowIcon(s) };
         tray.Clicked += (_, _) => Shoot(150);
         TrayIcon.SetIcons(this, new TrayIcons { tray });
-        SetHotkey();
-        _ = Remote.Listen(cmd => { if (cmd == "capture") Shoot(0); else if (cmd == "history") ShowHistory(); else if (cmd == "about") new AboutWindow().Show(); else if (cmd == "quit") Quit(); });
+        _ = SetTheme(); if (PlatformSettings != null) PlatformSettings.ColorValuesChanged += (_, _) => _ = SetTheme();
+        SetHotkeys();
+        _ = Remote.Listen(cmd => { if (cmd == "capture") Shoot(0); else if (cmd is "screen" or "all") Whole(cmd == "all", 0); else if (cmd == "history") ShowHistory(); else if (cmd == "about") new AboutWindow().Show(); else if (cmd == "quit") Quit(); });
         if (OperatingSystem.IsMacOS() && !Mac.Allowed) AskMac();
         else if (a.Contains("--capture")) Shoot(0);
+        else if (a.Contains("--screen") || a.Contains("--all")) Whole(a.Contains("--all"), 300);
         else if (a.Contains("--history")) ShowHistory();
         else if (a.Contains("--about")) new AboutWindow().Show();
         else if (keyTaken && !a.Contains("--background")) KeyHelp();
-        Log($"started, key {(keyTaken ? "not available" : hotkey?.Title)}{(Capture.Wayland ? ", Wayland" : "")}");
+        Log($"started, key {(keyTaken ? "not available" : keys[1]?.Title)}{(Capture.Wayland ? ", Wayland" : "")}");
     }
 
-    void Quit() { hotkey?.Dispose(); tray.IsVisible = false; life.Shutdown(); }
+    void Quit() { foreach (var k in keys) k?.Dispose(); tray.IsVisible = false; life.Shutdown(); }
 
     async Task<int> SaveShot(string file)
     {
@@ -128,17 +139,19 @@ class App : Application
     }
 
     // ---------- key and menu ----------
-    void SetHotkey()
+    void SetHotkeys()
     {
-        hotkey?.Dispose();
-        hotkey = Hotkey.Make(Settings.Hotkey, () => Dispatcher.UIThread.Post(() => Shoot(0)));
-        keyTaken = hotkey == null;
+        for (int i = 1; i <= 3; i++) { keys[i]?.Dispose(); keys[i] = null; }
+        keys[1] = Hotkey.Make(Settings.Hotkey, 1, Hotkey.Choices, () => Dispatcher.UIThread.Post(() => Shoot(0)));
+        if (Settings.ScreenHotkey != "") keys[2] = Hotkey.Make(Settings.ScreenHotkey, 2, Hotkey.MoreChoices, () => Dispatcher.UIThread.Post(() => Whole(false, 0)));
+        if (Settings.AllHotkey != "") keys[3] = Hotkey.Make(Settings.AllHotkey, 3, Hotkey.MoreChoices, () => Dispatcher.UIThread.Post(() => Whole(true, 0)));
+        keyTaken = keys[1] == null;
         MakeMenu();
     }
 
     void KeyHelp() => new MessageWindow("NitSnap", Capture.Wayland
-        ? L.T("NitSnap is running. This desktop does not let programs take a key by themselves, so please do it once:\n\nSettings → Keyboard → Custom Shortcuts → add the command\n\n    nitsnap --capture\n\nand press Print Screen for it.",
-              "NitSnap запущен. Эта система не разрешает программам самим занимать клавишу, поэтому назначьте её один раз:\n\nНастройки → Клавиатура → Свои комбинации → добавьте команду\n\n    nitsnap --capture\n\nи нажмите для неё Print Screen.")
+        ? L.T("NitSnap is running. This desktop does not let programs take a key by themselves, so please do it once:\n\nSettings → Keyboard → Custom Shortcuts → add the command\n\n    nitsnap --capture\n\nand press Print Screen for it. The commands for the whole monitor and for all monitors are nitsnap --screen and nitsnap --all.",
+              "NitSnap запущен. Эта система не разрешает программам самим занимать клавишу, поэтому назначьте её один раз:\n\nНастройки → Клавиатура → Свои комбинации → добавьте команду\n\n    nitsnap --capture\n\nи нажмите для неё Print Screen. Команды для всего экрана и для всех экранов: nitsnap --screen и nitsnap --all.")
         : L.T("NitSnap is running, but another program uses the key. Pick another key in the icon menu, or assign the command\n\n    nitsnap --capture\n\nto a key in the system settings.",
               "NitSnap запущен, но клавишу использует другая программа. Выберите другую в меню значка или назначьте в настройках системы клавишу для команды\n\n    nitsnap --capture")).Show();
 
@@ -162,14 +175,28 @@ class App : Application
             if (check is { } c) { i.ToggleType = NativeMenuItemToggleType.CheckBox; i.IsChecked = c; }
             (to ?? m).Items.Add(i);
         }
-        Add(L.T("Take a screenshot", "Сделать снимок"), () => Shoot(300));
+        string Key(int id, string set, (string Id, string Title)[] list) { var t = list.FirstOrDefault(c => c.Id == set).Title; return Capture.Wayland || set == "" || t == null ? "" : keys[id] != null ? $"  ({t})" : L.T($"  ({t} is taken)", $"  ({t} занята)"); }
+        Add(L.T("Capture an area", "Снимок области") + Key(1, keys[1]?.Id ?? Settings.Hotkey, Hotkey.Choices), () => Shoot(300));
+        Add(L.T("Capture this monitor", "Снимок этого экрана") + Key(2, Settings.ScreenHotkey, Hotkey.MoreChoices), () => Whole(false, 300));
+        Add(L.T("Capture all monitors", "Снимок всех экранов") + Key(3, Settings.AllHotkey, Hotkey.MoreChoices), () => Whole(true, 300));
         Add(L.T("Recent screenshots", "Последние снимки"), ShowHistory);
         m.Items.Add(new NativeMenuItemSeparator());
         if (!Capture.Wayland)
         {
-            var keys = new NativeMenu();
-            foreach (var (id, title) in Hotkey.Choices) Add(title, () => { Settings.Hotkey = id; Settings.Save(); SetHotkey(); if (keyTaken) KeyHelp(); }, (hotkey?.Id ?? Settings.Hotkey) == id, keys);
-            m.Items.Add(new NativeMenuItem(L.T("Screenshot key", "Клавиша снимка")) { Menu = keys });
+            var sub = new NativeMenu();
+            foreach (var (id, title) in Hotkey.Choices) Add(title, () => { Settings.Hotkey = id; Settings.Save(); SetHotkeys(); if (keyTaken) KeyHelp(); }, (keys[1]?.Id ?? Settings.Hotkey) == id, sub);
+            m.Items.Add(new NativeMenuItem(L.T("Key for an area", "Клавиша: область")) { Menu = sub });
+            // The same key cannot do two things: choosing it for one takes it from the other.
+            foreach (bool all in new[] { false, true })
+            {
+                sub = new NativeMenu();
+                foreach (var (id, title) in Hotkey.MoreChoices.Prepend(("", L.T("No key", "Без клавиши")))) Add(title, () =>
+                {
+                    string mine = all ? Settings.AllHotkey : Settings.ScreenHotkey, other = all ? Settings.ScreenHotkey : Settings.AllHotkey; if (id != "" && id == other) other = mine;
+                    (Settings.ScreenHotkey, Settings.AllHotkey) = all ? (other, id) : (id, other); Settings.Save(); SetHotkeys();
+                }, (all ? Settings.AllHotkey : Settings.ScreenHotkey) == id, sub);
+                m.Items.Add(new NativeMenuItem(all ? L.T("Key for all monitors", "Клавиша: все экраны") : L.T("Key for this monitor", "Клавиша: весь экран")) { Menu = sub });
+            }
         }
         else Add(L.T("Set the screenshot key…", "Назначить клавишу снимка…"), KeyHelp);
         if (OperatingSystem.IsLinux())
@@ -189,8 +216,18 @@ class App : Application
         foreach (var (id, title) in new[] { ("auto", L.T("Offer it if drawing is slow", "Предложить, если тормозит")), ("on", L.T("On", "Включён")), ("off", L.T("Off", "Выключен")) })
             Add(title, () => { Settings.LightMode = id; Settings.Save(); MakeMenu(); }, Settings.LightMode == id, light);
         m.Items.Add(new NativeMenuItem(L.T("Light mode for slow computers", "Облегчённый режим")) { Menu = light });
+        var looks = new NativeMenu();
+        foreach (var (id, title) in new[] { ("auto", L.T("Same as the system", "Как в системе")), ("dark", L.T("Dark", "Тёмная")), ("light", L.T("Light", "Светлая")) })
+            Add(title, () => { Settings.Theme = id; Settings.Save(); _ = SetTheme(); MakeMenu(); }, Settings.Theme == id, looks);
+        m.Items.Add(new NativeMenuItem(L.T("Theme", "Тема")) { Menu = looks });
+        var saving = new NativeMenu();
+        Add(L.T("Save every screenshot to the folder", "Сохранять каждый снимок в папку"), () => { Settings.AutoSave = !Settings.AutoSave; Settings.AutoTold = true; Settings.Save(); MakeMenu(); }, Settings.AutoSave, saving);
+        Add(L.T("Change the folder…", "Сменить папку…"), ChooseFolder, null, saving);
+        saving.Items.Add(new NativeMenuItemSeparator());
+        foreach (var (id, title) in Output.Formats) Add(title, () => { Settings.Format = id; Settings.SaveFormat = ""; Settings.Save(); MakeMenu(); }, Settings.Format == id, saving);
+        m.Items.Add(new NativeMenuItem(L.T("Saving", "Сохранение")) { Menu = saving });
         Add(L.T("Keep screenshot history", "Хранить историю снимков"), () => { Settings.KeepHistory = !Settings.KeepHistory; Settings.Save(); MakeMenu(); }, Settings.KeepHistory);
-        Add(L.T("Open screenshots folder", "Открыть папку снимков"), () => { Directory.CreateDirectory(Settings.SaveFolder); _ = root.Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(Settings.SaveFolder)); });
+        Add(L.T("Open screenshots folder", "Открыть папку снимков"), () => { try { Output.Folder(Settings.Folder); _ = root.Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(Settings.Folder)); } catch (Exception ex) { Log("folder: " + ex.Message); } });
         Add(L.T("Start at login", "Запускать при входе"), () => { try { Autostart.Set(!Autostart.On); } catch (Exception ex) { Log("autostart: " + ex); } MakeMenu(); }, Autostart.On);
         var lang = new NativeMenu();
         foreach (var (id, title) in new[] { ("auto", L.T("Same as the system", "Как в системе")), ("en", "English"), ("ru", "Русский") })
@@ -203,14 +240,62 @@ class App : Application
         tray.ToolTipText = "NitSnap";
     }
 
+    async void ChooseFolder()
+    {
+        try
+        {
+            var w = new FolderWindow(); w.Show(); var dir = await w.Choose(); w.Close(); if (dir == null) return;
+            Settings.Folder = dir; Settings.SaveFolder = ""; Settings.Save();
+        }
+        catch (Exception ex) { Log("folder: " + ex); }
+    }
+
     // ---------- screenshot ----------
+    /// The note of the last screenshot must not be in the next one.
+    async Task HideToast() { if (toast is not { IsVisible: true }) return; toast.Close(); toast = null; await Task.Delay(250); }
+    /// The first automatic file is announced, so that nobody is surprised by the folder. A folder that cannot be written is announced too.
+    void Saved(string file, Shot at, bool quiet)
+    {
+        if (Output.SaveError != null) new MessageWindow(L.T("Not saved to the folder", "Снимок не сохранён в папку"), Output.SaveError).Show();
+        else if (file != null && !Settings.AutoTold)
+        {
+            Settings.AutoTold = true; Settings.Save(); if (quiet) return;
+            toast = new Toast(null, L.T("Screenshots are saved to a folder", "Снимки сохраняются в папку"), Settings.Folder + "\n" + L.T("You can change this in the icon menu.", "Изменить это можно в меню значка."), () => Output.Show(file), root.Screens, at.Area, 9); toast.Show();
+        }
+    }
+
+    /// The whole monitor or all monitors at once: no window opens, the picture goes straight to the clipboard.
+    async void Whole(bool all, int delay)
+    {
+        if (busy) return;
+        busy = true;
+        try
+        {
+            await HideToast(); if (delay > 0) await Task.Delay(delay);
+            if (OperatingSystem.IsMacOS() && !Mac.Allowed) { AskMac(); return; }
+            var shot = all ? await Capture.TakeAll(root.Screens) : await Capture.Take(root.Screens); var png = await Task.Run(() => Output.Png(shot.Image));
+            Log($"{(all ? "all monitors" : "monitor")} {shot.Image.Width}x{shot.Image.Height}");
+            await Output.Copy(root, png); var file = await Task.Run(() => Output.Finish(shot.Image, png)); Saved(file, shot, true);
+            var text = $"{shot.Image.Width} × {shot.Image.Height}\n" + (file != null ? L.T("Click to show the file", "Нажмите, чтобы показать файл") : L.T("Click to save to a file", "Нажмите, чтобы сохранить"));
+            toast = new Toast(shot.Image, all ? L.T("All monitors are copied", "Все экраны скопированы") : L.T("The monitor is copied", "Экран скопирован"), text,
+                async () => { if (file != null) { Output.Show(file); return; } var w = new FolderWindow(); w.Show(); try { await Output.SaveAs(w, shot.Image); } catch (Exception ex) { Log("save: " + ex); } w.Close(); }, root.Screens, shot.Area, 4.5);
+            toast.Show();
+        }
+        catch (Exception ex)
+        {
+            Log(ex.ToString());
+            new MessageWindow(L.T("The screenshot failed", "Снимок не получился"), ex.Message).Show();
+        }
+        finally { busy = false; }
+    }
+
     async void Shoot(int delay)
     {
         if (busy) return;
         busy = true;
         try
         {
-            if (delay > 0) await Task.Delay(delay); // the menu must not be in the picture
+            await HideToast(); if (delay > 0) await Task.Delay(delay); // the menu must not be in the picture
             if (OperatingSystem.IsMacOS() && !Mac.Allowed) { AskMac(); return; }
             var t = System.Diagnostics.Stopwatch.StartNew();
             var shot = await Capture.Take(root.Screens);
@@ -218,6 +303,7 @@ class App : Application
             var w = new OverlayWindow(shot);
             await w.Run();
             if (w.PinImage != null) new PinWindow(w.PinImage, w.PinAt, shot.Scale).Show();
+            if (w.Done is { } done) Saved(await Task.Run(() => Output.Finish(done.Image, done.Png)), shot, false);
             if (w.OpenHistory) ShowHistory();
             if (w.OcrText != null) new TextWindow(w.OcrText).Show();
             if (w.Slow && Settings.LightMode == "auto" && (DateTime.UtcNow - Settings.LightOffered).TotalDays >= 14) // asked rarely, and never after a choice in the menu
@@ -249,6 +335,35 @@ static class Output
     public const int Keep = 20;
     public static readonly string HistoryDir = Path.Combine(App.DataDir, "history");
 
+    public static readonly (string Id, string Title)[] Formats = { ("png", "PNG"), ("jpg", "JPEG"), ("webp", "WebP") };
+    static byte[] Pack(SKBitmap b, string format)
+    {
+        if (format == "png") return Png(b);
+        using var i = SKImage.FromBitmap(b); using var d = format == "webp" ? i.Encode(SKEncodedImageFormat.Webp, 100) : i.Encode(SKEncodedImageFormat.Jpeg, 95); return d.ToArray(); // WebP with 100 is lossless
+    }
+    /// The history and the folder. Returns the file, if there is one.
+    public static string Finish(SKBitmap b, byte[] png)
+    {
+        Remember(png); SaveError = null; var st = App.Settings; if (!st.AutoSave) return null;
+        try { return SaveTo(st.Folder, st.Format, b, png); } catch (Exception ex) { SaveError = ex.Message; App.Log("autosave: " + ex); return null; }
+    }
+    /// Set when the folder could not be written.
+    public static string SaveError;
+    /// New folders are closed to other users of this computer, a folder that already exists stays as it is.
+    public static void Folder(string dir)
+    {
+        if (OperatingSystem.IsWindows()) Directory.CreateDirectory(dir); else Directory.CreateDirectory(dir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+    }
+    /// Puts the picture into the folder of the day, for example NitSnap/2027-01-31/NitSnap 14-05-59.png
+    public static string SaveTo(string folder, string format, SKBitmap b, byte[] png)
+    {
+        var now = DateTime.Now; var dir = Path.Combine(folder, now.ToString("yyyy-MM-dd")); Folder(dir);
+        string name = $"NitSnap {now:HH-mm-ss}", file = Path.Combine(dir, name + "." + format); for (int i = 2; File.Exists(file); i++) file = Path.Combine(dir, $"{name} ({i}).{format}");
+        File.WriteAllBytes(file, format == "png" ? png : Pack(b, format)); return file;
+    }
+    /// Shows the file in Finder, or opens its folder.
+    public static void Show(string file) { try { if (OperatingSystem.IsMacOS()) Sh.Run("/usr/bin/open", 5000, "-R", file); else Sh.Run(Sh.Find("xdg-open") ?? "xdg-open", 5000, Path.GetDirectoryName(file)); } catch (Exception ex) { App.Log("open: " + ex.Message); } }
+
     public static byte[] Png(SKBitmap b) { using var i = SKImage.FromBitmap(b); using var d = i.Encode(SKEncodedImageFormat.Png, 100); return d.ToArray(); }
 
     public static Task Copy(TopLevel w, SKBitmap b) => Copy(w, Png(b));
@@ -268,19 +383,20 @@ static class Output
     public static async Task<bool> SaveAs(TopLevel w, SKBitmap b)
     {
         var st = App.Settings; var sp = w.StorageProvider;
-        try { Directory.CreateDirectory(st.SaveFolder); } catch { }
+        string folder = st.SaveFolder == "" ? st.Folder : st.SaveFolder, first = st.SaveFormat == "" ? st.Format : st.SaveFormat;
+        try { Folder(folder); } catch { }
+        FilePickerFileType Type(string id, string title) => new(title) { Patterns = id == "jpg" ? new[] { "*.jpg", "*.jpeg" } : new[] { "*." + id }, AppleUniformTypeIdentifiers = new[] { id switch { "jpg" => "public.jpeg", "webp" => "org.webmproject.webp", _ => "public.png" } } };
         var f = await sp.SaveFilePickerAsync(new()
         {
-            SuggestedStartLocation = await sp.TryGetFolderFromPathAsync(st.SaveFolder), DefaultExtension = "png",
+            SuggestedStartLocation = await sp.TryGetFolderFromPathAsync(folder), DefaultExtension = first,
             SuggestedFileName = L.T("Screenshot", "Снимок") + $" {DateTime.Now:yyyy-MM-dd HH-mm-ss}",
-            FileTypeChoices = new[] { new FilePickerFileType("PNG") { Patterns = new[] { "*.png" }, AppleUniformTypeIdentifiers = new[] { "public.png" } }, new FilePickerFileType("JPEG") { Patterns = new[] { "*.jpg", "*.jpeg" }, AppleUniformTypeIdentifiers = new[] { "public.jpeg" } } }
+            FileTypeChoices = Formats.OrderByDescending(x => x.Id == first).Select(x => Type(x.Id, x.Title)).ToArray()
         });
         if (f == null) return false;
-        bool jpg = Path.GetExtension(f.Name).ToLowerInvariant() is ".jpg" or ".jpeg";
-        using var i = SKImage.FromBitmap(b); using var d = i.Encode(jpg ? SKEncodedImageFormat.Jpeg : SKEncodedImageFormat.Png, 95);
-        await using (var s = await f.OpenWriteAsync()) { if (s.CanSeek) s.SetLength(0); d.SaveTo(s); }
-        var dir = Path.GetDirectoryName(f.Path.IsFile ? f.Path.LocalPath : null); if (dir != null) { st.SaveFolder = dir; st.Save(); }
-        return true;
+        string format = Path.GetExtension(f.Name).ToLowerInvariant() switch { ".jpg" or ".jpeg" => "jpg", ".webp" => "webp", ".png" => "png", _ => first }; var data = await Task.Run(() => Pack(b, format));
+        await using (var s = await f.OpenWriteAsync()) { if (s.CanSeek) s.SetLength(0); await s.WriteAsync(data); }
+        var dir = Path.GetDirectoryName(f.Path.IsFile ? f.Path.LocalPath : null); if (dir != null) st.SaveFolder = dir;
+        st.SaveFormat = format; st.Save(); return true;
     }
 
     public static string[] History() { try { return Directory.GetFiles(HistoryDir, "*.png").OrderByDescending(f => f, StringComparer.Ordinal).ToArray(); } catch { return Array.Empty<string>(); } }
@@ -382,13 +498,17 @@ abstract class Hotkey : IDisposable
     public static (string Id, string Title)[] Choices => OperatingSystem.IsMacOS()
         ? new[] { ("cmd-shift-2", "⇧⌘2"), ("ctrl-alt-s", "⌃⌥S"), ("f13", "F13 (Print Screen)") }
         : new[] { ("print", "Print Screen"), ("pause", "Pause"), ("scroll", "Scroll Lock") };
+    /// Keys for the whole monitor and for all monitors.
+    public static (string Id, string Title)[] MoreChoices => OperatingSystem.IsMacOS()
+        ? new[] { ("alt-cmd-shift-2", "⌥⇧⌘2"), ("ctrl-cmd-shift-2", "⌃⇧⌘2"), ("ctrl-alt-a", "⌃⌥A"), ("ctrl-alt-d", "⌃⌥D") }
+        : new[] { ("ctrl-print", "Ctrl+Print Screen"), ("ctrl-shift-print", "Ctrl+Shift+Print Screen"), ("shift-print", "Shift+Print Screen"), ("shift-pause", "Shift+Pause"), ("shift-scroll", "Shift+Scroll Lock") };
 
-    public static Hotkey Make(string id, Action pressed)
+    public static Hotkey Make(string id, int slot, (string Id, string Title)[] choices, Action pressed)
     {
-        var c = Choices.FirstOrDefault(x => x.Id == id); if (c.Id == null) c = Choices[0];
+        var c = choices.FirstOrDefault(x => x.Id == id); if (c.Id == null) c = choices[0];
         try
         {
-            Hotkey h = OperatingSystem.IsMacOS() ? MacHotkey.Try(c.Id, pressed) : OperatingSystem.IsLinux() && !Capture.Wayland ? X11Hotkey.Try(c.Id, pressed) : null;
+            Hotkey h = OperatingSystem.IsMacOS() ? MacHotkey.Try(c.Id, slot, pressed) : OperatingSystem.IsLinux() && !Capture.Wayland ? X11Hotkey.Try(c.Id, pressed) : null;
             if (h != null) { h.Id = c.Id; h.Title = c.Title; } else App.Log("key not available: " + c.Id);
             return h;
         }
@@ -406,15 +526,21 @@ unsafe class MacHotkey : Hotkey
     [DllImport(Carbon)] static extern int RegisterEventHotKey(uint code, uint mods, KeyId id, IntPtr target, uint options, out IntPtr key);
     [DllImport(Carbon)] static extern int UnregisterEventHotKey(IntPtr key);
 
-    static Action pressed; static bool installed; IntPtr key;
-    [UnmanagedCallersOnly] static int Handler(IntPtr call, IntPtr e, IntPtr data) { try { pressed?.Invoke(); } catch { } return 0; }
+    [DllImport(Carbon)] static extern int GetEventParameter(IntPtr e, uint name, uint type, IntPtr actual, nuint size, IntPtr got, KeyId* to);
 
-    public static MacHotkey Try(string id, Action act)
+    static readonly Action[] pressed = new Action[4]; static bool installed; IntPtr key;
+    [UnmanagedCallersOnly] static int Handler(IntPtr call, IntPtr e, IntPtr data)
     {
-        pressed = act; var target = GetApplicationEventTarget();
+        KeyId id; if (GetEventParameter(e, 0x2D2D2D2D /* ---- */, 0x686B6964 /* hkid */, IntPtr.Zero, (nuint)sizeof(KeyId), IntPtr.Zero, &id) == 0 && id.Id < 4) try { pressed[id.Id]?.Invoke(); } catch { }
+        return 0;
+    }
+
+    public static MacHotkey Try(string id, int slot, Action act)
+    {
+        pressed[slot] = act; var target = GetApplicationEventTarget();
         if (!installed) { var spec = new Spec { Class = 0x6B657962 /* keyb */, Kind = 5 }; if (InstallEventHandler(target, &Handler, 1, &spec, IntPtr.Zero, out _) != 0) return null; installed = true; }
-        var (code, mods) = id switch { "ctrl-alt-s" => (1u, 0x1800u), "f13" => (105u, 0u), _ => (19u, 0x300u) };
-        return RegisterEventHotKey(code, mods, new KeyId { Signature = 0x4E697453, Id = 1 }, target, 0, out var k) == 0 ? new MacHotkey { key = k } : null;
+        var (code, mods) = id switch { "ctrl-alt-s" => (1u, 0x1800u), "ctrl-alt-a" => (0u, 0x1800u), "ctrl-alt-d" => (2u, 0x1800u), "alt-cmd-shift-2" => (19u, 0xB00u), "ctrl-cmd-shift-2" => (19u, 0x1300u), "f13" => (105u, 0u), _ => (19u, 0x300u) };
+        return RegisterEventHotKey(code, mods, new KeyId { Signature = 0x4E697453, Id = (uint)slot }, target, 0, out var k) == 0 ? new MacHotkey { key = k } : null;
     }
     public override void Dispose() { if (key != IntPtr.Zero) UnregisterEventHotKey(key); key = IntPtr.Zero; }
 }
@@ -439,10 +565,10 @@ unsafe class X11Hotkey : Hotkey
     public static X11Hotkey Try(string id, Action act)
     {
         var d = X11.XOpenDisplay(IntPtr.Zero); if (d == IntPtr.Zero) return null;
-        int code = XKeysymToKeycode(d, id switch { "pause" => 0xFF13, "scroll" => 0xFF14, _ => 0xFF61 });
+        int code = XKeysymToKeycode(d, id.Split('-')[^1] switch { "pause" => 0xFF13, "scroll" => 0xFF14, _ => 0xFF61 }); uint with = (id.Contains("shift") ? 1u : 0) | (id.Contains("ctrl") ? 4u : 0);
         if (code == 0) { X11.XCloseDisplay(d); return null; }
         failed = false; delegate* unmanaged<IntPtr, IntPtr, int> f = &OnError; var old = XSetErrorHandler((IntPtr)f);
-        foreach (uint locks in new uint[] { 0, 2, 16, 18 }) XGrabKey(d, code, locks, X11.XDefaultRootWindow(d), 0, 1, 1); // with Caps Lock and Num Lock too
+        foreach (uint locks in new uint[] { 0, 2, 16, 18 }) XGrabKey(d, code, locks | with, X11.XDefaultRootWindow(d), 0, 1, 1); // with Caps Lock and Num Lock too
         XSync(d, 0); XSetErrorHandler(old);
         if (failed) { X11.XCloseDisplay(d); return null; }
         var h = new X11Hotkey(); h.thread = new Thread(() => h.Loop(d, act)) { IsBackground = true, Name = "hotkey" }; h.thread.Start(); return h;

@@ -12,6 +12,7 @@ rm -rf "$out/$arch"; mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 
 dotnet publish NitSnap.Desktop.csproj -c Release -r "osx-$arch" --self-contained -p:PublishSingleFile=true -o "$work/app" --nologo -v q
 cp "$work/app/NitSnap" "$work"/app/*.dylib "$app/Contents/MacOS/"
+cp ../LICENSE "$app/Contents/Resources/GPL-3.0.txt"; bash licenses.sh "osx-$arch" macos "$app/Contents/Resources/Licenses.txt"
 swiftc -O -target "$swift-apple-macos13.0" ocr.swift -o "$app/Contents/MacOS/nitsnap-ocr"
 
 mkdir "$work/icon.iconset"
@@ -33,7 +34,7 @@ cat > "$app/Contents/Info.plist" <<EOF
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$version</string>
   <key>CFBundleVersion</key><string>$version</string>
-  <key>NSHumanReadableCopyright</key><string>© 2026 Michael Shapar. MIT License</string>
+  <key>NSHumanReadableCopyright</key><string>© 2026 Michael Shapar. GNU GPL version 3</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>

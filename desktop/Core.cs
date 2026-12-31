@@ -25,6 +25,23 @@ static class L
     }
 }
 
+/// Colors of the interface, dark or light.
+static class Look
+{
+    public static bool Dark = true;
+    public static readonly SKColor Accent = new(76, 141, 255);
+    public static SKColor Back => Dark ? new(32, 33, 36) : new(249, 250, 252);
+    public static SKColor Panel => Back.WithAlpha(248);
+    public static SKColor Card => Dark ? new(52, 54, 59) : new(230, 232, 237);
+    public static SKColor Ink => Dark ? new(236, 237, 240) : new(38, 40, 45);
+    public static SKColor Strong => Dark ? SKColors.White : new(20, 21, 24);
+    public static SKColor Muted => Dark ? new(165, 168, 175) : new(98, 101, 108);
+    public static SKColor Off => Dark ? new(90, 92, 98) : new(182, 185, 192);
+    public static SKColor Knob => Dark ? SKColors.White : Accent;
+    /// Lines and light spots on a panel.
+    public static SKColor Soft(byte alpha) => Dark ? SKColors.White.WithAlpha(alpha) : SKColors.Black.WithAlpha((byte)(alpha * 7 / 10));
+}
+
 /// Runs a small system tool and waits for it.
 static class Sh
 {
@@ -47,8 +64,21 @@ static class Sh
 class Settings
 {
     public string Hotkey { get; set; } = "";
+    /// Keys for the whole monitor and for all monitors, "" for none.
+    public string ScreenHotkey { get; set; } = OperatingSystem.IsMacOS() ? "alt-cmd-shift-2" : "ctrl-print";
+    public string AllHotkey { get; set; } = OperatingSystem.IsMacOS() ? "ctrl-cmd-shift-2" : "ctrl-shift-print";
     public string Language { get; set; } = "auto";
-    public string SaveFolder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Screenshots");
+    /// "auto" is the theme of the system, "dark", "light".
+    public string Theme { get; set; } = "auto";
+    /// Every finished screenshot is saved here, in a folder for each day.
+    public bool AutoSave { get; set; } = true;
+    public string Folder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures, Environment.SpecialFolderOption.DoNotVerify), "NitSnap");
+    public string Format { get; set; } = "png";
+    /// The first automatic file was announced.
+    public bool AutoTold { get; set; }
+    /// What "Save to file" used last, "" for the folder and the format above.
+    public string SaveFolder { get; set; } = "";
+    public string SaveFormat { get; set; } = "";
     public uint Color { get; set; } = 0xFFFF3B30;
     public int Thickness { get; set; } = 3;
     public bool KeepHistory { get; set; } = true;
@@ -76,7 +106,7 @@ enum Tool { None, Pencil, Line, Arrow, Rect, Marker, Text, Step, Blur, Eraser, P
 /// A drawn object. It never changes once it is in the list, so the undo history keeps lists only.
 class Shape
 {
-    public Tool Tool; public SKColor Color; public int Width;
+    public Tool Tool; public SKColor Color; public float Width;
     public float K = 1;               // screen scale: 2 on a Retina display
     public List<SKPointI> P = new();
     public string Text = "";
@@ -129,6 +159,40 @@ class Shape
         Patch = TextPainter.Draw(shown == "" ? " " : shown, FontSize, Color); patchKey = key;
     }
     public SKRect Box => Patch == null ? new SKRect(P[0].X, P[0].Y, P[0].X, P[0].Y) : new SKRect(P[0].X, P[0].Y, P[0].X + Patch.Width, P[0].Y + Patch.Height);
+
+    public Shape Clone() { var s = (Shape)MemberwiseClone(); s.P = new(P); return s; }
+    public bool IsLine => Tool is Tool.Line or Tool.Arrow;
+    /// The object itself, without the thickness of its lines.
+    public SKRectI Frame
+    {
+        get
+        {
+            if (Tool == Tool.Text) return SKRectI.Ceiling(Box);
+            int q = Tool == Tool.Step ? (int)StepR : 0; return new(P.Min(p => p.X) - q, P.Min(p => p.Y) - q, P.Max(p => p.X) + q, P.Max(p => p.Y) + q);
+        }
+    }
+    /// How far the frame on the screen stands from the object.
+    public int Rim => (int)(5 * K) + (Tool is Tool.Pencil or Tool.Marker or Tool.Rect ? (int)(Stroke / 2) : 0);
+
+    public void Carry(Shape from, int dx, int dy) { for (int i = 0; i < P.Count; i++) P[i] = new(from.P[i].X + dx, from.P[i].Y + dy); }
+    /// Pulls an end of a line (0 or 1), or a corner or a side of the frame (0 is the top left corner, then clockwise).
+    /// "even" keeps the proportions, or the angle of a line.
+    public void Pull(Shape from, int id, int dx, int dy, bool even)
+    {
+        if (IsLine) { var p = new SKPointI(from.P[id].X + dx, from.P[id].Y + dy); P[id] = even ? Editor.Snap(P[1 - id], p, Tool) : p; return; }
+        bool left = id is 0 or 6 or 7, right = id is 2 or 3 or 4, top = id is 0 or 1 or 2, low = id is 4 or 5 or 6; var b = from.Frame;
+        double w = b.Width, h = b.Height, ax = left ? -dx : right ? dx : 0, ay = top ? -dy : low ? dy : 0, both = 1 + (ax * w + ay * h) / Math.Max(1, w * w + h * h);
+        if (Tool == Tool.Step) { Width = (float)((Math.Clamp(from.StepR / K * (1 + (both - 1) * 2), 8, 200) - 11) / 1.5); return; } // the center stays
+        if (Tool == Tool.Text)
+        {
+            Width = (float)((Math.Clamp((12 + from.Width * 3) * both, 10, 400) - 12) / 3); MakeText(Text);
+            P[0] = new(left ? b.Right - Patch.Width : b.Left, top ? b.Bottom - Patch.Height : b.Top); return;
+        }
+        double least = 4 * K, kx = w > 0 ? Math.Max(w + ax, Math.Min(w, least)) / w : 1, ky = h > 0 ? Math.Max(h + ay, Math.Min(h, least)) / h : 1;
+        if (even && (left || right) && (top || low)) kx = ky = Math.Max(both, least / Math.Max(least, Math.Min(w, h)));
+        double x = left ? b.Right - w * kx : b.Left, y = top ? b.Bottom - h * ky : b.Top;
+        for (int i = 0; i < P.Count; i++) P[i] = new((int)Math.Round(x + (from.P[i].X - b.Left) * kx), (int)Math.Round(y + (from.P[i].Y - b.Top) * ky));
+    }
 
     /// Does a circle of radius r around p touch this object?
     public bool Hit(SKPointI p, float r)
@@ -217,11 +281,11 @@ static class Ui
     }
     public static float Measure(string s, float size, bool b = false) { using var p = new SKPaint { Typeface = b ? bold : normal, TextSize = size }; return p.MeasureText(s); }
 
-    /// Centered both ways.
+    /// Centered both ways, on whole pixels: only there letters are sharp.
     public static void Text(SKCanvas g, string s, SKRect r, float size, SKColor c, bool b = false)
     {
-        using var p = new SKPaint { Typeface = b ? bold : normal, TextSize = size, Color = c, IsAntialias = true, SubpixelText = true };
+        using var p = new SKPaint { Typeface = b ? bold : normal, TextSize = size, Color = c, IsAntialias = true, SubpixelText = false };
         p.GetFontMetrics(out var m);
-        g.DrawText(s, r.MidX - p.MeasureText(s) / 2, r.MidY + (m.CapHeight > 0 ? m.CapHeight : size * 0.7f) / 2, p);
+        g.DrawText(s, MathF.Round(r.MidX - p.MeasureText(s) / 2), MathF.Round(r.MidY + (m.CapHeight > 0 ? m.CapHeight : size * 0.7f) / 2), p);
     }
 }

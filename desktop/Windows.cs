@@ -115,7 +115,7 @@ class OverlayWindow : Window
 {
     readonly Shot shot; readonly Editor ed; readonly TaskCompletionSource closed = new();
     /// What to do after the window closes.
-    public SKBitmap PinImage; public SKPoint PinAt; public string OcrText; public bool OpenHistory, Slow;
+    public SKBitmap PinImage; public SKPoint PinAt; public string OcrText; public bool OpenHistory, Slow; public (SKBitmap Image, byte[] Png)? Done;
 
     public OverlayWindow(Shot s)
     {
@@ -153,8 +153,8 @@ class OverlayWindow : Window
         var b = ed.Render();
         switch (a)
         {
-            case "copy": var png = Output.Png(b); await Output.Copy(this, png); Close(); _ = Task.Run(() => Output.Remember(png)); break;
-            case "pin": PinImage = b; PinAt = new(shot.Area.Left + ed.SelectionAt.X / Unit, shot.Area.Top + ed.SelectionAt.Y / Unit); Output.Remember(b); Close(); break;
+            case "copy": var png = Output.Png(b); await Output.Copy(this, png); Done = (b, png); Close(); break;
+            case "pin": PinImage = b; PinAt = new(shot.Area.Left + ed.SelectionAt.X / Unit, shot.Area.Top + ed.SelectionAt.Y / Unit); Done = (b, Output.Png(b)); Close(); break;
             case "save":
                 ed.Busy = true; Topmost = false; if (OperatingSystem.IsMacOS()) Mac.Level(NsWindow, 0);
                 bool ok = await Output.SaveAs(this, b);
@@ -181,7 +181,8 @@ class OverlayWindow : Window
 /// Dark windows with the same buttons.
 abstract class Dialog : Window
 {
-    protected static readonly IBrush Back = new SolidColorBrush(Color.FromRgb(32, 33, 36)), Card = new SolidColorBrush(Color.FromRgb(52, 54, 59)), Ink = new SolidColorBrush(Color.FromRgb(236, 237, 240)), Muted = new SolidColorBrush(Color.FromRgb(165, 168, 175)), Accent = new SolidColorBrush(Color.FromRgb(76, 141, 255));
+    internal static IBrush Of(SKColor c) => new SolidColorBrush(Color.FromArgb(c.Alpha, c.Red, c.Green, c.Blue));
+    protected static IBrush Back => Of(Look.Back); protected static IBrush Card => Of(Look.Card); protected static IBrush Ink => Of(Look.Ink); protected static IBrush Muted => Of(Look.Muted); protected static IBrush Accent => Of(Look.Accent);
     protected Dialog()
     {
         Background = Back; Foreground = Ink; Topmost = true; WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -203,6 +204,45 @@ class MessageWindow : Dialog
     {
         Title = title; Width = 500; SizeToContent = SizeToContent.Height; CanResize = false;
         Content = new DockPanel { Margin = new Thickness(22), Children = { Bar(Btn("OK", true, Close)), new SelectableTextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 14, Foreground = Ink } } };
+    }
+}
+
+/// The system dialogs for a folder and for a file need a window to belong to.
+class FolderWindow : Dialog
+{
+    public FolderWindow()
+    {
+        Title = "NitSnap"; Width = 460; Height = 130; CanResize = false;
+        Content = new TextBlock { Margin = new Thickness(22), TextWrapping = TextWrapping.Wrap, FontSize = 14, Foreground = Muted, Text = L.T("Screenshots: ", "Снимки: ") + App.Settings.Folder };
+    }
+    /// null if nothing was chosen.
+    public async Task<string> Choose()
+    {
+        try { Output.Folder(App.Settings.Folder); } catch { }
+        var got = await StorageProvider.OpenFolderPickerAsync(new() { Title = L.T("Folder for screenshots", "Папка для снимков"), SuggestedStartLocation = await StorageProvider.TryGetFolderFromPathAsync(new Uri(App.Settings.Folder)) });
+        return got.Count > 0 && got[0].Path.IsFile ? got[0].Path.LocalPath : null;
+    }
+}
+
+/// A small note in the corner of the monitor. It does not take the keyboard and goes away by itself.
+class Toast : Window
+{
+    public Toast(SKBitmap img, string title, string text, Action click, Screens screens, SKRect area, double seconds)
+    {
+        Title = "NitSnap"; SystemDecorations = SystemDecorations.None; Topmost = true; ShowInTaskbar = false; ShowActivated = false; CanResize = false; Width = 370; Height = 96; Background = Dialog.Of(Look.Back); Cursor = new Cursor(StandardCursorType.Hand);
+        var lines = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 8, 0), Children = {
+            new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeight.Bold, Foreground = Dialog.Of(Look.Ink), TextTrimming = TextTrimming.CharacterEllipsis }, new TextBlock { Text = text, FontSize = 12, Foreground = Dialog.Of(Look.Muted), TextWrapping = TextWrapping.Wrap, MaxLines = 3 } } };
+        var row = new DockPanel();
+        if (img != null)
+        {
+            float k = Math.Min(224f / img.Width, 144f / img.Height); using var small = Capture.New(Math.Max(1, (int)(img.Width * k)), Math.Max(1, (int)(img.Height * k))); img.ScalePixels(small, SKFilterQuality.High);
+            var view = new Image { Source = new Bitmap(new MemoryStream(Output.Png(small))), Width = 112, Height = 72, Margin = new Thickness(12, 0, 0, 0) }; DockPanel.SetDock(view, Dock.Left); row.Children.Add(view);
+        }
+        row.Children.Add(lines); Content = new Border { BorderBrush = Dialog.Of(Look.Card), BorderThickness = new Thickness(1), Child = row };
+        var s = screens.All.FirstOrDefault(x => x.Bounds.Contains(new PixelPoint((int)area.Left + 1, (int)area.Top + 1))) ?? screens.Primary ?? screens.All[0]; double u = OperatingSystem.IsMacOS() ? 1 : s.Scaling;
+        WindowStartupLocation = WindowStartupLocation.Manual; Position = new PixelPoint((int)(s.WorkingArea.Right - (Width + 16) * u), (int)(s.WorkingArea.Bottom - (Height + 16) * u));
+        var off = new DispatcherTimer { Interval = TimeSpan.FromSeconds(seconds) }; off.Tick += (_, _) => { if (!IsPointerOver) Close(); }; off.Start(); Closed += (_, _) => off.Stop();
+        PointerPressed += (_, e) => { bool left = e.GetCurrentPoint(this).Properties.IsLeftButtonPressed; Close(); if (left) click(); };
     }
 }
 
@@ -237,7 +277,7 @@ class AboutWindow : Dialog
             new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18, Children =
             {
                 new Image { Source = logo, Width = 76, Height = 76, VerticalAlignment = VerticalAlignment.Top },
-                new StackPanel { Spacing = 4, Children = { T("NitSnap", 22, Ink), T(L.T("Version ", "Версия ") + typeof(App).Assembly.GetName().Version.ToString(3), 14, Muted), T(L.T("Author: ", "Автор: ") + Author, 14, Ink), T(L.T("Free, MIT license", "Бесплатно, лицензия MIT"), 13, Muted) } }
+                new StackPanel { Spacing = 4, Children = { T("NitSnap", 22, Ink), T(L.T("Version ", "Версия ") + typeof(App).Assembly.GetName().Version.ToString(3), 14, Muted), T(L.T("Author: ", "Автор: ") + Author, 14, Ink), T(L.T("Free software, GNU GPL version 3, no warranty", "Свободная программа, GNU GPL версии 3, без гарантий"), 13, Muted) } }
             } }
         } };
     }
@@ -298,10 +338,35 @@ class HistoryWindow : Dialog
     static SKBitmap Read(string f) => Capture.Load(f);
 }
 
-/// A screenshot pinned above other windows: drag to move, wheel to resize, double-click to close.
+/// A screenshot pinned above other windows: drag to move, an edge, a corner or the wheel to resize,
+/// double-click for the original size, the cross or Esc to close.
 class PinWindow : Window
 {
+    const int L_ = 1, R_ = 2, T_ = 4, B_ = 8;
     readonly SKBitmap img; readonly double w, h; double zoom = 1;
+    int grip; PixelPoint grab, corner; Size start; // the mouse and the window when a resize began
+    double Unit => OperatingSystem.IsMacOS() ? 1 : RenderScaling; // units of the desktop in one unit of the window
+    int EdgeAt(Point p)
+    {
+        double W = Bounds.Width, H = Bounds.Height, m = Math.Min(8, Math.Min(W, H) / 5), c = Math.Min(20, Math.Min(W, H) / 3); int e = 0;
+        bool side = p.X < m || p.X >= W - m, level = p.Y < m || p.Y >= H - m; if (!side && !level) return 0;
+        if (p.X < (level ? c : m)) e |= L_; else if (p.X >= W - (level ? c : m)) e |= R_;
+        if (p.Y < (side ? c : m)) e |= T_; else if (p.Y >= H - (side ? c : m)) e |= B_;
+        return e;
+    }
+    static StandardCursorType CursorFor(int edge) => edge switch
+    {
+        0 => StandardCursorType.SizeAll, L_ | T_ => StandardCursorType.TopLeftCorner, R_ | B_ => StandardCursorType.BottomRightCorner, R_ | T_ => StandardCursorType.TopRightCorner,
+        L_ | B_ => StandardCursorType.BottomLeftCorner, L_ or R_ => StandardCursorType.SizeWestEast, _ => StandardCursorType.SizeNorthSouth
+    };
+    void Pull(PixelPoint p)
+    {
+        double dx = (p.X - grab.X) / Unit, dy = (p.Y - grab.Y) / Unit, ax = (grip & L_) != 0 ? -dx : (grip & R_) != 0 ? dx : 0, ay = (grip & T_) != 0 ? -dy : (grip & B_) != 0 ? dy : 0;
+        double k = (grip & (L_ | R_)) == 0 ? ay / start.Height : (grip & (T_ | B_)) == 0 ? ax / start.Width : (ax * start.Width + ay * start.Height) / (start.Width * start.Width + start.Height * start.Height); // a corner follows the mouse along the diagonal
+        Zoom(start.Width / w * (1 + k));
+        int x = (grip & L_) != 0 ? corner.X + (int)Math.Round((start.Width - Width) * Unit) : corner.X, y = (grip & T_) != 0 ? corner.Y + (int)Math.Round((start.Height - Height) * Unit) : corner.Y;
+        if (Position.X != x || Position.Y != y) Position = new(x, y);
+    }
     public PinWindow(SKBitmap img, SKPoint? at, float scale)
     {
         this.img = img; w = img.Width / scale; h = img.Height / scale;
@@ -310,10 +375,25 @@ class PinWindow : Window
         if (at is { } p) { WindowStartupLocation = WindowStartupLocation.Manual; Position = new PixelPoint((int)p.X, (int)p.Y); } else WindowStartupLocation = WindowStartupLocation.CenterScreen;
         var view = new Image { Source = new Bitmap(new MemoryStream(Output.Png(img))), Stretch = Stretch.Fill };
         var edge = new Border { BorderThickness = new Thickness(2), BorderBrush = Brushes.Transparent, Child = null };
-        Content = new Panel { Children = { view, edge } };
-        PointerEntered += (_, _) => edge.BorderBrush = new SolidColorBrush(Color.FromRgb(76, 141, 255)); PointerExited += (_, _) => edge.BorderBrush = Brushes.Transparent;
-        PointerPressed += (_, e) => { if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return; if (e.ClickCount > 1) Close(); else BeginMoveDrag(e); };
-        PointerWheelChanged += (_, e) => Zoom(zoom * (e.Delta.Y > 0 ? 1.1 : 1 / 1.1));
+        var cross = new Border
+        {
+            Width = 28, Height = 28, CornerRadius = new CornerRadius(14), Margin = new Thickness(0, 12, 12, 0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, IsVisible = false, Cursor = new Cursor(StandardCursorType.Hand), Background = Dialog.Of(Look.Panel),
+            Child = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse("M9,9 L19,19 M19,9 L9,19"), Stroke = Dialog.Of(Look.Strong), StrokeThickness = 2, StrokeLineCap = PenLineCap.Round }
+        };
+        cross.PointerPressed += (_, e) => { if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return; e.Handled = true; Close(); };
+        Content = new Panel { Children = { view, edge, cross } };
+        PointerEntered += (_, _) => { edge.BorderBrush = Dialog.Of(Look.Accent); cross.IsVisible = true; }; PointerExited += (_, _) => { if (grip != 0) return; edge.BorderBrush = Brushes.Transparent; cross.IsVisible = false; };
+        PointerPressed += (_, e) =>
+        {
+            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+            if (e.ClickCount == 2) { Zoom(1); return; }
+            var p = e.GetPosition(this); grip = EdgeAt(p); if (grip == 0) { BeginMoveDrag(e); return; }
+            grab = this.PointToScreen(p); corner = Position; start = new(Width, Height); e.Pointer.Capture(this);
+        };
+        int shown = 0;
+        PointerMoved += (_, e) => { var p = e.GetPosition(this); if (grip != 0) { Pull(this.PointToScreen(p)); return; } int at = EdgeAt(p); if (at != shown) { shown = at; Cursor = new Cursor(CursorFor(at)); } };
+        PointerReleased += (_, _) => grip = 0; PointerCaptureLost += (_, _) => grip = 0;
+        PointerWheelChanged += (_, e) => { if (grip == 0) Zoom(zoom * (e.Delta.Y > 0 ? 1.1 : 1 / 1.1)); };
         KeyDown += (_, e) =>
         {
             bool cmd = (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0;

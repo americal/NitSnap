@@ -13,6 +13,22 @@ static class Capture
 {
     public static bool Wayland => OperatingSystem.IsLinux() && (Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") ?? "") != "";
 
+    /// Takes all monitors in one picture. Places without a monitor are black.
+    public static async Task<Shot> TakeAll(Screens screens)
+    {
+        if (OperatingSystem.IsMacOS()) return await Task.Run(Mac.TakeAll);
+        var all = screens.All; float scale = (float)all.Max(x => x.Scaling);
+        int l = all.Min(x => x.Bounds.X), t = all.Min(x => x.Bounds.Y), w = all.Max(x => x.Bounds.Right) - l, h = all.Max(x => x.Bounds.Bottom) - t; var area = SKRect.Create(l, t, w, h);
+        if (Wayland) return new Shot(await Portal.Take(), area, scale);
+        return new Shot(await Task.Run(() => Join(w, h, all.Select(s => (X11.Take(s.Bounds), SKRect.Create(s.Bounds.X - l, s.Bounds.Y - t, s.Bounds.Width, s.Bounds.Height))))), area, scale);
+    }
+    public static SKBitmap Join(int w, int h, IEnumerable<(SKBitmap Image, SKRect At)> parts)
+    {
+        var b = New(w, h); using var g = new SKCanvas(b); g.Clear(SKColors.Black); using var p = new SKPaint { FilterQuality = SKFilterQuality.High };
+        foreach (var (image, at) in parts) using (image) { if (image.Width == at.Width && image.Height == at.Height) g.DrawBitmap(image, at.Left, at.Top); else g.DrawBitmap(image, at, p); }
+        return b;
+    }
+
     /// Takes the monitor with the mouse on it.
     public static async Task<Shot> Take(Screens screens)
     {
@@ -76,7 +92,18 @@ static class Mac
         var ids = new uint[16]; CGGetActiveDisplayList(16, ids, out var n);
         var r = CGDisplayBounds(CGMainDisplayID());
         for (int i = 0; i < n; i++) { var d = CGDisplayBounds(ids[i]); if (m.X >= d.X && m.X < d.X + d.W && m.Y >= d.Y && m.Y < d.Y + d.H) { r = d; break; } }
-
+        return Take(r);
+    }
+    /// Monitors can have different scales: the picture gets the largest one.
+    public static Shot TakeAll()
+    {
+        var ids = new uint[16]; CGGetActiveDisplayList(16, ids, out var n);
+        var shots = ids.Take((int)n).Select(CGDisplayBounds).Distinct().Select(Take).ToArray(); if (shots.Length == 1) return shots[0];
+        float k = shots.Max(s => s.Scale), l = shots.Min(s => s.Area.Left), t = shots.Min(s => s.Area.Top), w = shots.Max(s => s.Area.Right) - l, h = shots.Max(s => s.Area.Bottom) - t;
+        return new Shot(Capture.Join((int)(w * k), (int)(h * k), shots.Select(s => (s.Image, SKRect.Create((s.Area.Left - l) * k, (s.Area.Top - t) * k, s.Area.Width * k, s.Area.Height * k)))), SKRect.Create(l, t, w, h), k);
+    }
+    static Shot Take(Rc r)
+    {
         var file = Path.Combine(Path.GetTempPath(), $"nitsnap-{Guid.NewGuid():N}.png");
         try
         {
@@ -160,6 +187,25 @@ static unsafe class X11
 /// Linux with Wayland: programs may not read the screen themselves, the desktop does it on request.
 static class Portal
 {
+    /// The theme chosen in the desktop settings; null if the desktop does not tell.
+    public static async Task<bool?> Dark()
+    {
+        try
+        {
+            using var c = new Connection(Address.Session); await c.ConnectAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(3));
+            MessageBuffer Ask()
+            {
+                using var w = c.GetMessageWriter();
+                w.WriteMethodCallHeader("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop", "org.freedesktop.portal.Settings", "Read", "ss");
+                w.WriteString("org.freedesktop.appearance"); w.WriteString("color-scheme"); return w.CreateMessage();
+            }
+            var v = await c.CallMethodAsync(Ask(), (Message m, object _) => m.GetBodyReader().ReadVariantValue()).WaitAsync(TimeSpan.FromSeconds(3));
+            while (v.Type == VariantValueType.Variant) v = v.GetVariantValue();
+            return v.GetUInt32() == 1; // 0 and 2 are light
+        }
+        catch (Exception ex) { App.Log("theme: " + ex.Message); return null; }
+    }
+
     public static async Task<SKBitmap> Take()
     {
         using var c = new Connection(Address.Session ?? throw new InvalidOperationException("D-Bus is not available"));

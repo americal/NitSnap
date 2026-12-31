@@ -77,7 +77,11 @@ xdotool key Print; sleep 2; xdotool mousemove 300 200 mousedown 1 mousemove 500 
 xdotool mousemove 450 300; sleep .3; xdotool mousemove_relative 5 5; sleep .5
 import -window root "$res/5-pin.png"
 near "the pinned shot has a frame" "$(pixel "$res/5-pin.png" 301,300)" '#4c8dff'
-xdotool key Escape; sleep 1
+pinned() { xdotool search --onlyvisible --name 'Pinned screenshot' getwindowgeometry --shell 2>/dev/null | sed -n 's/^\(WIDTH\|HEIGHT\)=//p' | paste -sd x; }
+check "pinned size" "$(pinned)" 300x200
+xdotool mousemove 598 398 mousedown 1 mousemove 640 420 mousemove 698 465 mouseup 1; sleep 1; import -window root "$res/5-pin-bigger.png"; check "a corner enlarges it" "$(pinned)" 400x267
+xdotool mousemove 450 300 click --repeat 2 --delay 80 1; sleep 1; check "a double click restores the size" "$(pinned)" 300x200
+xdotool key Escape; sleep 1; check "Esc closes it" "$(pinned)" ""
 nitsnap --history; sleep 3; import -window root "$res/6-history.png"; xdotool key Escape; sleep 1
 nitsnap --about; sleep 2; import -window root "$res/8-about.png"; xdotool key Escape; sleep 1
 check "screenshots in the history" "$(ls "$HOME/.local/share/NitSnap/history" | wc -l)" 3
@@ -85,6 +89,16 @@ check "nobody else can open the history" "$(stat -c %a "$HOME/.local/share/NitSn
 nitsnap; sleep 2; import -window root "$res/7-second-start.png"
 near "a second start takes a screenshot" "$(pixel "$res/7-second-start.png" 50,880)" '#1d386f'
 xdotool key Escape; sleep 1
+
+echo "== the whole monitor, all monitors"
+xdotool key ctrl+Print; sleep 3; import -window root "$res/9-screen.png"; timeout 10 xclip -selection clipboard -t image/png -o > "$res/screen.png"
+check "the monitor is copied" "$(size "$res/screen.png")" 1600x900
+xdotool key ctrl+shift+Print; sleep 3; timeout 10 xclip -selection clipboard -t image/png -o > "$res/all.png"
+check "all monitors are copied" "$(size "$res/all.png")" 1600x900
+near "the note about the last one is not in the picture" "$(pixel "$res/all.png" 1400,840)" '#3366cc'
+day="$HOME/Pictures/NitSnap/$(date +%F)"; ls -l "$day"
+check "files in the folder of the day" "$(ls "$day" 2>/dev/null | wc -l)" 5
+check "nobody else can open the folder" "$(stat -c %a "$HOME/Pictures/NitSnap" "$day" | tr '\n' ' ')" "700 700 "
 nitsnap --quit; sleep 2
 if kill -0 $app 2>/dev/null; then echo "FAIL it does not quit"; bad=1; kill $app; else echo "ok   it quits"; fi
 
