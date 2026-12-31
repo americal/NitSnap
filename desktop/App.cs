@@ -130,6 +130,10 @@ class App : Application
         : L.T("NitSnap is running, but another program uses the key. Pick another key in the icon menu, or assign the command\n\n    nitsnap --capture\n\nto a key in the system settings.",
               "NitSnap запущен, но клавишу использует другая программа. Выберите другую в меню значка или назначьте в настройках системы клавишу для команды\n\n    nitsnap --capture")).Show();
 
+    void LanguageHelp() => new MessageWindow(L.T("Text recognition languages", "Языки распознавания текста"),
+        L.T("Languages come from your system's packages. On Ubuntu, Debian and Mint, for example, Hebrew is added with\n\n    sudo apt install tesseract-ocr-heb\n\nOther codes:\n", "Языки ставятся пакетами вашей системы. Например, в Ubuntu, Debian и Mint иврит добавляет команда\n\n    sudo apt install tesseract-ocr-heb\n\nКоды других языков:\n")
+        + string.Join(", ", Ocr.Languages.Select(x => $"{x.Name} {x.Id.Replace('_', '-')}")) + L.T($"\n\nThen restart NitSnap and choose up to {Ocr.Most} languages in this menu.", $"\n\nПотом перезапустите NitSnap и выберите в этом меню до {Ocr.Most} языков.")).Show();
+
     void AskMac()
     {
         Mac.Ask();
@@ -156,6 +160,19 @@ class App : Application
             m.Items.Add(new NativeMenuItem(L.T("Screenshot key", "Клавиша снимка")) { Menu = keys });
         }
         else Add(L.T("Set the screenshot key…", "Назначить клавишу снимка…"), KeyHelp);
+        if (OperatingSystem.IsLinux())
+        {
+            var have = Ocr.Installed(); var on = (Settings.TextLanguages ?? Array.Empty<string>()).Where(have.Contains).ToList(); var text = new NativeMenu();
+            foreach (var (id, title) in Ocr.Languages)
+                if (have.Contains(id)) Add(title, () =>
+                {
+                    if (!on.Remove(id)) { on.Add(id); if (on.Count > Ocr.Most) on.RemoveAt(0); } // the oldest choice gives way
+                    if (on.Count > 0) { Settings.TextLanguages = on.ToArray(); Settings.Save(); }
+                    MakeMenu();
+                }, on.Contains(id), text);
+            Add(L.T("Add a language…", "Добавить язык…"), LanguageHelp, null, text);
+            m.Items.Add(new NativeMenuItem(L.T("Text recognition languages", "Языки распознавания текста")) { Menu = text });
+        }
         Add(L.T("Keep screenshot history", "Хранить историю снимков"), () => { Settings.KeepHistory = !Settings.KeepHistory; Settings.Save(); MakeMenu(); }, Settings.KeepHistory);
         Add(L.T("Open screenshots folder", "Открыть папку снимков"), () => { Directory.CreateDirectory(Settings.SaveFolder); _ = root.Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(Settings.SaveFolder)); });
         Add(L.T("Start at login", "Запускать при входе"), () => { try { Autostart.Set(!Autostart.On); } catch (Exception ex) { Log("autostart: " + ex); } MakeMenu(); }, Autostart.On);
@@ -257,6 +274,20 @@ static class Ocr
     static readonly string helper = Path.Combine(AppContext.BaseDirectory, "nitsnap-ocr");
     public static bool Available => OperatingSystem.IsMacOS() ? File.Exists(helper) : Sh.Find("tesseract") != null;
 
+    public const int Most = 3;
+    /// The languages in the menu: Tesseract's code and the name.
+    public static readonly (string Id, string Name)[] Languages =
+    {
+        ("eng", "English"), ("rus", "Русский"), ("heb", "עברית"), ("ukr", "Українська"), ("spa", "Español"), ("por", "Português"),
+        ("fra", "Français"), ("deu", "Deutsch"), ("ita", "Italiano"), ("ara", "العربية"), ("chi_sim", "简体中文"), ("jpn", "日本語")
+    };
+    /// Languages present on this computer.
+    public static string[] Installed()
+    {
+        var tool = Sh.Find("tesseract"); if (tool == null) return Array.Empty<string>();
+        return Sh.Run(tool, 10000, "--list-langs").Out.Split('\n').Select(x => x.Trim()).Where(x => x != "" && x != "osd" && !x.Contains(' ')).ToArray();
+    }
+
     public static string Read(SKBitmap src)
     {
         var file = Path.Combine(Path.GetTempPath(), $"nitsnap-{Guid.NewGuid():N}.png");
@@ -271,9 +302,9 @@ static class Ocr
             if (OperatingSystem.IsMacOS()) r = Sh.Run(helper, 30000, file);
             else
             {
-                var tool = Sh.Find("tesseract"); var have = Sh.Run(tool, 10000, "--list-langs").Out.Split('\n').Select(x => x.Trim()).Where(x => x != "osd" && !x.Contains(' ') && x != "").ToArray();
-                // Every installed language is used, so adding one more package is enough to read it.
-                r = Sh.Run(tool, 30000, file, "-", "--psm", "6", "--dpi", "192", "-l", have.Length > 0 ? string.Join("+", have.OrderByDescending(x => x == "eng").Take(5)) : "eng");
+                var have = Installed(); var use = (App.Settings.TextLanguages ?? Array.Empty<string>()).Where(have.Contains).Take(Most).ToArray();
+                if (use.Length == 0) use = have.OrderByDescending(x => x == "eng").Take(1).ToArray();
+                r = Sh.Run(Sh.Find("tesseract"), 30000, file, "-", "--psm", "6", "--dpi", "192", "-l", use.Length > 0 ? string.Join("+", use) : "eng");
             }
             if (r.Code != 0) throw new InvalidOperationException(r.Err);
             return r.Out.Trim();

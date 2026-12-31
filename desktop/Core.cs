@@ -49,6 +49,8 @@ class Settings
     public uint Color { get; set; } = 0xFFFF3B30;
     public int Thickness { get; set; } = 3;
     public bool KeepHistory { get; set; } = true;
+    /// Languages for text recognition with Tesseract, up to three: more are slower and make more mistakes.
+    public string[] TextLanguages { get; set; } = { "eng", "rus" };
 
     static readonly object gate = new();
     static string FilePath => Path.Combine(App.DataDir, "settings.json");

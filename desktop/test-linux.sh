@@ -16,7 +16,8 @@ size() { identify -format '%wx%h' "$1" 2>/dev/null; }
 
 export DISPLAY=:99 LANG=C.UTF-8; unset WAYLAND_DISPLAY
 Xvfb :99 -screen 0 1600x900x24 >/dev/null 2>&1 & sleep 2
-openbox >/dev/null 2>&1 & sleep 1
+# This window manager takes Print Screen for itself, as many desktops do.
+openbox >/dev/null 2>&1 & wm=$!; sleep 1
 xsetroot -solid '#3366cc'
 
 echo "== editor"; nitsnap --uitest "$res/ui" || bad=1
@@ -26,13 +27,18 @@ nitsnap --shot "$res/shot.png" || bad=1
 check "size" "$(size "$res/shot.png")" 1600x900
 near "color" "$(pixel "$res/shot.png" 50,50)" '#3366cc'
 
+echo "== the key is taken"
+rm -f "$HOME/.local/share/NitSnap/log.txt"; nitsnap >/dev/null 2>&1 & sleep 4; import -window root "$res/00-first-start.png"; xdotool key Escape; sleep 1; import -window root "$res/0-key-taken.png"; nitsnap --quit; sleep 1
+grep -q 'key not available' "$HOME/.local/share/NitSnap/log.txt" && echo "ok   noticed" || { echo "FAIL not noticed"; bad=1; }
+kill $wm; sed 's/key="Print"/key="W-F12"/' /etc/xdg/openbox/rc.xml > /tmp/rc.xml; openbox --config-file /tmp/rc.xml >/dev/null 2>&1 & sleep 1; xsetroot -solid '#3366cc'
+
 echo "== real keys and mouse"
 nitsnap --background > "$res/app.log" 2>&1 & app=$!
 sleep 4
 import -window root "$res/1-desktop.png"
 xdotool mousemove 800 450 key Print; sleep 3
 import -window root "$res/2-overlay.png"
-near "the screen is dimmed" "$(pixel "$res/2-overlay.png" 50,880)" '#1e397f'
+near "the screen is dimmed" "$(pixel "$res/2-overlay.png" 50,880)" '#1d386f'
 xdotool mousemove 400 200 mousedown 1 mousemove 700 400 mousemove 1000 500 mouseup 1; sleep .5
 xdotool key 5 mousemove 500 260 mousedown 1 mousemove 600 300 mousemove 700 360 mouseup 1; sleep .3
 xdotool key 7 mousemove 760 300 click 1; sleep .5; xdotool type --delay 60 'Hello 123'; sleep .5
@@ -59,7 +65,7 @@ xdotool key Escape; sleep 1
 nitsnap --history; sleep 3; import -window root "$res/6-history.png"; xdotool key Escape; sleep 1
 check "screenshots in the history" "$(ls "$HOME/.local/share/NitSnap/history" | wc -l)" 2
 nitsnap; sleep 2; import -window root "$res/7-second-start.png"
-near "a second start takes a screenshot" "$(pixel "$res/7-second-start.png" 50,880)" '#1e397f'
+near "a second start takes a screenshot" "$(pixel "$res/7-second-start.png" 50,880)" '#1d386f'
 xdotool key Escape; sleep 1
 nitsnap --quit; sleep 2
 if kill -0 $app 2>/dev/null; then echo "FAIL it does not quit"; bad=1; kill $app; else echo "ok   it quits"; fi

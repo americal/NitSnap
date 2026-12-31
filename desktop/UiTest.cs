@@ -18,9 +18,12 @@ static class UiTest
             if (Ocr.Available)
             {
                 using var page = Capture.New(700, 160);
-                using (var g = new SKCanvas(page)) { g.Clear(SKColors.White); using var t = TextPainter.Draw("Copy the selected area, price 249.90\nMail: user@example.com, order 4512", 17, SKColors.Black); g.DrawBitmap(t, 20, 20); }
+                using (var g = new SKCanvas(page)) { g.Clear(SKColors.White); using var t = TextPainter.Draw("Copy the selected area, price 249.90\nMail: user@example.com, order 4512\nСнимок экрана готов", 17, SKColors.Black); g.DrawBitmap(t, 20, 20); }
+                File.WriteAllBytes(Path.Combine(dir, "text.png"), Output.Png(page));
                 var text = Ocr.Read(page); log.AppendLine("text recognition:\n" + text);
                 Expect("text is recognized", text.Contains("selected area") && text.Contains("249.90"), true);
+                Expect("second line", text.Contains("Mail: user@example.com, order 4512"), true);
+                Expect("Russian text", text.Contains("Снимок экрана"), true);
             }
             else log.AppendLine("--   text recognition is not installed");
         }
