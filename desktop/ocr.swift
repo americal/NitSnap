@@ -13,7 +13,12 @@ let known = (try? request.supportedRecognitionLanguages()) ?? []
 request.recognitionLanguages = ["ru-RU", "en-US", "uk-UA"].filter { known.contains($0) }
 request.automaticallyDetectsLanguage = true
 do {
-    try VNImageRequestHandler(cgImage: picture, options: [:]).perform([request])
+    let handler = VNImageRequestHandler(cgImage: picture, options: [:])
+    try handler.perform([request])
+    if (request.results ?? []).isEmpty { // nothing found while guessing the language: try the listed ones
+        request.automaticallyDetectsLanguage = false
+        try handler.perform([request])
+    }
 } catch {
     FileHandle.standardError.write("\(error.localizedDescription)\n".data(using: .utf8)!); exit(1)
 }

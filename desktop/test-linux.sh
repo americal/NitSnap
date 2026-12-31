@@ -60,6 +60,14 @@ near "copied rectangle" "$(pixel "$res/clipboard.png" 200,60)" '#ff3b30'
 import -window root "$res/4-after.png"
 near "the window is closed" "$(pixel "$res/4-after.png" 50,880)" '#3366cc'
 
+echo "== a big picture"
+head -c 6000000 /dev/urandom | convert -size 1600x900 -depth 8 rgb:- "$res/noise.png"
+display -window root "$res/noise.png" >/dev/null 2>&1; sleep 1
+xdotool key Print; sleep 3; xdotool key ctrl+a; sleep .5; xdotool key ctrl+c; sleep 4
+timeout 20 xclip -selection clipboard -t image/png -o > "$res/big.png"
+echo "bytes: $(stat -c %s "$res/big.png")"; check "copied size" "$(size "$res/big.png")" 1600x900
+rm -f "$res/noise.png" "$res/big.png"; xsetroot -solid '#3366cc'
+
 echo "== picker, pin, history"
 xdotool key Print; sleep 2; xdotool key i; xdotool mousemove 300 300; sleep .3; xdotool mousemove 301 301 click 1; sleep .7
 check "picked color" "$(timeout 5 xclip -selection clipboard -o)" '#3366CC'
@@ -70,7 +78,8 @@ import -window root "$res/5-pin.png"
 near "the pinned shot has a frame" "$(pixel "$res/5-pin.png" 301,300)" '#4c8dff'
 xdotool key Escape; sleep 1
 nitsnap --history; sleep 3; import -window root "$res/6-history.png"; xdotool key Escape; sleep 1
-check "screenshots in the history" "$(ls "$HOME/.local/share/NitSnap/history" | wc -l)" 2
+nitsnap --about; sleep 2; import -window root "$res/8-about.png"; xdotool key Escape; sleep 1
+check "screenshots in the history" "$(ls "$HOME/.local/share/NitSnap/history" | wc -l)" 3
 nitsnap; sleep 2; import -window root "$res/7-second-start.png"
 near "a second start takes a screenshot" "$(pixel "$res/7-second-start.png" 50,880)" '#1d386f'
 xdotool key Escape; sleep 1

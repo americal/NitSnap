@@ -17,6 +17,7 @@ namespace NitSnap;
 /// nitsnap                start, or take a screenshot if it is already running
 /// nitsnap --capture      the same; assign this command to a key if the desktop does not give the key away
 /// nitsnap --history      recent screenshots
+/// nitsnap --about        version and author
 /// nitsnap --quit         stop the running copy
 /// nitsnap --background   start without taking a screenshot (used at login)
 /// nitsnap --uitest DIR   test the editor and save pictures
@@ -32,7 +33,7 @@ static class Program
         App.Settings = Settings.Load(); L.Use(App.Settings.Language);
         if (!args.Any(a => a is "--uitest" or "--shot"))
         {
-            string cmd = args.Contains("--quit") ? "quit" : args.Contains("--history") ? "history" : args.Contains("--background") ? "nothing" : "capture";
+            string cmd = args.Contains("--quit") ? "quit" : args.Contains("--history") ? "history" : args.Contains("--about") ? "about" : args.Contains("--background") ? "nothing" : "capture";
             if (Remote.Send(cmd) || cmd == "quit") return 0;
         }
         return AppBuilder.Configure<App>().UsePlatformDetect()
@@ -99,10 +100,11 @@ class App : Application
         tray.Clicked += (_, _) => Shoot(150);
         TrayIcon.SetIcons(this, new TrayIcons { tray });
         SetHotkey();
-        _ = Remote.Listen(cmd => { if (cmd == "capture") Shoot(0); else if (cmd == "history") ShowHistory(); else if (cmd == "quit") Quit(); });
+        _ = Remote.Listen(cmd => { if (cmd == "capture") Shoot(0); else if (cmd == "history") ShowHistory(); else if (cmd == "about") new AboutWindow().Show(); else if (cmd == "quit") Quit(); });
         if (OperatingSystem.IsMacOS() && !Mac.Allowed) AskMac();
         else if (a.Contains("--capture")) Shoot(0);
         else if (a.Contains("--history")) ShowHistory();
+        else if (a.Contains("--about")) new AboutWindow().Show();
         else if (keyTaken && !a.Contains("--background")) KeyHelp();
         Log($"started, key {(keyTaken ? "not available" : hotkey?.Title)}{(Capture.Wayland ? ", Wayland" : "")}");
     }
@@ -181,9 +183,10 @@ class App : Application
             Add(title, () => { Settings.Language = id; Settings.Save(); L.Use(id); MakeMenu(); }, Settings.Language == id, lang);
         m.Items.Add(new NativeMenuItem("Language / Язык") { Menu = lang });
         m.Items.Add(new NativeMenuItemSeparator());
+        Add(L.T("About NitSnap", "О программе"), () => new AboutWindow().Show());
         Add(L.T("Quit NitSnap", "Выйти из NitSnap"), Quit);
         tray.Menu = m;
-        tray.ToolTipText = keyTaken ? "NitSnap" : "NitSnap: " + hotkey.Title;
+        tray.ToolTipText = "NitSnap";
     }
 
     // ---------- screenshot ----------
@@ -231,11 +234,16 @@ static class Output
 
     public static async Task Copy(TopLevel w, SKBitmap b)
     {
+        if (OperatingSystem.IsLinux()) { X11Clipboard.SetPng(Png(b)); return; }
         var data = new DataTransfer(); var item = new DataTransferItem();
         item.SetBitmap(new Bitmap(new MemoryStream(Png(b)))); data.Add(item);
         await w.Clipboard.SetDataAsync(data);
     }
-    public static Task CopyText(TopLevel w, string s) => w.Clipboard.SetTextAsync(s);
+    public static Task CopyText(TopLevel w, string s)
+    {
+        if (!OperatingSystem.IsLinux()) return w.Clipboard.SetTextAsync(s);
+        X11Clipboard.SetText(s); return Task.CompletedTask;
+    }
 
     public static async Task<bool> SaveAs(TopLevel w, SKBitmap b)
     {
@@ -307,7 +315,9 @@ static class Ocr
                 r = Sh.Run(Sh.Find("tesseract"), 30000, file, "-", "--psm", "6", "--dpi", "192", "-l", use.Length > 0 ? string.Join("+", use) : "eng");
             }
             if (r.Code != 0) throw new InvalidOperationException(r.Err);
-            return r.Out.Trim();
+            // Tesseract puts spaces between Chinese and Japanese characters.
+            const string cjk = @"[\u3040-\u30ff\u3400-\u9fff\u3000-\u303f\uff00-\uffef]";
+            return System.Text.RegularExpressions.Regex.Replace(r.Out, $"(?<={cjk}) +(?={cjk})", "").Trim();
         }
         finally { try { File.Delete(file); } catch { } }
     }

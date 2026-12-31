@@ -186,6 +186,27 @@ class MessageWindow : Dialog
     }
 }
 
+/// Name, version, author and a link.
+class AboutWindow : Dialog
+{
+    public const string Author = "Michael Shapar", Site = "https://github.com/americal/NitSnap";
+    public AboutWindow()
+    {
+        Title = L.T("About NitSnap", "О программе NitSnap"); Width = 420; SizeToContent = SizeToContent.Height; CanResize = false;
+        Bitmap logo; using (var s = typeof(App).Assembly.GetManifestResourceStream("logo.png")) logo = new Bitmap(s);
+        TextBlock T(string text, double size, IBrush c) => new() { Text = text, FontSize = size, Foreground = c, TextWrapping = TextWrapping.Wrap };
+        Content = new DockPanel { Margin = new Thickness(22), Children =
+        {
+            Bar(Btn(L.T("Open on GitHub", "Открыть на GitHub"), true, () => _ = Launcher.LaunchUriAsync(new Uri(Site))), Btn(L.T("Close", "Закрыть"), false, Close)),
+            new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18, Children =
+            {
+                new Image { Source = logo, Width = 76, Height = 76, VerticalAlignment = VerticalAlignment.Top },
+                new StackPanel { Spacing = 4, Children = { T("NitSnap", 22, Ink), T(L.T("Version ", "Версия ") + typeof(App).Assembly.GetName().Version.ToString(3), 14, Muted), T(L.T("Author: ", "Автор: ") + Author, 14, Ink), T(L.T("Free, MIT license", "Бесплатно, лицензия MIT"), 13, Muted) } }
+            } }
+        } };
+    }
+}
+
 /// Recognized text: already on the clipboard, but it can be edited and copied again.
 class TextWindow : Dialog
 {
