@@ -352,7 +352,10 @@ static class Output
     /// New folders are closed to other users of this computer, a folder that already exists stays as it is.
     public static void Folder(string dir)
     {
-        if (OperatingSystem.IsWindows()) Directory.CreateDirectory(dir); else Directory.CreateDirectory(dir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        if (OperatingSystem.IsWindows()) { Directory.CreateDirectory(dir); return; }
+        if (Directory.Exists(dir)) return;
+        if (Path.GetDirectoryName(dir) is { Length: > 0 } up) Folder(up); // the mode counts only for the last folder of a path
+        Directory.CreateDirectory(dir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
     }
     /// Puts the picture into the folder of the day, for example NitSnap/2027-01-31/NitSnap 14-05-59.png
     public static string SaveTo(string folder, string format, SKBitmap b, byte[] png)

@@ -192,6 +192,7 @@ static class Portal
     {
         try
         {
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS"))) return null;
             using var c = new Connection(Address.Session); await c.ConnectAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(3));
             MessageBuffer Ask()
             {

@@ -26,7 +26,7 @@ grep -q -e PNGf -e TIFF "$res/clipboard.txt" && echo "ok   a picture is copied" 
 osascript -e 'set f to open for access POSIX file "'"$res/clipboard.png"'" with write permission' -e 'write (the clipboard as «class PNGf») to f' -e 'close access f' || true
 screencapture -x "$res/4-after.png"
 /tmp/input key 19 cmd shift; sleep 3; /tmp/input drag 200 200 500 400; sleep 1; /tmp/input key 35 cmd; sleep 2; screencapture -x "$res/5-pin.png"   # P: pin
-pinned() { /tmp/input windows | grep -x -e 300x200 -e 400x267 | head -1; }
+pinned() { /tmp/input windows | grep -x -E '300x200|(39|40)[0-9]x2[0-9][0-9]' | head -1; }
 check "pinned size" "$(pinned)" 300x200
 /tmp/input drag 498 398 598 465; sleep 1; screencapture -x "$res/5-pin-bigger.png"; check "a corner enlarges it" "$(pinned)" 400x267
 /tmp/input double 350 300; sleep 1; check "a double click restores the size" "$(pinned)" 300x200

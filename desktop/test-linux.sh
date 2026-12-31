@@ -62,7 +62,7 @@ import -window root "$res/4-after.png"
 near "the window is closed" "$(pixel "$res/4-after.png" 50,880)" '#3366cc'
 
 echo "== a big picture"
-head -c 6000000 /dev/urandom | convert -size 1600x900 -depth 8 rgb:- "$res/noise.png"
+convert -size 1600x900 xc:gray50 +noise Random -depth 8 "$res/noise.png"
 display -window root "$res/noise.png" >/dev/null 2>&1; sleep 1
 xdotool key Print; sleep 3; xdotool key ctrl+a; sleep .5; xdotool key ctrl+c; sleep 4
 timeout 20 xclip -selection clipboard -t image/png -o > "$res/big.png"
@@ -81,6 +81,9 @@ pinned() { xdotool search --onlyvisible --name 'Pinned screenshot' getwindowgeom
 check "pinned size" "$(pinned)" 300x200
 xdotool mousemove 598 398 mousedown 1 mousemove 640 420 mousemove 698 465 mouseup 1; sleep 1; import -window root "$res/5-pin-bigger.png"; check "a corner enlarges it" "$(pinned)" 400x267
 xdotool mousemove 450 300 click --repeat 2 --delay 80 1; sleep 1; check "a double click restores the size" "$(pinned)" 300x200
+place() { xdotool search --onlyvisible --name 'Pinned screenshot' getwindowgeometry --shell 2>/dev/null | sed -n 's/^[XY]=//p' | paste -sd ' '; }
+from=$(place); sleep 1; xdotool mousedown 1; for i in 1 2 3 4 5 6 7 8 9 10; do xdotool mousemove_relative 5 4; sleep .05; done; xdotool mouseup 1; sleep 1; to=$(place)
+python3 -c 'import sys; a, b, c, d = map(int, sys.argv[1:]); sys.exit(not (40 <= c - a <= 52 and 30 <= d - b <= 42))' $from $to && echo "ok   the mouse moves it: $from to $to" || { echo "FAIL the mouse moves it: $from to $to"; bad=1; }
 xdotool key Escape; sleep 1; check "Esc closes it" "$(pinned)" ""
 nitsnap --history; sleep 3; import -window root "$res/6-history.png"; xdotool key Escape; sleep 1
 nitsnap --about; sleep 2; import -window root "$res/8-about.png"; xdotool key Escape; sleep 1

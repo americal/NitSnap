@@ -345,6 +345,7 @@ class PinWindow : Window
     const int L_ = 1, R_ = 2, T_ = 4, B_ = 8;
     readonly SKBitmap img; readonly double w, h; double zoom = 1;
     int grip; PixelPoint grab, corner; Size start; // the mouse and the window when a resize began
+    PointerPressedEventArgs held; // pressed in the middle: a move begins only when the mouse moves, otherwise the desktop swallows a double click
     double Unit => OperatingSystem.IsMacOS() ? 1 : RenderScaling; // units of the desktop in one unit of the window
     int EdgeAt(Point p)
     {
@@ -386,13 +387,22 @@ class PinWindow : Window
         PointerPressed += (_, e) =>
         {
             if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
-            if (e.ClickCount == 2) { Zoom(1); return; }
-            var p = e.GetPosition(this); grip = EdgeAt(p); if (grip == 0) { BeginMoveDrag(e); return; }
+            held = null; if (e.ClickCount == 2) { Zoom(1); return; }
+            var p = e.GetPosition(this); grip = EdgeAt(p); if (grip == 0) { held = e; return; }
             grab = this.PointToScreen(p); corner = Position; start = new(Width, Height); e.Pointer.Capture(this);
         };
         int shown = 0;
-        PointerMoved += (_, e) => { var p = e.GetPosition(this); if (grip != 0) { Pull(this.PointToScreen(p)); return; } int at = EdgeAt(p); if (at != shown) { shown = at; Cursor = new Cursor(CursorFor(at)); } };
-        PointerReleased += (_, _) => grip = 0; PointerCaptureLost += (_, _) => grip = 0;
+        PointerMoved += (_, e) =>
+        {
+            var p = e.GetPosition(this); if (grip != 0) { Pull(this.PointToScreen(p)); return; }
+            if (held is { } q)
+            {
+                var d = p - q.GetPosition(this); if (Math.Abs(d.X) + Math.Abs(d.Y) < 3) return;
+                held = null; if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) { e.Pointer.Capture(null); BeginMoveDrag(q); } return;
+            }
+            int at = EdgeAt(p); if (at != shown) { shown = at; Cursor = new Cursor(CursorFor(at)); }
+        };
+        PointerReleased += (_, _) => { grip = 0; held = null; }; PointerCaptureLost += (_, _) => { grip = 0; held = null; };
         PointerWheelChanged += (_, e) => { if (grip == 0) Zoom(zoom * (e.Delta.Y > 0 ? 1.1 : 1 / 1.1)); };
         KeyDown += (_, e) =>
         {
@@ -405,5 +415,6 @@ class PinWindow : Window
     }
     async void Copy() { try { await Output.Copy(this, img); } catch (Exception ex) { App.Log(ex.ToString()); } }
     async void Save() { try { await Output.SaveAs(this, img); } catch (Exception ex) { App.Log(ex.ToString()); } }
-    public void Zoom(double z) { zoom = Math.Clamp(z, Math.Min(1, 60 / Math.Min(w, h)), 4); Width = Math.Max(20, w * zoom); Height = Math.Max(20, h * zoom); }
+    public void Zoom(double z) { zoom = Math.Clamp(z, Math.Min(1, 60 / Math.Min(w, h)), 4); Width = Whole(Math.Max(20, w * zoom)); Height = Whole(Math.Max(20, h * zoom)); }
+    double Whole(double v) => (Math.Round(v * RenderScaling) + (OperatingSystem.IsLinux() ? 0.01 : 0)) / RenderScaling; // whole pixels; X11 cuts off what is left
 }
