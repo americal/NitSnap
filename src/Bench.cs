@@ -19,6 +19,56 @@ static class Bench
         File.WriteAllText(Path.Combine(dir, "bench.txt"), log.ToString()); return 0;
     }
 
+    [DllImport("dwmapi.dll")] static extern int DwmFlush();
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, int m, IntPtr w, IntPtr l);
+
+    [DllImport("user32.dll", EntryPoint = "GetMessageW")] static extern int GetMessage(out Message m, IntPtr h, int from, int to);
+    [DllImport("user32.dll", EntryPoint = "DispatchMessageW")] static extern IntPtr DispatchMessage(ref Message m);
+
+    /// NitSnap.exe --smooth DIR   shows the window on every monitor and moves in it like a 1000 Hz mouse.
+    /// Counts how many pictures the desktop put on the screen and how many of them were new.
+    public static int Smooth(string dir, bool light = false)
+    {
+        SelfTest.Active = true; Program.Settings = new Settings { LightMode = light ? "on" : "off" }; Directory.CreateDirectory(dir); var log = new StringBuilder();
+        foreach (var s in Screen.AllScreens)
+        {
+            log.AppendLine($"{s.DeviceName} {s.Bounds.Width}x{s.Bounds.Height}, {Overlay.Refresh_(s.Bounds):0} Hz");
+            for (int i = 0; i < 3; i++) { var c = Stopwatch.StartNew(); using (Capture.Take(s)) { } log.AppendLine($"  taking the shot: {c.ElapsedMilliseconds} ms"); }
+            var ready = Stopwatch.StartNew(); using var f = new Overlay(s.Bounds, Capture.Take(s)); var d = new Driver(f); log.AppendLine($"  shot and window: {ready.ElapsedMilliseconds - 150} ms");
+            int W = s.Bounds.Width, H = s.Bounds.Height;
+            void Test(string what, Func<double, Point> path, bool press = true)
+            {
+                var marks = new List<(double T, int Painted)>(); bool end = false; var clock = new Stopwatch(); var a = path(0);
+                if (press) Driver.Send(f.Handle, 0x201, 1, a.X, a.Y);
+                IntPtr h = f.Handle; clock.Start();
+                var watch = new Thread(() => { while (!Volatile.Read(ref end)) { DwmFlush(); marks.Add((clock.Elapsed.TotalMilliseconds, f.Painted)); } }) { Priority = ThreadPriority.Highest };
+                var hand = new Thread(() =>
+                {
+                    for (int i = 1; i <= 1000; i++)
+                    {
+                        while (clock.Elapsed.TotalMilliseconds < i) Thread.SpinWait(50);
+                        var p = path(i / 1000.0); PostMessage(h, 0x200, (IntPtr)(press ? 1 : 0), (IntPtr)((p.Y << 16) | (p.X & 0xFFFF)));
+                    }
+                    f.BeginInvoke(new Action(() => end = true));
+                });
+                watch.Start(); hand.Start(); while (!end && GetMessage(out var m, IntPtr.Zero, 0, 0) > 0) DispatchMessage(ref m); double total = clock.Elapsed.TotalMilliseconds; watch.Join(); hand.Join();
+                var last = path(1); if (press) Driver.Send(f.Handle, 0x202, 0, last.X, last.Y);
+                int shown = 0, fresh = 0; double gap = 0, since = marks[0].T; // the longest time without a new picture
+                for (int i = 1; i < marks.Count; i++) { shown++; if (marks[i].Painted != marks[i - 1].Painted) { fresh++; gap = Math.Max(gap, marks[i].T - since); since = marks[i].T; } }
+                log.AppendLine($"  {what,-18} {shown * 1000 / total,4:0} pictures a second on the screen, new ones {fresh * 100.0 / Math.Max(1, shown),3:0} %, painted {(marks[marks.Count - 1].Painted - marks[0].Painted) * 1000 / total,4:0} a second, longest pause {gap,5:0.0} ms, all done after {total:0} ms of 1000");
+            }
+            Point Wave(double t, int amount) => new((int)(W * (.25 + .4 * t)), (int)(H * .4 + amount * Math.Sin(t * 40)));
+            Test("select", t => new Point((int)(W * (.1 + .7 * t)), (int)(H * (.1 + .6 * t))));
+            Test("move the frame", t => new Point(W / 2 + (int)(W * .08 * Math.Sin(t * 12)), H / 2 + (int)(H * .08 * Math.Cos(t * 12))));
+            d.Tool(Tool.Pencil); Test("pencil", t => Wave(t, H / 12));
+            d.Tool(Tool.Arrow); Test("arrow", t => new Point((int)(W * (.3 + .3 * t)), (int)(H * (.5 - .2 * t))));
+            d.Tool(Tool.Blur); Driver.Pump(300); Test("blur", t => new Point((int)(W * (.3 + .3 * t)), (int)(H * (.3 + .25 * t))));
+            d.Key(Keys.I); Test("color picker", t => Wave(t, H / 12), false);
+            f.Close(); Driver.Pump(100);
+        }
+        File.WriteAllText(Path.Combine(dir, "smooth.txt"), log.ToString()); return 0;
+    }
+
     static void One(Size z, string dir, StringBuilder log)
     {
         var bg = new Bitmap(z.Width, z.Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);

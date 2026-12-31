@@ -60,6 +60,7 @@ static class Program
         L.Use(Settings.Language);
         if (args.Length > 2 && args[0] == "--docs") return Docs.Make(args[1], args[2]);
         if (args.Length > 1 && args[0] == "--bench") return Bench.Run(args[1], args.Contains("light"));
+        if (args.Length > 1 && args[0] == "--smooth") return Bench.Smooth(args[1], args.Contains("light"));
         if (args.Length > 1 && args[0] == "--selftest") return SelfTest.Run(args[1], true);
         if (args.Length > 1 && args[0] == "--uitest") return SelfTest.Run(args[1], false);
 

@@ -44,7 +44,7 @@ class Overlay : Form
     public Overlay(Rectangle area, Bitmap shot)
     {
         this.area = area; (bright, dark) = Layer.Pair(shot); shot.Dispose(); this.shot = bright.Image; back = new Layer(bright.W, bright.H);
-        frame = 1000.0 / Refresh_(area) * .9; late.Tick += (_, _) => { late.Stop(); ShowChanges(); };
+        frame = 1000.0 / Refresh_(area) * (Program.Light ? .9 : .6); late.Tick += (_, _) => { late.Stop(); ShowChanges(); };
         color = Color.FromArgb(Program.Settings.ColorArgb); thickness = U.Clamp(Program.Settings.Thickness, 1, 20);
         if (color.ToArgb() == Color.Red.ToArgb()) color = Palette[0];
         AutoScaleMode = AutoScaleMode.None; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.Manual;
@@ -532,7 +532,7 @@ class Overlay : Form
     /// Painting did not keep up with 60 pictures a second.
     public bool Slow => frames >= 20 && slowFrames * 3 >= frames;
 
-    static double Refresh_(Rectangle area)
+    internal static double Refresh_(Rectangle area)
     {
         if (Program.Light) return 60;
         var info = new byte[220]; info[68] = 220; // DEVMODE, the refresh rate is at 184
@@ -632,14 +632,15 @@ class Overlay : Form
         }
         lastSel = sel; lastGrips = grips; lastShapes = shapes; lastCount = shapes.Count; lastLine = current == null ? default : (current, current.P.Count, current.Color, current.Width);
         if (dirty.Count == 0) return;
-        if (dirty.Count > 200) { dirty.Clear(); dirty.Add(Everything); }
+        if (dirty.Count > 200) { dirty.Clear(); told = 0; dirty.Add(Everything); }
         if (motion && sincePaint.Elapsed.TotalMilliseconds < frame) { late.Start(); return; }
         ShowChanges(); if (motion) Update(); // Windows paints only when the mouse rests, a fast mouse never does
     }
     bool lastGrips;
     Rectangle Everything => new(0, 0, back.W, back.H);
     protected override void OnSizeChanged(EventArgs e) { base.OnSizeChanged(e); if (parts != null) { dirty.Add(Everything); Touch(); } }
-    void ShowChanges() { foreach (var r in dirty) Invalidate(r); }
+    int told; // how many of the changes Windows knows about: telling it twice would paint twice
+    void ShowChanges() { for (; told < dirty.Count; told++) Invalidate(dirty[told]); }
 
     /// Brings "back" up to date and returns what has changed.
     List<Rectangle> Compose()
@@ -647,7 +648,7 @@ class Overlay : Form
         var all = new Rectangle(0, 0, back.W, back.H); var rs = new List<Rectangle>();
         if (parts == null) Touch();
         foreach (var d in dirty.OrderByDescending(r => (long)r.Width * r.Height)) { var r = Rectangle.Intersect(d, all); if (r.Width > 0 && r.Height > 0 && !rs.Any(x => x.Contains(r))) rs.Add(r); }
-        dirty.Clear(); if (rs.Count == 0) return rs;
+        dirty.Clear(); told = 0; if (rs.Count == 0) return rs;
         if (rs.Sum(r => (long)r.Width * r.Height) > (long)back.W * back.H) { rs.Clear(); rs.Add(all); }
         var top = bright;
         if (shapes.Count > 0 && target == null)
@@ -667,11 +668,13 @@ class Overlay : Form
     protected override void OnPaint(PaintEventArgs e)
     {
         double t0 = sincePaint.Elapsed.TotalMilliseconds;
-        if (dirty.Count > 0 || parts == null) { ShowChanges(); Compose(); }
+        bool newer = told < dirty.Count || parts == null; var changed = Compose();
         var dc = e.Graphics.GetHdc(); back.CopyTo(dc, e.ClipRectangle); e.Graphics.ReleaseHdc(dc);
+        if (newer) using (var g = CreateGraphics()) { dc = g.GetHdc(); foreach (var r in changed) back.CopyTo(dc, r); g.ReleaseHdc(dc); } // asking Windows for one more paint could go on forever
         if (mode != Mode.Idle) { frames++; if (sincePaint.Elapsed.TotalMilliseconds - t0 > 1000 / 60.0) slowFrames++; }
-        sincePaint.Restart(); late.Stop();
+        sincePaint.Restart(); late.Stop(); Painted++;
     }
+    internal volatile int Painted; // for the speed test
 
     /// For the speed test: paints the changes into another place.
     internal void PaintNow(IntPtr dc) { foreach (var r in Compose()) back.CopyTo(dc, r); }
