@@ -4,7 +4,7 @@ name: macOS and Linux
 on:
   push:
     branches: ['**'] # not for tags: publishing a release makes one, and that run would cancel the release
-    paths: ['desktop/**', 'lang/**', 'src/Lang.cs', 'src/Figures.cs', 'src/News.cs', 'src/WebP.cs', '.github/workflows/desktop.yml']
+    paths: ['desktop/**', 'lang/**', 'src/Lang.cs', 'src/Figures.cs', 'src/Emoji.cs', 'src/News.cs', 'src/WebP.cs', '.github/workflows/desktop.yml']
   release:
     types: [published]
   workflow_dispatch:
@@ -23,13 +23,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
-        with: { dotnet-version: 9.0.x }
+        with: { dotnet-version: 10.0.x }
       - run: bash desktop/package-linux.sh x64
       - run: bash desktop/package-linux.sh arm64
       - name: Install
         run: |
           sudo apt-get update -q
-          sudo apt-get install -yq --no-install-recommends xvfb openbox xdotool xclip imagemagick x11-xserver-utils dbus dbus-x11 python3-dbus python3-gi fonts-dejavu-core fonts-noto-core fonts-noto-cjk tesseract-ocr tesseract-ocr-rus tesseract-ocr-heb ./dist/nitsnap_*_amd64.deb
+          sudo apt-get install -yq --no-install-recommends xvfb openbox xdotool xclip imagemagick x11-xserver-utils dbus dbus-x11 python3-dbus python3-gi fonts-dejavu-core fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji tesseract-ocr tesseract-ocr-rus tesseract-ocr-heb ./dist/nitsnap_*_amd64.deb
       - name: Test
         run: bash desktop/test-linux.sh
       - uses: actions/upload-artifact@v7
@@ -44,7 +44,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
-        with: { dotnet-version: 9.0.x }
+        with: { dotnet-version: 10.0.x }
       - run: bash desktop/package-mac.sh arm64
       - run: bash desktop/package-mac.sh x64
       - name: Test
@@ -62,7 +62,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
-        with: { dotnet-version: 9.0.x }
+        with: { dotnet-version: 10.0.x }
       - run: bash desktop/package-mac.sh x64
       - name: Test
         run: bash desktop/test-mac.sh x64
@@ -83,7 +83,7 @@ jobs:
           for s in linux mac mac-intel; do
             t=tests/$s-test; [ -d $t ] || continue
             find $t -size -100c -delete
-            montage -font /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf -label '%f' $t/[0-9]*.png $(ls $t/clipboard.png $t/ui/text.png $t/ui/overlay-1x.png $t/ui/typing-1x.png $t/ui/picker-1x.png $t/ui/chosen-1x.png $t/ui/changed-light-1x.png $t/ui/figures-1x.png $t/ui/languages/{ar,ja,hi,th}-{editor,about}.png 2>/dev/null) -tile 2x -geometry '1100x620>+8+8' $s.png
+            montage -font /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf -label '%f' $t/[0-9]*.png $(ls $t/clipboard.png $t/ui/text.png $t/ui/overlay-1x.png $t/ui/typing-1x.png $t/ui/picker-1x.png $t/ui/chosen-1x.png $t/ui/changed-light-1x.png $t/ui/figures-1x.png $t/ui/emoji-1x.png $t/ui/screens/{1280x720-200,1080x1920-150,1024x768-100}-E.png $t/ui/languages/{ar,ja,hi,th}-{editor,about}.png 2>/dev/null) -tile 2x -geometry '1100x620>+8+8' $s.png
           done
           ls -l *.png
       - uses: actions/upload-artifact@v7
@@ -104,8 +104,8 @@ jobs:
         with: { pattern: '{linux,mac}', merge-multiple: true, path: files }
       - run: |
           cd files; find . -mindepth 2 -type f -exec mv -t . {} +
-          sha256sum *.deb *.tar.gz *.dmg | tee SHA256SUMS.txt
-          gh release upload "$TAG" *.deb *.tar.gz *.dmg SHA256SUMS.txt --clobber --repo "$GITHUB_REPOSITORY"
+          sha256sum *.deb *.tar.xz *.dmg | tee SHA256SUMS.txt
+          gh release upload "$TAG" *.deb *.tar.xz *.dmg SHA256SUMS.txt --clobber --repo "$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}

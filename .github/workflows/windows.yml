@@ -4,7 +4,7 @@ name: Windows
 on:
   push:
     branches: ['**'] # not for tags: publishing a release makes one, and that run would cancel the release
-    paths: ['src/**', 'lang/**', 'setup/**', 'ocr/**', 'assets/**', 'build.ps1', '.github/workflows/windows.yml']
+    paths: ['src/**', 'lang/**', 'setup/**', 'ocr/**', 'assets/**', 'uninstall/**', 'build.ps1', '.github/workflows/windows.yml']
   release:
     types: [published]
   workflow_dispatch:
@@ -25,16 +25,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
-        with: { dotnet-version: 9.0.x }
+        with: { dotnet-version: 10.0.x }
       - name: Keep the built Tesseract between runs
         uses: actions/cache@v5
         with: { path: ocr/work/lib, key: "tesseract-${{ hashFiles('ocr/build.ps1') }}" }
-      - run: ./build.ps1
+      - run: ./build.ps1 -Tests
 
       - name: Test the program
         run: |
           mkdir results | Out-Null
-          $p = Start-Process out\NitSnap.exe '--uitest', results -PassThru
+          $p = Start-Process test\NitSnap.exe '--uitest', results -PassThru
           if (-not $p.WaitForExit(300000)) { $p.Kill(); 'FAIL it did not finish' }
           Get-Content results\report.txt -Encoding utf8
           if ($p.ExitCode) { throw 'the test failed' }
@@ -43,7 +43,7 @@ jobs:
       - name: Measure the speed
         run: |
           foreach ($mode in 'full', 'light') {
-            $p = Start-Process out\NitSnap.exe '--bench', "results\$mode", $mode -PassThru
+            $p = Start-Process test\NitSnap.exe '--bench', "results\$mode", $mode -PassThru
             if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'the speed test did not finish' }
             "== $mode"; Get-Content "results\$mode\bench.txt"
           }
@@ -56,6 +56,7 @@ jobs:
           mkdir $dir -Force | Out-Null; Set-Content "$dir\NitSnap.Ocr.exe" 'a file of the older version'
           Setup "$PWD\dist\NitSnapSetup.exe"
           Get-ChildItem $dir -Recurse -File | ForEach-Object { "     $($_.Length) $($_.FullName.Substring($dir.Length))" }
+          Assert 'the files are not damaged' (@('NitSnap.exe', 'tesseract.exe', 'tessdata\eng.traineddata', 'tessdata\rus.traineddata', 'tessdata\heb.traineddata' | Where-Object { (Get-FileHash "$dir\$_").Hash -ne (Get-FileHash "out\$_").Hash }).Count -eq 0)
           Assert 'all files are there' ((Get-ChildItem $dir -Recurse -File).Count -eq 9)
           Assert 'the old text reader is gone' (-not (Test-Path "$dir\NitSnap.Ocr.exe"))
           Assert 'it runs' ([bool](Get-Process NitSnap -ErrorAction Ignore))
@@ -102,7 +103,7 @@ jobs:
         with: { name: windows-test, path: t }
       - run: |
           sudo apt-get install -yq --no-install-recommends imagemagick fonts-dejavu-core
-          montage -font /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf -label '%f' t/*.png t/full/bench-1920.png t/light/bench-1920.png -tile 2x -geometry '1100x620>+8+8' windows.png
+          montage -font /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf -label '%f' t/*.png t/full/bench-1920.png t/light/bench-1920.png t/screens/*.png -tile 2x -geometry '1100x620>+8+8' windows.png
           montage -font /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf -label '%f' $(for l in de ar ja hi th; do ls t/languages/$l-settings.png t/languages/$l-hint.png t/setup/$l-setup.png; done) -tile 3x -geometry '640x760>+8+8' windows-languages.png
       - uses: actions/upload-artifact@v7
         with: { path: windows.png, archive: false }
