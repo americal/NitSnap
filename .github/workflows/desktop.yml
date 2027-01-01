@@ -4,7 +4,7 @@ name: macOS and Linux
 on:
   push:
     branches: ['**'] # not for tags: publishing a release makes one, and that run would cancel the release
-    paths: ['desktop/**', 'lang/**', 'src/Lang.cs', 'src/Figures.cs', 'src/Emoji.cs', 'src/News.cs', 'src/Accents.cs', 'src/Qr.cs', 'src/QrTest.cs', 'src/WebP.cs', '.github/workflows/desktop.yml']
+    paths: ['desktop/**', 'lang/**', 'src/Lang.cs', 'src/Figures.cs', 'src/Emoji.cs', 'src/News.cs', 'src/Accents.cs', 'src/Keymap.cs', 'src/Qr.cs', 'src/QrTest.cs', 'src/WebP.cs', '.github/workflows/desktop.yml']
   release:
     types: [published]
   workflow_dispatch:
