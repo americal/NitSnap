@@ -173,3 +173,4 @@
 173 Hvězda
 174 Elipsa, trojúhelník, hvězda a další tvary vedle obdélníku
 175 Nejprve zavřete připnuté snímky a ostatní okna NitSnap.
+176 Zobrazit kurzor myši na snímcích

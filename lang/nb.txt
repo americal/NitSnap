@@ -173,3 +173,4 @@
 173 Stjerne
 174 Ellipse, trekant, stjerne og andre former ved siden av rektangelet
 175 Lukk først de festede skjermbildene og andre NitSnap-vinduer.
+176 Vis musepekeren på skjermbilder

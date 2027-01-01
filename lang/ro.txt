@@ -173,3 +173,4 @@
 173 Stea
 174 Elipsă, triunghi, stea și alte forme lângă dreptunghi
 175 Închideți mai întâi capturile fixate și celelalte ferestre NitSnap.
+176 Afișează cursorul mouse-ului în capturi

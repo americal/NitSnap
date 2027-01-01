@@ -173,3 +173,4 @@
 173 Ster
 174 Ellips, driehoek, ster en andere vormen naast de rechthoek
 175 Sluit eerst de vastgezette schermafbeeldingen en andere NitSnap-vensters.
+176 Muisaanwijzer tonen op schermafbeeldingen

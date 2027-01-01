@@ -173,3 +173,4 @@
 173 Estrella
 174 Elipse, triángulo, estrella y otras formas junto al rectángulo
 175 Cierre primero las capturas fijadas y las demás ventanas de NitSnap.
+176 Mostrar el cursor del ratón en las capturas

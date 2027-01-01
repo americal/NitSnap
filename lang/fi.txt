@@ -173,3 +173,4 @@
 173 Tähti
 174 Ellipsi, kolmio, tähti ja muita muotoja suorakulmion rinnalla
 175 Sulje ensin kiinnitetyt kuvakaappaukset ja muut NitSnapin ikkunat.
+176 Näytä hiiren osoitin kuvakaappauksissa

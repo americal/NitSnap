@@ -173,3 +173,4 @@
 173 Stella
 174 Ellisse, triangolo, stella e altre forme accanto al rettangolo
 175 Chiudi prima gli screenshot fissati e le altre finestre di NitSnap.
+176 Mostra il cursore del mouse nelle schermate

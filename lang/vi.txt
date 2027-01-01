@@ -173,3 +173,4 @@
 173 Ngôi sao
 174 Hình elip, tam giác, ngôi sao và các hình khác bên cạnh hình chữ nhật
 175 Trước tiên hãy đóng các ảnh chụp đã ghim và các cửa sổ NitSnap khác.
+176 Hiện con trỏ chuột trong ảnh chụp

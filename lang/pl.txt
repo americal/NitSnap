@@ -173,3 +173,4 @@
 173 Gwiazda
 174 Elipsa, trójkąt, gwiazda i inne kształty obok prostokąta
 175 Najpierw zamknij przypięte zrzuty i inne okna NitSnap.
+176 Pokazuj kursor myszy na zrzutach ekranu

@@ -173,3 +173,4 @@
 173 Étoile
 174 Ellipse, triangle, étoile et d'autres formes à côté du rectangle
 175 Fermez d’abord les captures épinglées et les autres fenêtres de NitSnap.
+176 Afficher le curseur de la souris sur les captures

@@ -173,3 +173,4 @@
 173 Bintang
 174 Elips, segitiga, bintang dan bentuk lain di samping persegi panjang
 175 Tutup dulu tangkapan layar yang disematkan dan jendela NitSnap lainnya.
+176 Tampilkan kursor mouse di tangkapan layar

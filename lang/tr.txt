@@ -173,3 +173,4 @@
 173 Yıldız
 174 Dikdörtgenin yanında elips, üçgen, yıldız ve başka şekiller
 175 Önce sabitlenen ekran görüntülerini ve diğer NitSnap pencerelerini kapatın.
+176 Ekran görüntülerinde fare imlecini göster

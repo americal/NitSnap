@@ -173,3 +173,4 @@
 173 Csillag
 174 Ellipszis, háromszög, csillag és más alakzatok a téglalap mellett
 175 Először zárja be a rögzített képernyőképeket és a NitSnap többi ablakát.
+176 Az egérmutató látszódjon a képernyőképeken

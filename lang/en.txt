@@ -173,3 +173,4 @@
 173 Star
 174 Ellipse, triangle, star and other shapes next to the rectangle
 175 First close the pinned screenshots and other NitSnap windows.
+176 Show the mouse cursor in screenshots

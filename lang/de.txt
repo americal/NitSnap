@@ -173,3 +173,4 @@
 173 Stern
 174 Ellipse, Dreieck, Stern und weitere Formen neben dem Rechteck
 175 Schließen Sie zuerst die angehefteten Screenshots und andere NitSnap-Fenster.
+176 Mauszeiger auf Screenshots zeigen

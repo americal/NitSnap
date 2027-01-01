@@ -173,3 +173,4 @@
 173 Stjärna
 174 Ellips, triangel, stjärna och andra former vid sidan av rektangeln
 175 Stäng först de fästa skärmbilderna och andra NitSnap-fönster.
+176 Visa muspekaren på skärmbilder

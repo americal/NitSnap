@@ -173,3 +173,4 @@
 173 Bintang
 174 Elips, segi tiga, bintang dan bentuk lain di sebelah segi empat tepat
 175 Tutup dahulu tangkapan skrin yang disematkan dan tetingkap NitSnap yang lain.
+176 Tunjukkan kursor tetikus dalam tangkapan skrin
