@@ -24,6 +24,8 @@ static class L
     static Dictionary<string, string> words = new();
     /// Texts that were asked for and have no translation, for the test.
     public static readonly HashSet<string> Missing = new();
+    /// All translations of the current language, for the test.
+    public static IEnumerable<string> Texts => words.Values;
 
     /// "auto" is the language of the system, or English if there is no translation.
     public static void Use(string setting)
