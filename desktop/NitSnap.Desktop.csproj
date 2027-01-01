@@ -3,10 +3,10 @@
   <!-- NitSnap for macOS and Linux. The Windows version is in ..\src. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net9.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>NitSnap</AssemblyName>
     <RootNamespace>NitSnap</RootNamespace>
-    <Version>1.4.0</Version>
+    <Version>1.4.1</Version>
     <Product>NitSnap</Product>
     <Company>Michael Shapar</Company>
     <Authors>Michael Shapar</Authors>
@@ -31,6 +31,7 @@
     <EmbeddedResource Include="obj\lang.zip" LogicalName="lang.zip" />
     <Compile Include="..\src\Lang.cs" />
     <Compile Include="..\src\Figures.cs" />
+    <Compile Include="..\src\Emoji.cs" />
     <Compile Include="..\src\News.cs" />
     <!-- Not used here: the self-test checks the files of the Windows version with an independent reader. -->
     <Compile Include="..\src\WebP.cs" />

@@ -315,10 +315,11 @@ class App : Application
             if (OperatingSystem.IsMacOS() && !Mac.Allowed) { AskMac(); return; }
             var shot = all ? await Capture.TakeAll(root.Screens) : await Capture.Take(root.Screens); var png = await Task.Run(() => Output.Png(shot.Image));
             Log($"{(all ? "all monitors" : "monitor")} {shot.Image.Width}x{shot.Image.Height}");
-            await Output.Copy(root, png); var file = await Task.Run(() => Output.Finish(shot.Image, png)); Saved(file, shot, true);
+            await Output.Copy(root, png); var file = await Task.Run(() => Output.Finish(shot.Image, png)); Saved(file, shot, true); bool saving = false;
             var text = L.Ltr($"{shot.Image.Width} × {shot.Image.Height}") + "\n" + (file != null ? L.T("Click to show the file", "Нажмите, чтобы показать файл") : L.T("Click to save to a file", "Нажмите, чтобы сохранить"));
             toast = new Toast(shot.Image, all ? L.T("All monitors are copied", "Все экраны скопированы") : L.T("The monitor is copied", "Экран скопирован"), text,
-                async () => { if (file != null) { Output.Show(file); return; } var w = new FolderWindow(); w.Show(); try { await Output.SaveAs(w, shot.Image); } catch (Exception ex) { Log("save: " + ex); } w.Close(); }, root.Screens, shot.Area, 4.5);
+                async () => { if (file != null) { Output.Show(file); return; } saving = true; var w = new FolderWindow(); w.Show(); try { await Output.SaveAs(w, shot.Image); } catch (Exception ex) { Log("save: " + ex); } w.Close(); shot.Image.Dispose(); }, root.Screens, shot.Area, 4.5);
+            toast.Closed += (_, _) => Dispatcher.UIThread.Post(() => { if (!saving) shot.Image.Dispose(); }); // a click closes the note first and saves then
             toast.Show();
         }
         catch (Exception ex)
@@ -342,8 +343,12 @@ class App : Application
             Log($"screenshot {shot.Image.Width}x{shot.Image.Height}, {t.ElapsedMilliseconds} ms");
             var w = new OverlayWindow(shot);
             await w.Run();
-            if (w.PinImage != null) new PinWindow(w.PinImage, w.PinAt, shot.Scale).Show();
-            if (w.Done is { } done) Saved(await Task.Run(() => Output.Finish(done.Image, done.Png)), shot, false);
+            if (w.Pin) new PinWindow(w.Done.Copy(), w.PinAt, shot.Scale).Show(); // it can be closed while the file is still being written
+            if (w.Done is { } done) using (done)
+            {
+                var png = await Task.Run(() => Output.Png(done)); Exception failed = null; if (w.Copy) try { await Output.Copy(root, png); } catch (Exception ex) { failed = ex; }
+                Saved(await Task.Run(() => Output.Finish(done, png)), shot, false); if (failed != null) throw failed; // the file is there in any case
+            }
             if (w.OpenHistory) ShowHistory();
             if (w.OcrText != null) new TextWindow(w.OcrText).Show();
             if (w.Slow && Settings.LightMode == "auto" && (DateTime.UtcNow - Settings.LightOffered).TotalDays >= 14) // asked rarely, and never after a choice in the menu
@@ -405,16 +410,20 @@ static class Output
         File.WriteAllBytes(file, format == "png" ? png : Pack(b, format)); return file;
     }
     /// Shows the file in Finder, or opens its folder.
-    public static void Show(string file) { try { if (OperatingSystem.IsMacOS()) Sh.Run("/usr/bin/open", 5000, "-R", file); else Sh.Run(Sh.Find("xdg-open") ?? "xdg-open", 5000, Path.GetDirectoryName(file)); } catch (Exception ex) { App.Log("open: " + ex.Message); } }
+    public static void Show(string file) { try { if (OperatingSystem.IsMacOS()) Sh.Start("/usr/bin/open", "-R", file); else Sh.Start(Sh.Find("xdg-open") ?? "xdg-open", Path.GetDirectoryName(file)); } catch (Exception ex) { App.Log("open: " + ex.Message); } }
 
-    public static byte[] Png(SKBitmap b) { using var i = SKImage.FromBitmap(b); using var d = i.Encode(SKEncodedImageFormat.Png, 100); return d.ToArray(); }
+    /// One filter and light compression: four times faster than the usual settings, and the files are less than twice as big.
+    public static byte[] Png(SKBitmap b) { using var p = b.PeekPixels(); using var d = p.Encode(new SKPngEncoderOptions(SKPngEncoderFilterFlags.Sub, 3)); return d.ToArray(); }
+    /// The same picture for Avalonia.
+    public static Bitmap View(SKBitmap b) => new(Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Premul, b.GetPixels(), new PixelSize(b.Width, b.Height), new Vector(96, 96), b.RowBytes);
 
-    public static Task Copy(TopLevel w, SKBitmap b) => Copy(w, Png(b));
+    public static async Task Copy(TopLevel w, SKBitmap b) => await Copy(w, await Task.Run(() => Png(b)));
     public static async Task Copy(TopLevel w, byte[] png)
     {
         if (OperatingSystem.IsLinux()) { X11Clipboard.SetPng(png); return; }
         var data = new DataTransfer(); var item = new DataTransferItem();
-        item.SetBitmap(new Bitmap(new MemoryStream(png))); data.Add(item);
+        if (OperatingSystem.IsMacOS()) item.Set(DataFormat.CreateBytesPlatformFormat("public.png"), png); else item.SetBitmap(new Bitmap(new MemoryStream(png))); // the file as it is, packing it again would take time
+        data.Add(item);
         await w.Clipboard.SetDataAsync(data);
     }
     public static Task CopyText(TopLevel w, string s)

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds NitSnap.app and a disk image into dist/. Runs on a Mac with Xcode tools and the .NET SDK 9.
+# Builds NitSnap.app and a disk image into dist/. Runs on a Mac with Xcode tools and the .NET SDK 10.
 #   bash desktop/package-mac.sh arm64|x64
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -44,11 +44,13 @@ EOF
 chmod 755 "$app/Contents/MacOS/NitSnap"
 codesign --force --deep --sign - "$app"   # no paid certificate: macOS asks the user to allow the first start
 codesign --verify --deep --strict "$app"
+# LSMinimumSystemVersion promises macOS 13: no part may ask for a newer one.
+for f in "$app"/Contents/MacOS/*; do min=$(vtool -show-build "$f" | awk '/minos|version/{print $2; exit}'); echo "$(basename "$f") needs macOS $min"; [ "${min%%.*}" -le 13 ] || { echo "too new" >&2; exit 1; }; done
 
 mkdir "$work/dmg"; cp -R "$app" "$work/dmg/"; ln -s /Applications "$work/dmg/Applications"
 # The system sometimes still holds the new files ("Resource busy"), so try a few times.
 for try in 1 2 3 4 5; do
-  hdiutil create -volname NitSnap -srcfolder "$work/dmg" -ov -format UDZO "$out/NitSnap-$version-mac-$name.dmg" && break
+  hdiutil create -volname NitSnap -srcfolder "$work/dmg" -ov -format ULMO "$out/NitSnap-$version-mac-$name.dmg" && break
   [ "$try" = 5 ] && exit 1
   sleep $((try * 5))
 done

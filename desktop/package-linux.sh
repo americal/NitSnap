@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the Linux packages into dist/. Needs the .NET SDK 9 and dpkg-deb.
+# Builds the Linux packages into dist/. Needs the .NET SDK 10 and dpkg-deb.
 #   bash desktop/package-linux.sh x64|arm64
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -55,7 +55,7 @@ Section: utils
 Priority: optional
 Installed-Size: $(du -sk "$root/opt" | cut -f1)
 Depends: libc6, libgcc-s1, libstdc++6, libx11-6, libice6, libsm6, libxrandr2, libxi6, libxcursor1, libxext6, libfontconfig1
-Recommends: tesseract-ocr, xdg-desktop-portal
+Recommends: tesseract-ocr, xdg-desktop-portal, fonts-noto-color-emoji
 Suggests: tesseract-ocr-rus
 Homepage: https://github.com/americal/NitSnap
 Description: Screenshots with drawing, blur, pinning and history
@@ -83,5 +83,5 @@ sed "s|Exec=nitsnap|Exec=\"$app/NitSnap\"|" nitsnap.desktop > "$data/application
 echo "NitSnap is installed. Find it in the applications menu, or run: $app/NitSnap"
 EOF
 chmod 755 "$tar/install.sh"
-tar -C "$work" --owner=0 --group=0 -czf "$out/NitSnap-$version-linux-$arch.tar.gz" "$(basename "$tar")"
+XZ_OPT=-9 tar -C "$work" --owner=0 --group=0 -cJf "$out/NitSnap-$version-linux-$arch.tar.xz" "$(basename "$tar")"
 ls -l "$out"

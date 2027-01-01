@@ -30,12 +30,16 @@ static class Sh
     {
         var i = new ProcessStartInfo(file) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = input != null };
         foreach (var a in args) i.ArgumentList.Add(a);
-        using var p = Process.Start(i);
+        using var p = Process.Start(i); var time = Stopwatch.StartNew();
         var o = p.StandardOutput.ReadToEndAsync(); var e = p.StandardError.ReadToEndAsync();
         if (input != null) Task.Run(() => { try { using var s = p.StandardInput.BaseStream; s.Write(input); } catch (IOException) { } }); // it may stop reading early
         if (!p.WaitForExit(ms)) { try { p.Kill(true); } catch { } throw new TimeoutException(Path.GetFileName(file) + " did not answer"); }
-        return (p.ExitCode, o.Result, e.Result);
+        // A child of the tool can live on and keep the output open: what has come by then is enough to go on.
+        try { Task.WaitAll(new Task[] { o, e }, Math.Max(500, ms - (int)time.ElapsedMilliseconds)); } catch (AggregateException) { }
+        string Got(Task<string> t) => t.IsCompletedSuccessfully ? t.Result : ""; return (p.ExitCode, Got(o), Got(e));
     }
+    /// Starts a program and does not wait for it: a file manager can stay open for hours.
+    public static void Start(string file, params string[] args) { var i = new ProcessStartInfo(file) { UseShellExecute = false }; foreach (var a in args) i.ArgumentList.Add(a); using var p = Process.Start(i); }
     public static string Find(string tool) =>
         (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator).Where(d => d != "").Select(d => Path.Combine(d, tool)).FirstOrDefault(File.Exists);
 }
@@ -64,6 +68,7 @@ class Settings
     public int Thickness { get; set; } = 3;
     /// What the rectangle tool draws.
     public string Figure { get; set; } = "";
+    public string Emoji { get; set; } = "";
     /// Look for a newer version once a day.
     public bool AutoUpdate { get; set; } = true;
     public DateTime UpdateChecked { get; set; }
@@ -91,7 +96,7 @@ class Settings
     }
 }
 
-enum Tool { None, Pencil, Line, Arrow, Rect, Marker, Text, Step, Blur, Eraser, Picker }
+enum Tool { None, Pencil, Line, Arrow, Rect, Marker, Text, Step, Blur, Eraser, Picker, Emoji }
 
 /// A drawn object. It never changes once it is in the list, so the undo history keeps lists only.
 class Shape
@@ -99,25 +104,27 @@ class Shape
     public Tool Tool; public SKColor Color; public float Width;
     public float K = 1;               // screen scale: 2 on a Retina display
     public List<SKPointI> P = new();
-    public string Text = "";
+    public string Text = "";          // the text or the emoji
     public Figure Kind;               // of the rectangle tool
     public int Number;                // step number
     public SKBitmap Patch;            // the ready text
-    public SKImage Blurred;           // the whole screenshot, blurred: a blur shows a part of it
+    public Blurs Blurred;             // the whole screenshot, blurred: a blur shows a part of it
     string patchKey;
 
     float Stroke => (Tool == Tool.Marker ? Width * 4 + 8 : Width) * K;
-    float StepR => (11 + Width * 1.5f) * K;
+    /// Step numbers and emoji stand around one point.
+    public bool IsSpot => Tool is Tool.Step or Tool.Emoji;
+    (float From, float Each) Spot => Tool == Tool.Emoji ? (12, 4) : (11, 1.5f);
+    float Radius => (Spot.From + Width * Spot.Each) * K;
     float FontSize => (12 + Width * 3) * K;
 
     public static SKRectI Norm(SKPointI a, SKPointI b) => new(Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Max(a.X, b.X), Math.Max(a.Y, b.Y));
 
     /// The whole screenshot blurred beyond reading. Large averaged cells, then the neighbors are mixed up and get random noise:
     /// comparing the cells with rendered letters, the usual way to undo a mosaic, finds nothing to compare.
-    /// Made once, so moving the blur over the picture costs nothing.
-    public static unsafe SKImage Blur(SKBitmap shot, float k)
+    public static unsafe SKImage Blur(SKBitmap shot, int cell)
     {
-        int cell = (int)(16 * k), W = shot.Width, H = shot.Height, w = (W + cell - 1) / cell, h = (H + cell - 1) / cell, row = shot.RowBytes;
+        int W = shot.Width, H = shot.Height, w = (W + cell - 1) / cell, h = (H + cell - 1) / cell, row = shot.RowBytes;
         var avg = new int[w * h * 3]; var px = (byte*)shot.GetPixels();
         Parallel.For(0, h, y =>
         {
@@ -159,7 +166,7 @@ class Shape
         get
         {
             if (Tool == Tool.Text) return SKRectI.Ceiling(Box);
-            int q = Tool == Tool.Step ? (int)StepR : 0; return new(P.Min(p => p.X) - q, P.Min(p => p.Y) - q, P.Max(p => p.X) + q, P.Max(p => p.Y) + q);
+            int q = IsSpot ? (int)Radius : 0; return new(P.Min(p => p.X) - q, P.Min(p => p.Y) - q, P.Max(p => p.X) + q, P.Max(p => p.Y) + q);
         }
     }
     /// How far the frame on the screen stands from the object.
@@ -173,7 +180,7 @@ class Shape
         if (IsLine) { var p = new SKPointI(from.P[id].X + dx, from.P[id].Y + dy); P[id] = even ? Editor.Snap(P[1 - id], p, Tool) : p; return; }
         bool left = id is 0 or 6 or 7, right = id is 2 or 3 or 4, top = id is 0 or 1 or 2, low = id is 4 or 5 or 6; var b = from.Frame;
         double w = b.Width, h = b.Height, ax = left ? -dx : right ? dx : 0, ay = top ? -dy : low ? dy : 0, both = 1 + (ax * w + ay * h) / Math.Max(1, w * w + h * h);
-        if (Tool == Tool.Step) { Width = (float)((Math.Clamp(from.StepR / K * (1 + (both - 1) * 2), 8, 200) - 11) / 1.5); return; } // the center stays
+        if (IsSpot) { Width = (float)((Math.Clamp(from.Radius / K * (1 + (both - 1) * 2), 8, Tool == Tool.Emoji ? 300 : 200) - Spot.From) / Spot.Each); return; } // the center stays
         if (Tool == Tool.Text)
         {
             Width = (float)((Math.Clamp((12 + from.Width * 3) * both, 10, 400) - 12) / 3); MakeText(Text);
@@ -190,7 +197,7 @@ class Shape
     {
         if (Tool == Tool.Text) return SKRect.Inflate(Box, r, r).Contains(p.X, p.Y);
         if (Tool == Tool.Blur) return Norm(P[0], P[^1]).Contains(p.X, p.Y);
-        if (Tool == Tool.Step) return Dist(p, P[0], P[0]) <= r + StepR;
+        if (IsSpot) return Dist(p, P[0], P[0]) <= r + Radius;
         float lim = r + Stroke / 2;
         if (Tool == Tool.Rect)
         {
@@ -243,21 +250,36 @@ class Shape
                 break;
             case Tool.Blur:
                 var box = Norm(P[0], P[^1]);
-                if (Blurred != null) { var part = SKRect.Create(box.Left, box.Top, box.Width, box.Height); g.DrawImage(Blurred, part, part); }
+                if (Blurred != null && box.Width > 0 && box.Height > 0) { var part = SKRect.Create(box.Left, box.Top, box.Width, box.Height); g.DrawImage(Blurred.For(box), part, part); }
                 if (faded) { using var veil = new SKPaint { Color = SKColors.White.WithAlpha(120) }; g.DrawRect(box, veil); }
                 break;
             case Tool.Step:
-                g.DrawCircle(a, StepR, fill);
-                using (var rim = new SKPaint { Color = SKColors.White.WithAlpha(alpha), IsAntialias = true, IsStroke = true, StrokeWidth = 2 * K }) g.DrawCircle(a, StepR, rim);
+                float q = Radius; g.DrawCircle(a, q, fill);
+                using (var rim = new SKPaint { Color = SKColors.White.WithAlpha(alpha), IsAntialias = true, IsStroke = true, StrokeWidth = 2 * K }) g.DrawCircle(a, q, rim);
                 bool light = 0.3 * Color.Red + 0.59 * Color.Green + 0.11 * Color.Blue > 170;
-                Ui.Text(g, Number.ToString(), new SKRect(a.X - StepR, a.Y - StepR, a.X + StepR, a.Y + StepR), StepR * (Number > 9 ? 0.95f : 1.2f), (light ? SKColors.Black : SKColors.White).WithAlpha(alpha), true);
+                Ui.Text(g, Number.ToString(), new SKRect(a.X - q, a.Y - q, a.X + q, a.Y + q), q * (Number > 9 ? 0.95f : 1.2f), (light ? SKColors.Black : SKColors.White).WithAlpha(alpha), true);
                 break;
+            case Tool.Emoji: int e = (int)Radius; ColorText.Draw(g, Text, P[0].X - e, P[0].Y - e, 2 * e, faded ? (byte)90 : (byte)255); break;
             case Tool.Text:
                 if (Patch == null) break;
                 using (var tp = new SKPaint { Color = SKColors.White.WithAlpha(alpha) }) g.DrawBitmap(Patch, P[0].X, P[0].Y, tp);
                 break;
         }
     }
+}
+
+/// The blurred copies of a screenshot. Small cells would leave very large letters readable, so a bigger area gets bigger cells.
+/// Each copy is made once, so moving the blur over the picture costs nothing.
+class Blurs
+{
+    readonly SKBitmap from; readonly int cell; readonly Task<SKImage>[] made = new Task<SKImage>[5];
+    public Blurs(SKBitmap from, float k) { this.from = from; cell = Math.Max(1, (int)(16 * k)); }
+    /// Every next level has cells twice as big. Letters cannot be higher than the shorter side of the area.
+    public static int Level(SKRectI area, int cell) { int n = 0; while (n < 4 && (cell << n) * 5 < Math.Min(area.Width, area.Height)) n++; return n; }
+    /// Starts in the background.
+    public Task<SKImage> Make(int level) => made[level] ??= Task.Run(() => Shape.Blur(from, cell << level));
+    public SKImage For(SKRectI area) { int n = Level(area, cell); Make(Math.Min(4, n + 1)); return Make(n).Result; } // the next one in advance: the area may be growing
+    public IEnumerable<Task<SKImage>> Made => made.Where(t => t != null);
 }
 
 /// Labels of the interface. Text typed by the user goes through TextPainter instead.

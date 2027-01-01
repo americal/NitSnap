@@ -143,11 +143,11 @@ class OverlayWindow : Window
 {
     readonly Shot shot; readonly Editor ed; readonly TaskCompletionSource closed = new();
     /// What to do after the window closes.
-    public SKBitmap PinImage; public SKPoint PinAt; public string OcrText; public bool OpenHistory, Slow; public (SKBitmap Image, byte[] Png)? Done;
+    public SKBitmap Done; public bool Copy, Pin; public SKPoint PinAt; public string OcrText; public bool OpenHistory, Slow;
 
     public OverlayWindow(Shot s)
     {
-        shot = s; ed = new Editor(s.Image, s.Scale, new SKColor(App.Settings.Color), App.Settings.Thickness, Figures.Parse(App.Settings.Figure)) { Light = App.Settings.LightMode == "on" };
+        shot = s; ed = new Editor(s.Image, s.Scale, new SKColor(App.Settings.Color), App.Settings.Thickness, Figures.Parse(App.Settings.Figure), App.Settings.Emoji) { Light = App.Settings.LightMode == "on" };
         Title = "NitSnap"; SystemDecorations = SystemDecorations.None; ShowInTaskbar = false; Topmost = true; CanResize = false; Background = Brushes.Black;
         var view = new Surface(ed); Content = view;
         ed.Closing = Close; ed.HistoryWanted = () => { OpenHistory = true; Close(); };
@@ -168,7 +168,7 @@ class OverlayWindow : Window
         Closed += (_, _) =>
         {
             Frames.Stop(); Slow = view.Slow; App.Log(view.Report);
-            ed.Stop(); App.Settings.Color = (uint)ed.Own.Color; App.Settings.Thickness = ed.Own.Thickness; App.Settings.Figure = ed.Own.Kind.ToString(); App.Settings.Save(); closed.TrySetResult();
+            ed.Free(); App.Settings.Color = (uint)ed.Own.Color; App.Settings.Thickness = ed.Own.Thickness; App.Settings.Figure = ed.Own.Kind.ToString(); App.Settings.Emoji = ed.Own.Emoji; App.Settings.Save(); closed.TrySetResult();
         };
     }
     IntPtr NsWindow => (TryGetPlatformHandle() as IMacOSTopLevelPlatformHandle)?.NSWindow ?? IntPtr.Zero;
@@ -178,16 +178,18 @@ class OverlayWindow : Window
 
     async Task Act(string a)
     {
-        var b = ed.Render();
+        if (a is "copy" or "pin") // the window goes away at once, the copying follows
+        {
+            PinAt = new(shot.Area.Left + ed.SelectionAt.X / Unit, shot.Area.Top + ed.SelectionAt.Y / Unit); Done = ed.Render(); Copy = a == "copy"; Pin = !Copy; Close(); return;
+        }
+        using var b = ed.Render();
         switch (a)
         {
-            case "copy": var png = Output.Png(b); await Output.Copy(this, png); Done = (b, png); Close(); break;
-            case "pin": PinImage = b; PinAt = new(shot.Area.Left + ed.SelectionAt.X / Unit, shot.Area.Top + ed.SelectionAt.Y / Unit); Done = (b, Output.Png(b)); Close(); break;
             case "save":
                 ed.Busy = true; Topmost = false; if (OperatingSystem.IsMacOS()) Mac.Level(NsWindow, 0);
                 bool ok = await Output.SaveAs(this, b);
                 ed.Busy = false;
-                if (ok) { Output.Remember(b); Close(); }
+                if (ok) { Close(); await Task.Run(() => Output.Remember(b)); }
                 else { Topmost = true; if (OperatingSystem.IsMacOS()) Mac.Level(NsWindow, 1000); Activate(); }
                 break;
             case "ocr":
@@ -267,7 +269,7 @@ class Toast : Window
         if (img != null)
         {
             float k = Math.Min(224f / img.Width, 144f / img.Height); using var small = Capture.New(Math.Max(1, (int)(img.Width * k)), Math.Max(1, (int)(img.Height * k))); img.ScalePixels(small, SKFilterQuality.High);
-            var view = new Image { Source = new Bitmap(new MemoryStream(Output.Png(small))), Width = 112, Height = 72, Margin = new Thickness(12, 0, 0, 0) }; DockPanel.SetDock(view, Dock.Left); row.Children.Add(view);
+            var view = new Image { Source = Output.View(small), Width = 112, Height = 72, Margin = new Thickness(12, 0, 0, 0) }; DockPanel.SetDock(view, Dock.Left); row.Children.Add(view);
         }
         row.Children.Add(lines); Content = new Border { BorderBrush = Dialog.Of(Look.Card), BorderThickness = new Thickness(1), Child = row };
         var s = screens.All.FirstOrDefault(x => x.Bounds.Contains(new PixelPoint((int)area.Left + 1, (int)area.Top + 1))) ?? screens.Primary ?? screens.All[0]; double u = OperatingSystem.IsMacOS() ? 1 : s.Scaling;
@@ -352,7 +354,7 @@ class HistoryWindow : Dialog
         this.pin = pin; Title = L.T("Recent screenshots", "Последние снимки"); Width = 790; Height = 520;
         DockPanel.SetDock(note, Dock.Top);
         Content = new DockPanel { Margin = new Thickness(16), Children = { note, Bar(Btn(L.T("Close", "Закрыть"), false, Close), Btn(L.T("Clear history", "Очистить историю"), false, Clear)), new ScrollViewer { Content = list } } };
-        Reload();
+        Reload(); Closed += (_, _) => Forget();
     }
     bool sure;
     void Clear()
@@ -363,28 +365,37 @@ class HistoryWindow : Dialog
     }
     void Reload()
     {
-        sure = false; list.Children.Clear(); var files = Output.History();
+        sure = false; Forget(); var files = Output.History();
         note.Text = files.Length == 0 ? L.T("Your recent screenshots will appear here.", "Здесь появятся последние снимки.") : L.T("Click a screenshot to copy it. The last {0} are kept.", "Щёлкните снимок, чтобы скопировать его. Хранятся последние {0}.", Output.Keep);
         foreach (var f in files)
         {
             Bitmap thumb; PixelSize size;
-            try { using var c = SKCodec.Create(f); size = new(c.Info.Width, c.Info.Height); using var s = File.OpenRead(f); thumb = Bitmap.DecodeToWidth(s, Math.Min(440, Math.Max(1, size.Width))); } catch { continue; }
+            try { using var c = SKCodec.Create(f); size = new(c.Info.Width, c.Info.Height); using var s = File.OpenRead(f); thumb = Bitmap.DecodeToWidth(s, Math.Min(440, Math.Max(1, size.Width))); thumbs.Add(thumb); } catch { continue; }
             var name = Path.GetFileName(f);
             var b = new Button
             {
                 Background = Card, Width = 232, Height = 176, Margin = new Thickness(4), Padding = new Thickness(8), CornerRadius = new CornerRadius(8), HorizontalContentAlignment = HorizontalAlignment.Center,
                 Content = new StackPanel { Spacing = 8, Children = { new Image { Source = thumb, Height = 126, Width = 214, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly }, new TextBlock { Text = $"{name[8..10]}.{name[5..7]} {name[11..13]}:{name[14..16]}   {size.Width} × {size.Height}", FlowDirection = FlowDirection.LeftToRight, Foreground = Muted, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center } } }
             };
-            b.Click += async (_, _) => { using var p = Read(f); await Output.Copy(this, p); Close(); };
+            b.Click += (_, _) => With(async () => { await Output.Copy(this, await File.ReadAllBytesAsync(f)); Close(); });
             MenuItem I(string t, Action a) { var i = new MenuItem { Header = t }; i.Click += (_, _) => a(); return i; }
             b.ContextMenu = new ContextMenu { ItemsSource = new[] {
-                I(L.T("Pin to screen", "Закрепить на экране"), () => { pin(Read(f)); Close(); }),
-                I(L.T("Save to file", "Сохранить в файл"), async () => { using var p = Read(f); await Output.SaveAs(this, p); }),
-                I(L.T("Delete from history", "Удалить из истории"), () => { File.Delete(f); Reload(); }) } };
+                I(L.T("Pin to screen", "Закрепить на экране"), () => With(async () => { pin(await Task.Run(() => Read(f))); Close(); })),
+                I(L.T("Save to file", "Сохранить в файл"), () => With(async () => { using var p = await Task.Run(() => Read(f)); await Output.SaveAs(this, p); })),
+                I(L.T("Delete from history", "Удалить из истории"), () => With(() => { File.Delete(f); Reload(); return Task.CompletedTask; })) } };
             list.Children.Add(b);
         }
     }
     static SKBitmap Read(string f) => Capture.Load(f);
+    readonly List<Bitmap> thumbs = new();
+    void Forget() { list.Children.Clear(); foreach (var t in thumbs) t.Dispose(); thumbs.Clear(); }
+    /// The file can be gone already: another copy of the folder's window, a cleaner, or newer screenshots pushed it out.
+    async void With(Func<Task> act)
+    {
+        try { await act(); }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { Reload(); note.Text = L.T("This screenshot is no longer in the history.", "Этого снимка больше нет в истории."); }
+        catch (Exception ex) { App.Log("history: " + ex); note.Text = ex.Message; }
+    }
 }
 
 /// A screenshot pinned above other windows: drag to move, an edge, a corner or the wheel to resize,
@@ -423,7 +434,8 @@ class PinWindow : Window
         Title = L.T("Pinned screenshot", "Закреплённый снимок"); SystemDecorations = SystemDecorations.None; Topmost = true; ShowInTaskbar = false; CanResize = false; Background = Brushes.Black;
         MinWidth = MinHeight = 1; Width = w; Height = h; Cursor = new Cursor(StandardCursorType.SizeAll);
         if (at is { } p) { WindowStartupLocation = WindowStartupLocation.Manual; Position = new PixelPoint((int)p.X, (int)p.Y); } else WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        var view = new Image { Source = new Bitmap(new MemoryStream(Output.Png(img))), Stretch = Stretch.Fill };
+        var pic = Output.View(img); var view = new Image { Source = pic, Stretch = Stretch.Fill };
+        free = () => { if (!gone || used > 0) return; view.Source = null; pic.Dispose(); img.Dispose(); }; Closed += (_, _) => { gone = true; free(); };
         var edge = new Border { BorderThickness = new Thickness(2), BorderBrush = Brushes.Transparent, Child = null };
         var cross = new Border
         {
@@ -462,8 +474,10 @@ class PinWindow : Window
         ContextMenu = new ContextMenu { ItemsSource = new[] { I(L.T("Copy", "Копировать"), Copy), I(L.T("Save to file", "Сохранить в файл"), Save), I(L.T("Original size", "Исходный размер"), () => Zoom(1)), I(L.T("Close", "Закрыть"), Close) } };
         Opened += (_, _) => Activate();
     }
-    async void Copy() { try { await Output.Copy(this, img); } catch (Exception ex) { App.Log(ex.ToString()); } }
-    async void Save() { try { await Output.SaveAs(this, img); } catch (Exception ex) { App.Log(ex.ToString()); } }
+    int used; bool gone; readonly Action free; // the picture is given back when the window is closed and nothing is being written
+    async void Use(Func<Task> act) { used++; try { await act(); } catch (Exception ex) { App.Log(ex.ToString()); } used--; free(); }
+    void Copy() => Use(() => Output.Copy(this, img));
+    void Save() => Use(() => Output.SaveAs(this, img));
     public void Zoom(double z) { zoom = Math.Clamp(z, Math.Min(1, 60 / Math.Min(w, h)), 4); Width = Whole(Math.Max(20, w * zoom)); Height = Whole(Math.Max(20, h * zoom)); }
     double Whole(double v) => (Math.Round(v * RenderScaling) + (OperatingSystem.IsLinux() ? 0.01 : 0)) / RenderScaling; // whole pixels; X11 cuts off what is left
 }

@@ -25,7 +25,7 @@ static unsafe class X11Clipboard
     static readonly object gate = new();
     static IntPtr display; static nuint window, clipboard, targets, incr;
     static Dictionary<nuint, byte[]> data = new();
-    static readonly Dictionary<(nuint Window, nuint Property), (nuint Type, byte[] Bytes, int At)> sending = new();
+    static readonly Dictionary<(nuint Window, nuint Property), (nuint Type, byte[] Bytes, int At, long Since)> sending = new();
     static nuint A(string name) => XInternAtom(display, name, 0);
 
     public static void SetPng(byte[] png) => Set(() => new() { [A("image/png")] = png });
@@ -56,12 +56,18 @@ static unsafe class X11Clipboard
         var e = stackalloc byte[256]; var p = new PollFd { Fd = XConnectionNumber(display), Events = 1 };
         while (true)
         {
-            try { lock (gate) { while (XPending(display) > 0) { XNextEvent(display, e); Handle(e); } XFlush(display); } }
+            try { lock (gate) { while (XPending(display) > 0) { XNextEvent(display, e); Handle(e); } Tidy(); XFlush(display); } }
             catch (Exception ex) { App.Log("clipboard: " + ex.Message); }
             poll(&p, 1, 200);
         }
     }
 
+    /// A program that closed in the middle of a transfer never asks for the rest: its picture is forgotten after a minute.
+    static void Tidy()
+    {
+        if (sending.Count == 0) return;
+        foreach (var key in sending.Where(x => Environment.TickCount64 - x.Value.Since > 60_000).Select(x => x.Key).ToArray()) sending.Remove(key);
+    }
     static void Handle(byte* e)
     {
         nuint N(int at) => *(nuint*)(e + at);
@@ -80,7 +86,7 @@ static unsafe class X11Clipboard
                 {
                     // Too big for one piece: the other side deletes the property each time it is ready for the next one.
                     XSelectInput(display, from, 1 << 22); nint size = bytes.Length;
-                    XChangeProperty(display, from, prop, incr, 32, 0, &size, 1); sending[(from, prop)] = (target, bytes, 0);
+                    XChangeProperty(display, from, prop, incr, 32, 0, &size, 1); sending[(from, prop)] = (target, bytes, 0, Environment.TickCount64);
                 }
                 var a = stackalloc byte[256]; new Span<byte>(a, 256).Clear();
                 *(int*)a = 31; *(IntPtr*)(a + 24) = display; *(nuint*)(a + 32) = from; *(nuint*)(a + 40) = selection; *(nuint*)(a + 48) = target; *(nuint*)(a + 56) = ok ? prop : 0; *(nuint*)(a + 64) = time;
@@ -90,7 +96,7 @@ static unsafe class X11Clipboard
                 var key = (N(32), N(40)); if (!sending.TryGetValue(key, out var s)) break;
                 int n = Math.Min(Part, s.Bytes.Length - s.At);
                 fixed (byte* b = s.Bytes) XChangeProperty(display, key.Item1, key.Item2, s.Type, 8, 0, b + s.At, n);
-                if (n == 0) { sending.Remove(key); XSelectInput(display, key.Item1, 0); } else sending[key] = (s.Type, s.Bytes, s.At + n);
+                if (n == 0) { sending.Remove(key); XSelectInput(display, key.Item1, 0); } else sending[key] = (s.Type, s.Bytes, s.At + n, Environment.TickCount64);
                 break;
             case 29: data = new(); break; // another program copied something
         }

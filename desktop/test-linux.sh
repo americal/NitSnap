@@ -54,6 +54,7 @@ near "the screen is dimmed" "$(pixel "$res/2-overlay.png" 50,880)" '#1d386f'
 xdotool mousemove 400 200 mousedown 1 mousemove 700 400 mousemove 1000 500 mouseup 1; sleep .5
 xdotool key 5 mousemove 500 260 mousedown 1 mousemove 600 300 mousemove 700 360 mouseup 1; sleep .3
 xdotool key 7 mousemove 760 300 click 1; sleep .5; xdotool type --delay 60 'Hello 123'; sleep .5
+xdotool key e mousemove 860 420 click 1; sleep .5
 import -window root "$res/3-drawing.png"
 near "the selection is bright" "$(pixel "$res/3-drawing.png" 450,450)" '#3366cc'
 near "the rectangle is red" "$(pixel "$res/3-drawing.png" 600,260)" '#ff3b30'
@@ -62,6 +63,7 @@ owner; echo "formats: $(timeout 10 xclip -selection clipboard -t TARGETS -o 2>&1
 timeout 10 xclip -selection clipboard -t image/png -o > "$res/clipboard.png"
 check "copied size" "$(size "$res/clipboard.png")" 600x300
 near "copied color" "$(pixel "$res/clipboard.png" 50,250)" '#3366cc'
+colors=$(convert "$res/clipboard.png" -crop 60x60+430+190 +repage -format %k info:); [ "${colors:-0}" -gt 50 ] && echo "ok   the emoji is there in color: $colors" || { echo "FAIL no emoji: $colors"; bad=1; }
 near "copied rectangle" "$(pixel "$res/clipboard.png" 200,60)" '#ff3b30'
 import -window root "$res/4-after.png"
 near "the window is closed" "$(pixel "$res/4-after.png" 50,880)" '#3366cc'

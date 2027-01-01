@@ -15,8 +15,9 @@ static class UiTest
         try
         {
             foreach (float k in new[] { 1f, 2f }) Editor(dir, k, Expect);
-            Files(dir, log, Expect); Languages(dir, log, Expect);
+            Files(dir, log, Expect); Languages(dir, log, Expect); Screens(dir, log, Expect);
             foreach (var (w, h, k) in new[] { (1920, 1080, 1f), (2560, 1440, 1f), (3840, 2160, 2f) }) { Speed(w, h, k, false, log); Speed(w, h, k, true, log); }
+            Memory(log, Expect);
             if (Ocr.Available)
             {
                 using var page = Capture.New(700, 160);
@@ -109,6 +110,43 @@ static class UiTest
                 Try(Enumerable.Range(0, w * h).Select(i => kind switch { 0 => 0x3366CCu, 1 => (uint)rnd.Next(1 << 24), 2 => (uint)(i % w * 255 / w << 16 | i / w * 255 / h << 8 | i % 256), 3 => (uint)(rnd.Next(3) * 0x7F7F7F), _ => (uint)((int)(127 + 120 * Math.Sin(i % w / 90.0)) << 16 | (int)(127 + 100 * Math.Cos(i / w / 70.0)) << 8 | rnd.Next(4)) }).ToArray(), w, h);
         Try(Pixels(pic), pic.Width, pic.Height, $"editor (PNG {png.Length / 1024} KB)"); Try(new uint[8000 * 1500], 8000, 1500, "one color"); Try(Enumerable.Range(0, 2560 * 1440).Select(_ => (uint)rnd.Next(1 << 24)).ToArray(), 2560, 1440, "noise");
         expect($"WebP files of the Windows version, {made} pictures, wrong", wrong, 0);
+    }
+
+    /// Ten screenshots of a 4K monitor one after another: the memory must come back at once, not when the program happens to clean up.
+    static void Memory(StringBuilder log, Action<string, object, object> expect)
+    {
+        long Now() { using var p = System.Diagnostics.Process.GetCurrentProcess(); return p.WorkingSet64 >> 20; }
+        GC.Collect(); GC.WaitForPendingFinalizers(); long first = 0, last = 0;
+        for (int i = 0; i < 10; i++)
+        {
+            var shot = Capture.New(3840, 2160); using (var g = new SKCanvas(shot)) g.Clear(SKColors.SteelBlue);
+            var e = new Editor(shot, 2, SKColors.Red, 4); e.Down(new(200, 200), false); e.Move(new(3600, 1700), false); e.Up(new(3600, 1700)); e.KeyDown(Key.D9, false, false); e.Down(new(300, 300), false); e.Move(new(900, 500), false); e.Up(new(900, 500));
+            using (var b = Capture.New(3840, 2160)) using (var g = new SKCanvas(b)) e.Paint(g); using (var r = e.Render()) Output.Png(r);
+            e.Free(); Thread.Sleep(400); last = Now(); if (i == 0) first = last;
+        }
+        log.AppendLine($"     memory after the first 4K screenshot {first} MB, after ten {last} MB"); expect("the memory of the pictures comes back", last - first < 200, true);
+    }
+
+    /// The bar and its options on monitors of all sizes: nothing may stick out or lie on something else.
+    static void Screens(string dir, StringBuilder log, Action<string, object, object> expect)
+    {
+        var to = Path.Combine(dir, "screens"); Directory.CreateDirectory(to); int wrong = 0, places = 0;
+        foreach (var (w, h, k) in new[] { (1024, 768, 1f), (1280, 720, 1f), (1366, 768, 1f), (1920, 1080, 1f), (768, 1366, 1f), (1080, 1920, 1f), (1280, 800, 1.25f), (1920, 1080, 1.5f), (1080, 1920, 1.5f), (1280, 720, 2f), (1024, 768, 2f), (2560, 1600, 2f), (2880, 1800, 2f), (3840, 2160, 2f), (2160, 3840, 2f), (3840, 2160, 3f) })
+        {
+            using var bg = Capture.New(w, h); using (var g = new SKCanvas(bg)) g.Clear(SKColors.SteelBlue);
+            foreach (var lang in new[] { "en", "de", "ru" })
+            {
+                L.Use(lang); var e = new Editor(bg, k, SKColors.Red, 4);
+                foreach (var (x1, y1, x2, y2) in new[] { (.1, .1, .5, .4), (0, 0, 1, 1), (.9, .9, .99, .99), (.01, .01, .1, .1), (.4, .02, .6, .98) })
+                {
+                    e.KeyDown(Key.A, true, false); e.Down(new(0, 0), true); SKPointI a = new((int)(w * x1), (int)(h * y1)), b = new((int)(w * x2), (int)(h * y2)); e.Down(a, false); e.Move(b, false); e.Up(b);
+                    foreach (var key in new[] { Key.D1, Key.D2, Key.D5, Key.E }) { e.KeyDown(key, false, false); places++; var bad = e.Misplaced(); if (bad != "" && wrong++ < 10) log.AppendLine($"     {w}x{h} at {k} {lang} {key}: {bad}"); if (key is Key.E or Key.D5 && x1 == .1 && lang == "ru") { using var p = Capture.New(w, h); using (var g = new SKCanvas(p)) e.Paint(g); File.WriteAllBytes(Path.Combine(to, $"{w}x{h}-{k * 100}-{key}.png"), Output.Png(p)); } }
+                    e.KeyDown(Key.D1, false, false);
+                }
+                e.Stop();
+            }
+        }
+        L.Use("en"); expect($"{places} places of the panels are wrong", wrong, 0);
     }
 
     /// Time of one picture when the processor draws everything, the slowest case: a graphics card is faster.
@@ -211,7 +249,15 @@ static class UiTest
         e.Wheel(1); e.Wheel(1); mine = e.Own; Pressed(Key.D1); Click(Pt(420 + 3 * 125 + 50, 230)); expect(x + "a chosen triangle shows its own figure and thickness", (e.Picked?.Kind ?? Figure.Rect, e.Now.Kind, e.Now.Thickness != mine.Thickness), (Figure.Triangle, Figure.Triangle, true));
         Click(e.Center(Figure.Diamond)); expect(x + "a chosen figure can become another", e.At(3).Kind, Figure.Diamond); Save("figures");
         Pressed(Key.Escape); expect(x + "afterwards the person's thickness is back", (e.Now.Thickness, e.Now.Kind), (mine.Thickness, Figure.Diamond)); for (int i = 0; i < 40; i++) e.KeyDown(Key.Z, true, false);
-        e.KeyDown(Key.Escape, false, false); expect(x + "Esc closes", closed, true);
+        // Emoji: chosen, put, moved, enlarged, replaced, erased and remembered.
+        closed = false; Pressed(Key.E); Click(e.CenterOf("🔥")); Click(Pt(500, 400)); Drag(700, 400, 760, 420); expect(x + "two emoji", (e.ShapeCount, e.At(0).Text, e.At(1).P[0], e.Own.Emoji), (2, "🔥", Pt(760, 420), "🔥")); int wide = Box(0).Width;
+        using (var r = e.Render()) { int colored = 0; for (int py = S(170); py < S(230); py++) for (int px = S(70); px < S(130); px++) { var c = r.GetPixel(px, py); if (c.Red > c.Blue + 80) colored++; } expect(x + "the fire is in color", (ColorText.Works, colored > 300), (true, true)); }
+        Click(e.CenterOf("❤️")); Pressed(Key.D1); Click(Pt(500, 400)); Tug(4, 60, 60); expect(x + "a corner enlarges it around the center", Near(Box(0).Width, wide + 120 * k) && e.At(0).P[0] == Pt(500, 400), true);
+        Drag(500, 400, 520, 430); expect(x + "it moves", e.At(0).P[0], Pt(520, 430)); Click(e.CenterOf("🚀")); expect(x + "a chosen emoji becomes another", (e.At(0).Text, e.At(1).Text), ("🚀", "🔥")); Save("emoji");
+        Pressed(Key.D0); Click(Pt(760, 420)); expect(x + "the eraser removes an emoji", e.ShapeCount, 1); e.KeyDown(Key.Z, true, false); expect(x + "undo brings it back", e.ShapeCount, 2); for (int i = 0; i < 20; i++) e.KeyDown(Key.Z, true, false);
+        foreach (var (w, h, level) in new[] { (300, 20, 0), (900, 80, 0), (900, 160, 1), (400, 300, 2), (900, 600, 3), (3000, 2000, 4) }) expect(x + $"the blur of {w} x {h}", Blurs.Level(new SKRectI(0, 0, w, h), 16), level);
+        foreach (var (typed, left) in new[] { ("ab", "a"), ("a😀", "a"), ("a❤️", "a"), ("a👍🏽", "a") }) expect(x + $"Backspace after \"{typed}\"", Emoji.Cut(typed), left);
+        Pressed(Key.Escape); expect(x + "Esc closes", closed, true);
         e.Stop();
     }
 }
