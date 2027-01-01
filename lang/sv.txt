@@ -174,3 +174,10 @@
 174 Ellips, triangel, stjärna och andra former vid sidan av rektangeln
 175 Stäng först de fästa skärmbilderna och andra NitSnap-fönster.
 176 Visa muspekaren på skärmbilder
+177 Emoji
+178 Den här skärmbilden finns inte längre i historiken.
+179 Emojier för skärmbilder, tangent E
+180 Oskärpan döljer även mycket stora bokstäver
+181 Verktygsfältet får plats på små skärmar
+182 Stora skärmbilder kopieras snabbare och tar mindre minne
+183 Emojier behöver ett typsnitt i färg, till exempel paketet {0}

@@ -174,3 +174,10 @@
 174 Elipse, triángulo, estrella y otras formas junto al rectángulo
 175 Cierre primero las capturas fijadas y las demás ventanas de NitSnap.
 176 Mostrar el cursor del ratón en las capturas
+177 Emoji
+178 Esta captura ya no está en el historial.
+179 Emojis para tus capturas, tecla E
+180 El desenfoque también oculta letras muy grandes
+181 La barra de herramientas cabe en pantallas pequeñas
+182 Las capturas grandes se copian más rápido y ocupan menos memoria
+183 Los emojis necesitan una fuente en color, por ejemplo el paquete {0}

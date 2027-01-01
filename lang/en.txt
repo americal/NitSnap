@@ -174,3 +174,10 @@
 174 Ellipse, triangle, star and other shapes next to the rectangle
 175 First close the pinned screenshots and other NitSnap windows.
 176 Show the mouse cursor in screenshots
+177 Emoji
+178 This screenshot is no longer in the history.
+179 Emoji for your screenshots, key E
+180 Blur hides very large letters too
+181 The toolbar fits on small screens
+182 Large screenshots are copied faster and take less memory
+183 Emoji need a color font, for example the package {0}

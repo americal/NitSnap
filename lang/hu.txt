@@ -174,3 +174,10 @@
 174 Ellipszis, háromszög, csillag és más alakzatok a téglalap mellett
 175 Először zárja be a rögzített képernyőképeket és a NitSnap többi ablakát.
 176 Az egérmutató látszódjon a képernyőképeken
+177 Emoji
+178 Ez a képernyőkép már nincs az előzményekben.
+179 Emojik a képernyőképekhez, E billentyű
+180 Az elmosás a nagyon nagy betűket is elrejti
+181 Az eszköztár kis képernyőkön is elfér
+182 A nagy képernyőképek gyorsabban másolódnak és kevesebb memóriát foglalnak
+183 Az emojikhoz színes betűtípus kell, például a(z) {0} csomag

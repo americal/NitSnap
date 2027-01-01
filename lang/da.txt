@@ -174,3 +174,10 @@
 174 Ellipse, trekant, stjerne og andre former ved siden af rektanglet
 175 Luk først de fastgjorte skærmbilleder og andre NitSnap-vinduer.
 176 Vis musemarkøren på skærmbilleder
+177 Emoji
+178 Dette skærmbillede er ikke længere i historikken.
+179 Emojier til skærmbilleder, tast E
+180 Sløring skjuler også meget store bogstaver
+181 Værktøjslinjen passer på små skærme
+182 Store skærmbilleder kopieres hurtigere og bruger mindre hukommelse
+183 Emojier kræver en skrifttype i farver, for eksempel pakken {0}

@@ -174,3 +174,10 @@
 174 Ellipsi, kolmio, tähti ja muita muotoja suorakulmion rinnalla
 175 Sulje ensin kiinnitetyt kuvakaappaukset ja muut NitSnapin ikkunat.
 176 Näytä hiiren osoitin kuvakaappauksissa
+177 Emoji
+178 Tämä kuvakaappaus ei ole enää historiassa.
+179 Emojit kuvakaappauksiin, näppäin E
+180 Sumennus peittää myös hyvin suuret kirjaimet
+181 Työkalupalkki mahtuu pienille näytöille
+182 Suuret kuvakaappaukset kopioituvat nopeammin ja vievät vähemmän muistia
+183 Emojit tarvitsevat värillisen fontin, esimerkiksi paketin {0}

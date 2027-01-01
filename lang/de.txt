@@ -174,3 +174,10 @@
 174 Ellipse, Dreieck, Stern und weitere Formen neben dem Rechteck
 175 Schließen Sie zuerst die angehefteten Screenshots und andere NitSnap-Fenster.
 176 Mauszeiger auf Screenshots zeigen
+177 Emoji
+178 Dieser Screenshot ist nicht mehr im Verlauf.
+179 Emojis für Screenshots, Taste E
+180 Weichzeichnen verbirgt auch sehr große Buchstaben
+181 Die Werkzeugleiste passt auf kleine Bildschirme
+182 Große Screenshots werden schneller kopiert und brauchen weniger Speicher
+183 Emojis brauchen eine farbige Schrift, zum Beispiel das Paket {0}

@@ -174,3 +174,10 @@
 174 Elipsă, triunghi, stea și alte forme lângă dreptunghi
 175 Închideți mai întâi capturile fixate și celelalte ferestre NitSnap.
 176 Afișează cursorul mouse-ului în capturi
+177 Emoji
+178 Această captură nu mai este în istoric.
+179 Emoji pentru capturi, tasta E
+180 Estomparea ascunde și literele foarte mari
+181 Bara de instrumente încape pe ecrane mici
+182 Capturile mari se copiază mai repede și ocupă mai puțină memorie
+183 Emoji au nevoie de un font color, de exemplu pachetul {0}

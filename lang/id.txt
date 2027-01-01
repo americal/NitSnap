@@ -174,3 +174,10 @@
 174 Elips, segitiga, bintang dan bentuk lain di samping persegi panjang
 175 Tutup dulu tangkapan layar yang disematkan dan jendela NitSnap lainnya.
 176 Tampilkan kursor mouse di tangkapan layar
+177 Emoji
+178 Tangkapan layar ini sudah tidak ada di riwayat.
+179 Emoji untuk tangkapan layar, tombol E
+180 Buram juga menyembunyikan huruf yang sangat besar
+181 Bilah alat muat di layar kecil
+182 Tangkapan layar besar disalin lebih cepat dan memakai lebih sedikit memori
+183 Emoji memerlukan fon berwarna, misalnya paket {0}

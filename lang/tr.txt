@@ -174,3 +174,10 @@
 174 Dikdörtgenin yanında elips, üçgen, yıldız ve başka şekiller
 175 Önce sabitlenen ekran görüntülerini ve diğer NitSnap pencerelerini kapatın.
 176 Ekran görüntülerinde fare imlecini göster
+177 Emoji
+178 Bu ekran görüntüsü artık geçmişte yok.
+179 Ekran görüntüleri için emoji, E tuşu
+180 Bulanıklaştırma çok büyük harfleri de gizler
+181 Araç çubuğu küçük ekranlara sığar
+182 Büyük ekran görüntüleri daha hızlı kopyalanır ve daha az bellek kullanır
+183 Emoji için renkli bir yazı tipi gerekir, örneğin {0} paketi

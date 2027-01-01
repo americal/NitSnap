@@ -174,3 +174,10 @@
 174 Hình elip, tam giác, ngôi sao và các hình khác bên cạnh hình chữ nhật
 175 Trước tiên hãy đóng các ảnh chụp đã ghim và các cửa sổ NitSnap khác.
 176 Hiện con trỏ chuột trong ảnh chụp
+177 Emoji
+178 Ảnh chụp này không còn trong lịch sử.
+179 Emoji cho ảnh chụp, phím E
+180 Làm mờ che được cả chữ rất lớn
+181 Thanh công cụ vừa với màn hình nhỏ
+182 Ảnh chụp lớn được sao chép nhanh hơn và tốn ít bộ nhớ hơn
+183 Emoji cần phông chữ màu, ví dụ gói {0}

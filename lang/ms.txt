@@ -174,3 +174,10 @@
 174 Elips, segi tiga, bintang dan bentuk lain di sebelah segi empat tepat
 175 Tutup dahulu tangkapan skrin yang disematkan dan tetingkap NitSnap yang lain.
 176 Tunjukkan kursor tetikus dalam tangkapan skrin
+177 Emoji
+178 Tangkapan skrin ini tiada lagi dalam sejarah.
+179 Emoji untuk tangkapan skrin, kekunci E
+180 Kabur turut menyembunyikan huruf yang sangat besar
+181 Bar alat muat pada skrin kecil
+182 Tangkapan skrin besar disalin lebih pantas dan menggunakan kurang memori
+183 Emoji memerlukan fon berwarna, contohnya pakej {0}

@@ -174,3 +174,10 @@
 174 Ellips, driehoek, ster en andere vormen naast de rechthoek
 175 Sluit eerst de vastgezette schermafbeeldingen en andere NitSnap-vensters.
 176 Muisaanwijzer tonen op schermafbeeldingen
+177 Emoji
+178 Deze schermafbeelding staat niet meer in de geschiedenis.
+179 Emoji voor je schermafbeeldingen, toets E
+180 Vervagen verbergt ook heel grote letters
+181 De werkbalk past op kleine schermen
+182 Grote schermafbeeldingen worden sneller gekopieerd en gebruiken minder geheugen
+183 Emoji hebben een kleurenlettertype nodig, bijvoorbeeld het pakket {0}

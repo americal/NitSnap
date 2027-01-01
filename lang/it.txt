@@ -174,3 +174,10 @@
 174 Ellisse, triangolo, stella e altre forme accanto al rettangolo
 175 Chiudi prima gli screenshot fissati e le altre finestre di NitSnap.
 176 Mostra il cursore del mouse nelle schermate
+177 Emoji
+178 Questo screenshot non è più nella cronologia.
+179 Emoji per i tuoi screenshot, tasto E
+180 La sfocatura nasconde anche lettere molto grandi
+181 La barra degli strumenti sta anche sugli schermi piccoli
+182 Gli screenshot grandi si copiano più in fretta e occupano meno memoria
+183 Gli emoji richiedono un carattere a colori, per esempio il pacchetto {0}

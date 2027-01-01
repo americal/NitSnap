@@ -174,3 +174,10 @@
 174 Ellipse, triangle, étoile et d'autres formes à côté du rectangle
 175 Fermez d’abord les captures épinglées et les autres fenêtres de NitSnap.
 176 Afficher le curseur de la souris sur les captures
+177 Émoji
+178 Cette capture n'est plus dans l'historique.
+179 Des émojis pour vos captures, touche E
+180 Le flou cache aussi les très grandes lettres
+181 La barre d'outils tient sur les petits écrans
+182 Les grandes captures sont copiées plus vite et prennent moins de mémoire
+183 Les émojis ont besoin d'une police en couleur, par exemple le paquet {0}

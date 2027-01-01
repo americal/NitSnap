@@ -174,3 +174,10 @@
 174 Elipsa, trójkąt, gwiazda i inne kształty obok prostokąta
 175 Najpierw zamknij przypięte zrzuty i inne okna NitSnap.
 176 Pokazuj kursor myszy na zrzutach ekranu
+177 Emoji
+178 Tego zrzutu nie ma już w historii.
+179 Emoji na zrzutach ekranu, klawisz E
+180 Rozmycie ukrywa też bardzo duże litery
+181 Pasek narzędzi mieści się na małych ekranach
+182 Duże zrzuty kopiują się szybciej i zajmują mniej pamięci
+183 Emoji wymagają kolorowej czcionki, na przykład pakietu {0}
