@@ -20,7 +20,33 @@ namespace NitSnap;
 static class TextPainter
 {
     static readonly Typeface thick = new(FontFamily.Default, FontStyle.Normal, FontWeight.Bold), plain = new(FontFamily.Default);
-    static TextLayout Layout(string s, float size, IBrush b, bool bold) => new(s, bold ? thick : plain, size, b);
+    static readonly Typeface[] bolds = { thick, new(new FontFamily("Geeza Pro"), FontStyle.Normal, FontWeight.Bold), plain }; static readonly Dictionary<string, Typeface> faces = new();
+    static TextLayout Layout(string s, float size, IBrush b, bool bold) => new(s, bold ? Bold(s) : plain, size, b);
+
+    /// The Mac offers a bold font for Arabic that draws empty boxes. So a bold font is taken only if it really has all the letters.
+    public static Typeface Bold(string s)
+    {
+        if (string.IsNullOrEmpty(s) || s.All(c => c < '\u0590')) return thick;
+        if (faces.TryGetValue(s, out var f)) return f; if (faces.Count > 500) faces.Clear();
+        foreach (var t in bolds) { using var l = new TextLayout(s, t, 14, Brushes.Black); if (Boxes(l) == "") return faces[s] = t; }
+        return faces[s] = thick;
+    }
+    public static string Boxes(string s, bool bold) { using var l = Layout(s, 14, Brushes.Black, bold); return Boxes(l); }
+    /// The letters that would be drawn as empty boxes, with the name of the font.
+    public static string Boxes(TextLayout l)
+    {
+        var bad = new List<string>();
+        foreach (var r in l.TextLines.SelectMany(x => x.TextRuns).OfType<ShapedTextRun>())
+        {
+            var text = r.Text.ToString(); var font = r.GlyphRun.GlyphTypeface.FamilyName; bool last = font.Contains("LastResort", StringComparison.OrdinalIgnoreCase); int start = r.GlyphRun.GlyphInfos.Count == 0 ? 0 : r.GlyphRun.GlyphInfos.Min(g => g.GlyphCluster);
+            foreach (var g in r.GlyphRun.GlyphInfos)
+            {
+                int i = g.GlyphCluster - start; char c = i >= 0 && i < text.Length ? text[i] : '?';
+                if ((last || g.GlyphIndex == 0) && !char.IsControl(c) && !char.IsWhiteSpace(c) && char.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.Format) bad.Add($"{c} U+{(int)c:X4} {font}");
+            }
+        }
+        return string.Join(", ", bad.Distinct());
+    }
 
     public static float Width(string s, float size, bool bold = true) { if (s == "") return 0; using var l = Layout(s, size, Brushes.Black, bold); return (float)l.WidthIncludingTrailingWhitespace; }
 
@@ -234,7 +260,7 @@ class Toast : Window
         if (L.RightToLeft) FlowDirection = FlowDirection.RightToLeft;
         double room = Width - 30 - (img != null ? 124 : 0), big = 14, small_ = 12; while (big > 10 && TextPainter.Width(title, (float)big) > room) big -= .5; while (small_ > 9 && text.Split('\n').Any(t => TextPainter.Width(t, (float)small_, false) > room * (img != null ? 1 : 2))) small_ -= .5;
         var lines = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 8, 0), Children = {
-            new TextBlock { Text = title, FontSize = big, FontWeight = FontWeight.Bold, Foreground = Dialog.Of(Look.Ink), TextTrimming = TextTrimming.CharacterEllipsis }, new TextBlock { Text = text, FontSize = small_, Foreground = Dialog.Of(Look.Muted), TextWrapping = TextWrapping.Wrap, MaxLines = 3 } } };
+            new TextBlock { Text = title, FontSize = big, FontFamily = TextPainter.Bold(title).FontFamily, FontWeight = TextPainter.Bold(title).Weight, Foreground = Dialog.Of(Look.Ink), TextTrimming = TextTrimming.CharacterEllipsis }, new TextBlock { Text = text, FontSize = small_, Foreground = Dialog.Of(Look.Muted), TextWrapping = TextWrapping.Wrap, MaxLines = 3 } } };
         var row = new DockPanel();
         if (img != null)
         {
@@ -298,7 +324,7 @@ class NewsWindow : Dialog
     public NewsWindow(string[] lines)
     {
         Title = "NitSnap"; Width = 460; SizeToContent = SizeToContent.Height; CanResize = false; ShowActivated = false;
-        var list = new StackPanel { Spacing = 8, Children = { new TextBlock { Text = L.T("NitSnap is updated to {0}", "NitSnap обновлён до {0}", Updates.Current.ToString(3)), FontSize = 19, FontWeight = FontWeight.Bold, Foreground = Ink, TextWrapping = TextWrapping.Wrap } } };
+        string title = L.T("NitSnap is updated to {0}", "NitSnap обновлён до {0}", Updates.Current.ToString(3)); var list = new StackPanel { Spacing = 8, Children = { new TextBlock { Text = title, FontSize = 19, FontFamily = TextPainter.Bold(title).FontFamily, FontWeight = TextPainter.Bold(title).Weight, Foreground = Ink, TextWrapping = TextWrapping.Wrap } } };
         foreach (var t in lines) { var dot = new TextBlock { Text = "•", FontSize = 14, Foreground = Ink, Margin = new Thickness(0, 0, 10, 0) }; list.Children.Add(new DockPanel { Children = { dot, new TextBlock { Text = t, FontSize = 14, Foreground = Ink, TextWrapping = TextWrapping.Wrap } } }); }
         Content = new DockPanel { Margin = new Thickness(22), Children = { Bar(Btn(L.T("Close", "Закрыть"), true, Close), Btn(L.T("Open on GitHub", "Открыть на GitHub"), false, () => _ = Launcher.LaunchUriAsync(new Uri(Updates.Page)))), list } };
     }

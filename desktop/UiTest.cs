@@ -52,6 +52,7 @@ static class UiTest
             void Bad(string what) { if (wrong++ < 30) log.AppendLine($"     {id}: {what}"); }
             var e = new Editor(bg, 1, SKColors.Red, 4); foreach (var t in e.TooLong()) Bad("hint too long: " + t);
             void Save(string name) { using var b = Capture.New(e.W, e.H); using (var g = new SKCanvas(b)) e.Paint(g); File.WriteAllBytes(Path.Combine(to, $"{id}-{name}.png"), Output.Png(b)); }
+            foreach (var t in L.Texts) foreach (bool bold in new[] { true, false }) if (TextPainter.Boxes(t, bold) is { Length: > 0 } boxes) Bad($"empty boxes{(bold ? " in bold" : "")}: {boxes}");
             Save("start"); e.Down(new(200, 150), false); e.Move(new(1200, 600), false); e.Up(new(1200, 600)); e.KeyDown(Key.D5, false, false); e.Move(e.Center("ocr"), false); Save("editor"); e.Stop();
             void Window(Avalonia.Controls.Window w, string name)
             {
@@ -59,6 +60,7 @@ static class UiTest
                 foreach (var t in Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(w).OfType<Avalonia.Controls.TextBlock>())
                 {
                     if (string.IsNullOrEmpty(t.Text) || !t.IsVisible) continue; texts++;
+                    if (TextPainter.Boxes(t.TextLayout) is { Length: > 0 } boxes) Bad($"{name} has empty boxes: {boxes}");
                     if (t.TextLayout.Width > t.Bounds.Width + 1 || t.TextLayout.Height > t.Bounds.Height + 1 || t.TextLayout.TextLines.Any(l => l.HasCollapsed)) Bad($"{name} does not fit: {t.Text}");
                 }
                 using (var p = new Avalonia.Media.Imaging.RenderTargetBitmap(new((int)Math.Max(1, w.Bounds.Width), (int)Math.Max(1, w.Bounds.Height)))) { p.Render(w); p.Save(Path.Combine(to, $"{id}-{name}.png")); }
@@ -70,7 +72,9 @@ static class UiTest
             Window(new Toast(null, L.T("Screenshots are saved to a folder", "Снимки сохраняются в папку"), "/home/user/Pictures/NitSnap\n" + L.T("You can change this in the icon menu.", "Изменить это можно в меню значка."), () => { }, about.Screens, all, 9), "saved");
             Window(new Toast(null, L.T("NitSnap {0} is available", "Вышла версия NitSnap {0}", "1.5.0"), L.T("Click to open the download page", "Нажмите, чтобы открыть страницу загрузки"), () => { }, about.Screens, all, 9), "update");
         }
-        expect($"{texts} texts in {L.All.Length} languages do not fit", wrong, 0); expect("texts without a translation", string.Join(" | ", L.Missing), "");
+        expect("an empty box is noticed", TextPainter.Boxes("a\u0378", true) != "" && TextPainter.Boxes("a", true) == "", true);
+        foreach (var t in new[] { "نسخ", "העתק", "คัดลอก", "कॉपी", "コピー" }) log.AppendLine($"     bold \"{t}\" is drawn with {TextPainter.Bold(t).FontFamily.Name}, {TextPainter.Bold(t).Weight}");
+        expect($"{texts} texts in {L.All.Length} languages do not fit or have empty boxes", wrong, 0); expect("texts without a translation", string.Join(" | ", L.Missing), "");
         L.Use("en"); App.Settings = was;
     }
 
