@@ -117,8 +117,7 @@ static class Setup
             using (var from = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.cab") ?? throw new InvalidOperationException("The installer is damaged")) using (var to = File.Create(cab)) from.CopyTo(to);
             Step step = (_, what, a, b) =>
             {
-                if (what == 0x13) return 0; // a file is ready
-                if (what != 0x11) return 2; // this is not about a file in the cabinet
+                if (what != 0x11) return 0; // only news, nothing to decide: all is well
                 var f = Marshal.PtrToStructure<Packed>(a); var name = Marshal.PtrToStringUni(f.Name); if (!left.Remove(name)) return 2; // only files from the list
                 f.To = Path.Combine(Dir, name + ".new"); Marshal.StructureToPtr(f, a, false); return 1;
             };
