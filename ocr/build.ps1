@@ -38,7 +38,7 @@ function Install-Source([string]$Name, [string[]]$Options) {
 
 if (-not (Test-Path $done)) {
     Install-Source zlib @('-DZLIB_BUILD_SHARED=OFF', '-DZLIB_BUILD_STATIC=ON', '-DZLIB_BUILD_TESTING=OFF')
-    $z = (Get-ChildItem (Join-Path $lib 'lib') -Filter 'z*.lib' | Select-Object -First 1).FullName
+    $z = (Get-ChildItem (Join-Path $lib 'lib') -Filter 'libz*.lib' | Select-Object -First 1).FullName
     $zopt = "-DZLIB_LIBRARY=$z", "-DZLIB_INCLUDE_DIR=$(Join-Path $lib 'include')"
     Install-Source libpng (@('-DPNG_SHARED=OFF', '-DPNG_STATIC=ON', '-DPNG_TESTS=OFF', '-DPNG_TOOLS=OFF') + $zopt)
     $p = (Get-ChildItem (Join-Path $lib 'lib') -Filter 'libpng*.lib' | Select-Object -First 1).FullName
