@@ -78,6 +78,7 @@ class Surface : Control
             if (ed.InMotion) Interlocked.CompareExchange(ref asked, Stopwatch.GetTimestamp(), 0);
             InvalidateVisual();
         };
+        ed.NextFrame = f => TopLevel.GetTopLevel(this)?.RequestAnimationFrame(_ => f());
     }
     /// Called on the drawing thread: how long did the mouse wait for its picture?
     void Drawn()
@@ -143,11 +144,15 @@ class OverlayWindow : Window
 {
     readonly Shot shot; readonly Editor ed; readonly TaskCompletionSource closed = new();
     /// What to do after the window closes.
-    public SKBitmap Done; public bool Copy, Pin; public SKPoint PinAt; public string OcrText; public bool OpenHistory, Slow;
+    public SKBitmap Done; public bool Copy, Pin; public SKPoint PinAt; public string OcrText; public bool IsCode, OpenHistory, Slow;
+    /// The key a second time: the last area again.
+    public void Repeat() { if (!ed.HasSel) ed.Repeat(); }
+    /// The screenshot is finished, its place can be asked for again.
+    void Finish() { var r = ed.Selection; App.Settings.LastArea = new[] { r.Left, r.Top, r.Width, r.Height }; Close(); }
 
-    public OverlayWindow(Shot s)
+    public OverlayWindow(Shot s, List<SKRectI> windows = null)
     {
-        shot = s; ed = new Editor(s.Image, s.Scale, new SKColor(App.Settings.Color), App.Settings.Thickness, Figures.Parse(App.Settings.Figure), App.Settings.Emoji) { Light = App.Settings.LightMode == "on" };
+        shot = s; ed = new Editor(s.Image, s.Scale, new SKColor(App.Settings.Color), App.Settings.Thickness, Figures.Parse(App.Settings.Figure), App.Settings.Emoji) { Light = App.Settings.LightMode == "on", Windows = windows ?? new(), LastArea = App.Settings.LastArea, OwnBeam = Figures.Parse(App.Settings.Spotlight) };
         Title = "NitSnap"; SystemDecorations = SystemDecorations.None; ShowInTaskbar = false; Topmost = true; CanResize = false; Background = Brushes.Black;
         var view = new Surface(ed); Content = view;
         ed.Closing = Close; ed.HistoryWanted = () => { OpenHistory = true; Close(); };
@@ -168,7 +173,7 @@ class OverlayWindow : Window
         Closed += (_, _) =>
         {
             Frames.Stop(); Slow = view.Slow; App.Log(view.Report);
-            ed.Free(); App.Settings.Color = (uint)ed.Own.Color; App.Settings.Thickness = ed.Own.Thickness; App.Settings.Figure = ed.Own.Kind.ToString(); App.Settings.Emoji = ed.Own.Emoji; App.Settings.Save(); closed.TrySetResult();
+            ed.Free(); App.Settings.Color = (uint)ed.Own.Color; App.Settings.Thickness = ed.Own.Thickness; App.Settings.Figure = ed.Own.Kind.ToString(); App.Settings.Emoji = ed.Own.Emoji; App.Settings.Spotlight = ed.OwnBeam.ToString(); App.Settings.Save(); closed.TrySetResult();
         };
     }
     IntPtr NsWindow => (TryGetPlatformHandle() as IMacOSTopLevelPlatformHandle)?.NSWindow ?? IntPtr.Zero;
@@ -180,7 +185,7 @@ class OverlayWindow : Window
     {
         if (a is "copy" or "pin") // the window goes away at once, the copying follows
         {
-            PinAt = new(shot.Area.Left + ed.SelectionAt.X / Unit, shot.Area.Top + ed.SelectionAt.Y / Unit); Done = ed.Render(); Copy = a == "copy"; Pin = !Copy; Close(); return;
+            PinAt = new(shot.Area.Left + ed.SelectionAt.X / Unit, shot.Area.Top + ed.SelectionAt.Y / Unit); Done = ed.Render(); Copy = a == "copy"; Pin = !Copy; Finish(); return;
         }
         using var b = ed.Render();
         switch (a)
@@ -189,10 +194,14 @@ class OverlayWindow : Window
                 ed.Busy = true; Topmost = false; if (OperatingSystem.IsMacOS()) Mac.Level(NsWindow, 0);
                 bool ok = await Output.SaveAs(this, b);
                 ed.Busy = false;
-                if (ok) { Close(); await Task.Run(() => Output.Remember(b)); }
+                if (ok) { Finish(); await Task.Run(() => Output.Remember(b)); }
                 else { Topmost = true; if (OperatingSystem.IsMacOS()) Mac.Level(NsWindow, 1000); Activate(); }
                 break;
             case "ocr":
+                ed.Busy = true; ed.Say(L.T("Reading the text…", "Распознаю текст…"), true); var gray = ed.Gray(); var size = ed.Selection.Size; string[] codes; // a code first: letters would be found in its pattern too
+                try { codes = await Task.Run(() => Qr.Read(gray, size.Width, size.Height)); } finally { ed.Busy = false; }
+                if (!IsVisible) return;
+                if (codes.Length > 0) { OcrText = string.Join("\n\n", codes); IsCode = true; await Output.CopyText(this, OcrText); Finish(); return; }
                 if (!Ocr.Available) { ed.Say(L.T("To read text, install the tesseract-ocr package", "Для распознавания установите пакет tesseract-ocr")); return; }
                 ed.Busy = true; ed.Say(L.T("Reading the text…", "Распознаю текст…"), true);
                 string text = null; bool failed = false;
@@ -201,7 +210,7 @@ class OverlayWindow : Window
                 if (!IsVisible) return;
                 if (failed) ed.Say(L.T("Could not read the text", "Не удалось распознать текст"));
                 else if (string.IsNullOrWhiteSpace(text)) ed.Say(L.T("No text found", "Текст не найден"));
-                else { await Output.CopyText(this, text); OcrText = text; Close(); }
+                else { await Output.CopyText(this, text); OcrText = text; Finish(); }
                 break;
         }
     }
@@ -223,7 +232,7 @@ abstract class Dialog : Window
     }
     protected static Button Btn(string text, bool main, Action act)
     {
-        var b = new Button { Content = text, Background = main ? Accent : Card, Foreground = main ? Brushes.White : Ink, Padding = new Thickness(18, 8), CornerRadius = new CornerRadius(8) };
+        var b = new Button { Content = text, Background = main ? Accent : Card, Foreground = main ? Of(Look.OnAccent) : Ink, Padding = new Thickness(18, 8), CornerRadius = new CornerRadius(8) };
         b.Click += (_, _) => act(); return b;
     }
     protected static WrapPanel Bar(params Control[] c) { var p = new WrapPanel { Margin = new Thickness(0, 14, 0, 0) }; foreach (var b in c) b.Margin = new Thickness(0, 4, 8, 0); p.Children.AddRange(c); DockPanel.SetDock(p, Dock.Bottom); return p; }
@@ -276,6 +285,46 @@ class Toast : Window
         WindowStartupLocation = WindowStartupLocation.Manual; Position = new PixelPoint((int)(s.WorkingArea.Right - (Width + 16) * u), (int)(s.WorkingArea.Bottom - (Height + 16) * u));
         var off = new DispatcherTimer { Interval = TimeSpan.FromSeconds(seconds) }; off.Tick += (_, _) => { if (!IsPointerOver) Close(); }; off.Start(); Closed += (_, _) => off.Stop();
         PointerPressed += (_, e) => { bool left = e.GetCurrentPoint(this).Properties.IsLeftButtonPressed; Close(); if (left) click(); };
+    }
+}
+
+/// Picks any color for buttons and frames: a field for strength and brightness, a strip for the hue, or its number.
+class ColorWindow : Dialog
+{
+    double h, s, v; bool typing; readonly TextBox number = new() { Width = 110, FontSize = 15, MaxLength = 7, FlowDirection = FlowDirection.LeftToRight, VerticalAlignment = VerticalAlignment.Center }; readonly Button ok;
+    readonly Border hue = new(); readonly Avalonia.Controls.Shapes.Ellipse spot = Mark(), at = Mark(); const double W = 340, H = 190, Strip = 22;
+    public int Color_ { get; private set; }
+
+    static Avalonia.Controls.Shapes.Ellipse Mark() => new() { Width = 18, Height = 18, Stroke = Brushes.White, StrokeThickness = 2 };
+    static LinearGradientBrush Fade(bool down, params Color[] c)
+    {
+        var b = new LinearGradientBrush { StartPoint = new(0, 0, RelativeUnit.Relative), EndPoint = new(down ? 0 : 1, down ? 1 : 0, RelativeUnit.Relative) }; for (int i = 0; i < c.Length; i++) b.GradientStops.Add(new GradientStop(c[i], i / (c.Length - 1.0))); return b;
+    }
+    static Color Rgb(int c) => Color.FromUInt32((uint)c | 0xFF000000);
+    /// Layers with a mark on top; "pick" gets the place from 0 to 1.
+    static Panel Field(double height, Control mark, Action<double, double> pick, params Border[] layers)
+    {
+        var p = new Panel { Width = W, Height = height, FlowDirection = FlowDirection.LeftToRight, Cursor = new Cursor(StandardCursorType.Cross), ClipToBounds = true }; p.Children.AddRange(layers); p.Children.Add(new Canvas { Children = { mark } });
+        void Go(PointerEventArgs e) { var q = e.GetCurrentPoint(p); if (q.Properties.IsLeftButtonPressed) pick(Math.Clamp(q.Position.X / W, 0, 1), Math.Clamp(q.Position.Y / height, 0, 1)); }
+        p.PointerPressed += (_, e) => Go(e); p.PointerMoved += (_, e) => Go(e); return p;
+    }
+    public ColorWindow(int color, Action<int> done)
+    {
+        Title = L.T("Your own color", "Свой цвет"); SizeToContent = SizeToContent.WidthAndHeight; CanResize = false;
+        var field = Field(H, spot, (x, y) => { s = x; v = 1 - y; Set(); }, hue, new Border { Background = Fade(true, Color.FromArgb(0, 0, 0, 0), Colors.Black) });
+        var strip = Field(Strip, at, (x, _) => { h = Math.Min(x, .9999); Set(); }, new Border { Background = Fade(false, Enumerable.Range(0, 7).Select(i => Rgb(Accents.FromHsv(i % 6 / 6.0, 1, 1))).ToArray()) });
+        ok = Btn("OK", true, () => { done(Color_); Close(); }); var no = Btn(L.T("Cancel", "Отмена"), false, Close); ok.IsDefault = true;
+        number.TextChanged += (_, _) => { if (typing) return; var c = Accents.Parse(number.Text); ok.IsEnabled = c != null; if (c is { } n) { (h, s, v) = Accents.ToHsv(n); Set(n); } };
+        Content = new StackPanel { Margin = new Thickness(20), Spacing = 12, Children = { field, strip, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { number, ok, no } } } };
+        (h, s, v) = Accents.ToHsv(color); Set(color); typing = true; number.Text = Accents.Text(color); typing = false;
+    }
+    /// The button shows how the color will look in the program.
+    void Set(int? exact = null)
+    {
+        Color_ = exact ?? Accents.FromHsv(h, s, v); int seen = Accents.Seen(Color_, (int)((uint)Look.Back & 0xFFFFFF)); ok.Background = Of(Look.Rgb(seen)); ok.Foreground = Of(Look.Rgb(Accents.On(seen))); ok.IsEnabled = true;
+        if (exact == null) { typing = true; number.Text = Accents.Text(Color_); typing = false; }
+        hue.Background = Fade(false, Colors.White, Rgb(Accents.FromHsv(h, 1, 1))); spot.Fill = Of(Look.Rgb(Color_)); at.Fill = Of(Look.Rgb(Accents.FromHsv(h, 1, 1)));
+        Canvas.SetLeft(spot, s * W - 9); Canvas.SetTop(spot, (1 - v) * H - 9); Canvas.SetLeft(at, Math.Clamp(h * W - 9, 2, W - 20)); Canvas.SetTop(at, (Strip - 18) / 2);
     }
 }
 
@@ -337,12 +386,15 @@ class NewsWindow : Dialog
 /// Recognized text: already on the clipboard, but it can be edited and copied again.
 class TextWindow : Dialog
 {
-    public TextWindow(string text)
+    /// "code": the text comes from a QR code.
+    public TextWindow(string text, bool code = false)
     {
-        Title = L.T("Recognized text", "Распознанный текст"); Width = 620; Height = 400;
+        Title = code ? L.T("QR code", "QR-код") : L.T("Recognized text", "Распознанный текст"); Width = 620; Height = 400;
         var note = new TextBlock { Text = L.T("The text is already copied. You can edit it here.", "Текст уже скопирован. Здесь его можно поправить."), Foreground = Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) }; DockPanel.SetDock(note, Dock.Top);
         var box = new TextBox { Text = text, FlowDirection = FlowDirection.LeftToRight, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, FontSize = 15 };
-        Content = new DockPanel { Margin = new Thickness(16), Children = { note, Bar(Btn(L.T("Copy", "Копировать"), true, async () => { await Output.CopyText(this, box.Text ?? ""); note.Text = L.T("Copied", "Скопировано"); }), Btn(L.T("Close", "Закрыть"), false, Close)), box } };
+        var buttons = new List<Control> { Btn(L.T("Copy", "Копировать"), true, async () => { await Output.CopyText(this, box.Text ?? ""); note.Text = L.T("Copied", "Скопировано"); }), Btn(L.T("Close", "Закрыть"), false, Close) };
+        if (code && Qr.Link(text) is { } link) buttons.Insert(1, Btn(L.T("Open the link", "Открыть ссылку"), false, () => { _ = Launcher.LaunchUriAsync(new Uri(link)); Close(); })); // never by itself: the person has seen the address
+        Content = new DockPanel { Margin = new Thickness(16), Children = { note, Bar(buttons.ToArray()), box } };
     }
 }
 

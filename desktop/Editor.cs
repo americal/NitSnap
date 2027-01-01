@@ -24,7 +24,7 @@ class Editor
     readonly SKImage image; readonly Task<SKImage> dark; readonly Blurs blurred; // made in the background
     List<Shape> shapes = new();
     readonly Stack<List<Shape>> undo = new(), redo = new();
-    readonly List<Btn> items = new(), kinds = new(), emojis = new(); // kinds: the figures of the rectangle tool
+    readonly List<Btn> items = new(), kinds = new(), emojis = new(), beams = new(); // kinds: the figures of the rectangle tool, beams: the forms of the spotlight
     readonly List<(SKRectI R, SKColor C)> swatches = new();
     readonly List<(int X, int Y)> seps = new(); readonly List<(int X, int Top, int Bottom)> lines = new(); // thin lines on the bar and between the options
     SKRectI sel, startSel, bar, opts, slider;
@@ -54,6 +54,70 @@ class Editor
 
     int S(float v) => (int)Math.Round(v * k);
 
+    // ---------- a window, or the last area again ----------
+    /// The windows on this monitor, the top one first. Empty if the desktop does not tell.
+    public List<SKRectI> Windows = new();
+    /// The place of the last screenshot: x, y, width, height.
+    public int[] LastArea;
+    /// Calls back before the next picture. Without it nothing glides.
+    public Action<Action> NextFrame;
+    SKRectI hot, glow; int gliding; // the window under the mouse, the bright place on its way there
+    static bool Any(SKRectI r) => r.Width > 0 && r.Height > 0;
+    /// What is shown bright.
+    SKRectI Lit => Any(sel) ? sel : glow;
+    /// The window under the mouse lights up, and the light glides from one window to the next.
+    public void Aim()
+    {
+        if (mode != Mode.Idle) return; var to = Any(sel) || tool != Tool.None ? SKRectI.Empty : Windows.FirstOrDefault(r => In(r, mouse)); if (to == hot) return;
+        bool jump = !Any(hot) || !Any(to) || Light || NextFrame == null; hot = to; if (jump) { glow = to; gliding++; } else Glide();
+    }
+    void Glide()
+    {
+        int my = ++gliding; var from = glow; var to = hot; var t = System.Diagnostics.Stopwatch.StartNew(); Step();
+        void Step()
+        {
+            if (my != gliding || gone) return; double f = Math.Min(1, t.Elapsed.TotalMilliseconds / 130); f = 1 - Math.Pow(1 - f, 3); int At(int a, int b) => (int)Math.Round(a + (b - a) * f);
+            glow = f >= 1 ? to : new(At(from.Left, to.Left), At(from.Top, to.Top), At(from.Right, to.Right), At(from.Bottom, to.Bottom)); Changed(); if (glow != to) NextFrame(Step);
+        }
+    }
+    SKRectI Last { get { if (LastArea is not { Length: 4 } a || a.Any(v => v is < 0 or > 100000)) return SKRectI.Empty; var r = SKRectI.Intersect(SKRectI.Create(a[0], a[1], a[2], a[3]), new(0, 0, W, H)); return r.Width > 2 && r.Height > 2 ? r : SKRectI.Empty; } }
+    /// The same area as in the last screenshot.
+    public void Repeat()
+    {
+        if (mode != Mode.Idle || Busy || shapes.Count > 0 || current != null || !Any(Last)) return;
+        SetTool(Tool.None); sel = Last; barShift = default; Aim(); DoLayout(); UpdateCursor(); Changed();
+    }
+    public SKRectI Selection => sel;
+    /// The brightness of the selected pixels, for reading codes.
+    public unsafe byte[] Gray()
+    {
+        var g = new byte[sel.Width * sel.Height]; int i = 0;
+        for (int y = sel.Top; y < sel.Bottom; y++) { var p = (byte*)Shot.GetPixels() + (long)y * Shot.RowBytes + sel.Left * 4L; for (int x = 0; x < sel.Width; x++, p += 4) g[i++] = (byte)((p[0] * 29 + p[1] * 150 + p[2] * 77) >> 8); }
+        return g;
+    }
+
+    // ---------- spotlight: everything around is dark ----------
+    Figure beam = Figure.Round; public Figure OwnBeam { get => beam; set => beam = value == Figure.Ellipse ? value : Figure.Round; }
+    Figure Beam => pick is { Tool: Tool.Spotlight } ? pick.Kind : beam;
+    void SetBeam(Figure f) { beam = f; if (pick is { Tool: Tool.Spotlight } && pick.Kind != f) Edit().Kind = f; Changed(); }
+    /// A light that is being drawn counts as soon as it can be seen.
+    List<Shape> Lights { get { var l = shapes.FindAll(s => s.Tool == Tool.Spotlight); if (current is { Tool: Tool.Spotlight } && current.Frame is { Width: > 2, Height: > 2 }) l.Add(current); return l; } }
+    static void Part(SKCanvas g, SKImage i, SKRect r) => g.DrawImage(i, r, r);
+    /// The screenshot without drawings.
+    void Ground(SKCanvas g, SKRectI area, List<Shape> lights)
+    {
+        if (lights.Count == 0) { Part(g, image, area); return; }
+        if (dark.IsCompletedSuccessfully) Part(g, dark.Result, area); else { Part(g, image, area); using var veil = new SKPaint { Color = Veil }; g.DrawRect(area, veil); }
+        foreach (var s in lights) { using var p = s.Bright(); g.Save(); g.ClipRect(area); g.ClipPath(p, SKClipOperation.Intersect, true); Part(g, image, area); g.Restore(); }
+    }
+    /// The darkness around spotlights covers the blurred places too.
+    static void DrawOne(SKCanvas g, Shape s, List<Shape> lights, bool faded = false)
+    {
+        s.Draw(g, faded); if (s.Tool != Tool.Blur || lights.Count == 0) return;
+        g.Save(); g.ClipRect(s.Frame); foreach (var l in lights) { using var p = l.Bright(); g.ClipPath(p, SKClipOperation.Difference, true); }
+        using var veil = new SKPaint { Color = Veil }; g.DrawRect(s.Frame, veil); g.Restore();
+    }
+
     public Editor(SKBitmap shot, float scale, SKColor color, int thickness, Figure kind = Figure.Rect, string emoji = null)
     {
         Shot = shot; W = shot.Width; H = shot.Height; k = scale; shot.SetImmutable(); image = SKImage.FromBitmap(shot);
@@ -65,15 +129,16 @@ class Editor
         void Sep() => items.Add(new Btn { Id = "|" });
         T(Tool.None, "1", L.T("Select, move, resize", "Выбрать, двигать, менять размер")); T(Tool.Pencil, "2", L.T("Pencil", "Карандаш")); T(Tool.Line, "3", L.T("Line", "Линия")); T(Tool.Arrow, "4", L.T("Arrow", "Стрелка"));
         T(Tool.Rect, "5", Figures.Name(kind)); T(Tool.Marker, "6", L.T("Marker", "Маркер")); T(Tool.Text, "7", L.T("Text", "Текст")); T(Tool.Step, "8", L.T("Step number", "Номер шага")); T(Tool.Emoji, "E", L.T("Emoji", "Эмодзи"));
-        T(Tool.Blur, "9", L.T("Blur", "Размытие")); T(Tool.Eraser, "0", L.T("Eraser", "Ластик"));
+        T(Tool.Blur, "9", L.T("Blur", "Размытие")); T(Tool.Spotlight, "S", L.T("Spotlight", "Прожектор")); T(Tool.Eraser, "0", L.T("Eraser", "Ластик"));
         Sep();
         A("undo", Mod + "Z", L.T("Undo", "Отменить")); A("redo", Mod + "Y", L.T("Redo", "Вернуть"));
         Sep();
-        T(Tool.Picker, "I", L.T("Color picker", "Пипетка: код цвета")); A("ocr", Mod + "T", L.T("Copy text from image", "Распознать текст")); A("pin", Mod + "P", L.T("Pin to screen", "Закрепить на экране"));
+        T(Tool.Picker, "I", L.T("Color picker", "Пипетка: код цвета")); A("ocr", Mod + "T", L.T("Copy text or QR code", "Прочитать текст или QR-код")); A("pin", Mod + "P", L.T("Pin to screen", "Закрепить на экране"));
         Sep();
         A("close", "Esc", L.T("Close", "Закрыть")); A("save", Mod + "S", L.T("Save to file", "Сохранить в файл")); A("copy", Mod + "C", L.T("Copy and close", "Скопировать и закрыть"));
         foreach (var f in Figures.All) kinds.Add(new Btn { Id = "kind", Kind = f, Key = "5", Hint = Figures.Name(f) });
         foreach (var s in Emoji.All) emojis.Add(new Btn { Id = "emoji", Glyph = s });
+        foreach (var f in new[] { Figure.Round, Figure.Ellipse }) beams.Add(new Btn { Id = "beam", Kind = f, Key = "S", Hint = Figures.Name(f) });
         copyWidth = S(36) + (int)Math.Ceiling(Ui.Measure(L.T("Copy", "Копировать"), S(14.5f), true)) + S(14);
         statusOff.Tick += (_, _) => { statusOff.Stop(); status = null; Changed(); };
         blink.Tick += (_, _) => { if (Typing) { caretOn = !caretOn; Changed(); } };
@@ -97,8 +162,8 @@ class Editor
     public bool HasSel => sel.Width > 2 && sel.Height > 2;
     bool Ready => HasSel && mode == Mode.Idle && !Busy;
     readonly int copyWidth;
-    bool ShowKinds => (pick?.Tool ?? tool) == Tool.Rect; bool ShowEmoji => (pick?.Tool ?? tool) == Tool.Emoji;
-    List<Btn> Choice => ShowKinds ? kinds : ShowEmoji ? emojis : none; static readonly List<Btn> none = new();
+    bool ShowKinds => (pick?.Tool ?? tool) == Tool.Rect; bool ShowEmoji => (pick?.Tool ?? tool) == Tool.Emoji; bool ShowBeams => (pick?.Tool ?? tool) == Tool.Spotlight;
+    List<Btn> Choice => ShowKinds ? kinds : ShowEmoji ? emojis : ShowBeams ? beams : none; static readonly List<Btn> none = new();
     bool ShowOpts => tool is not (Tool.None or Tool.Eraser or Tool.Blur or Tool.Picker) || pick != null && pick.Tool != Tool.Blur;
     int EraserR => S(10);
     static bool In(SKRectI r, SKPointI p) => r.Contains(p);
@@ -125,8 +190,8 @@ class Editor
         int w = rows.Max(r => r.Sum(Wd)) + 2 * pad, h = rows.Count * b + 2 * pad;
         // The options: figures or emoji, colors, thickness. What does not fit next to the figures goes below them.
         var choice = Choice; int sw = S(28), kw = S(32), cols = Math.Min(ShowEmoji ? Emoji.Row : choice.Count, Math.Max(1, most / kw)), high = cols == 0 ? 0 : (choice.Count + cols - 1) / cols * kw;
-        int tail = (ShowEmoji ? 0 : sw * Palette.Length + sep) + S(170); bool under = cols > 0 && cols * kw + sep + tail > most;
-        int ow = (cols == 0 ? tail : under ? Math.Max(cols * kw, tail) : cols * kw + sep + tail) + 2 * pad, oh = under ? S(5) + high + S(42) : Math.Max(high + S(10), S(42));
+        int tail = ShowBeams ? 0 : (ShowEmoji ? 0 : sw * Palette.Length + sep) + S(170); bool under = cols > 0 && cols * kw + sep + tail > most;
+        int ow = (cols == 0 ? tail : under ? Math.Max(cols * kw, tail) : cols * kw + (tail > 0 ? sep + tail : 0)) + 2 * pad, oh = under ? S(5) + high + S(42) : Math.Max(high + S(10), S(42));
 
         // The bar goes below the frame, above it or inside; room for the colors is reserved so that the bar does not jump.
         int need = h + S(8) + S(42);
@@ -146,9 +211,10 @@ class Editor
             foreach (var i in row) { if (i.Id == "|") seps.Add((px + sep / 2, py)); else i.R = SKRectI.Create(px, py, Wd(i), b); px += Wd(i); }
             py += b;
         }
-        foreach (var i in kinds.Concat(emojis)) i.R = SKRectI.Empty;
+        foreach (var i in kinds.Concat(emojis).Concat(beams)) i.R = SKRectI.Empty;
         px = opts.Left + (under ? (ow - cols * kw) / 2 : pad); py = opts.Top + (under ? S(5) : (oh - high) / 2);
         for (int i = 0; i < choice.Count; i++) choice[i].R = SKRectI.Create(px + i % cols * kw, py + i / cols * kw, kw, kw);
+        if (tail == 0) { slider = SKRectI.Empty; return; }
         px = under ? opts.Left + (ow - tail) / 2 : opts.Left + pad + (cols > 0 ? cols * kw + sep : 0); int ty = under ? opts.Bottom - S(42) : opts.Top, th = opts.Bottom - ty;
         void Line(int x) => lines.Add((x - S(6), ty + S(11), opts.Bottom - S(11)));
         if (cols > 0 && !under) Line(px);
@@ -182,12 +248,12 @@ class Editor
         return -1;
     }
     /// A rectangle is chosen by its line; once chosen, it can be carried by any place inside.
-    Shape ShapeAt(SKPointI p) => shapes.FindLast(s => s.Hit(p, S(5))) ?? (pick is { IsLine: false } && In(FrameOf(pick), p) ? pick : null);
+    Shape ShapeAt(SKPointI p) => shapes.FindLast(s => s.Hit(p, S(5))) ?? (pick is { IsLine: false } && In(FrameOf(pick), p) ? pick : null) ?? shapes.FindLast(s => s.Tool == Tool.Spotlight && In(s.Frame, p));
     void Pick(Shape s)
     {
         if (pick == s) return; if (pick == null) own = Now;
         pick = s; edited = null; (color, thickness, kind, emoji) = own;
-        if (s != null && s.Tool != Tool.Blur) { color = s.Color; thickness = Math.Clamp((int)Math.Round(s.Width), 1, 20); }
+        if (s is { Plain: false }) { color = s.Color; thickness = Math.Clamp((int)Math.Round(s.Width), 1, 20); }
         if (s is { Tool: Tool.Rect }) kind = s.Kind; if (s is { Tool: Tool.Emoji }) emoji = s.Text;
         items.First(i => i.Tool == Tool.Rect).Hint = Figures.Name(kind);
     }
@@ -239,7 +305,7 @@ class Editor
     {
         mouse = down = p;
         if (mode != Mode.Idle || Busy) return;
-        edited = null;
+        edited = null; Aim();
         if (right)
         {
             if (Typing) CommitText();
@@ -247,7 +313,7 @@ class Editor
             else if (pick != null) Pick(null);
             else if (!HasSel) { Closing(); return; }
             else if (shapes.Count == 0) { sel = SKRectI.Empty; barShift = default; }
-            UpdateCursor(); Changed(); return;
+            Aim(); UpdateCursor(); Changed(); return;
         }
         if (OnPanel(p))
         {
@@ -282,7 +348,7 @@ class Editor
             }
             else
             {
-                current = new Shape { Tool = tool, Color = color, Width = thickness, K = k, Kind = kind, P = { p } };
+                current = new Shape { Tool = tool, Color = color, Width = thickness, K = k, Kind = tool == Tool.Spotlight ? beam : kind, P = { p } };
                 if (tool == Tool.Step) current.Number = shapes.Where(s => s.Tool == Tool.Step).Select(s => s.Number).DefaultIfEmpty(0).Max() + 1;
                 else if (tool is not (Tool.Pencil or Tool.Marker or Tool.Emoji)) current.P.Add(p);
                 if (tool == Tool.Blur) current.Blurred = blurred; if (tool == Tool.Emoji) current.Text = emoji;
@@ -302,7 +368,7 @@ class Editor
         var prev = mouse; mouse = p;
         switch (mode)
         {
-            case Mode.Selecting: sel = Shape.Norm(down, p); break;
+            case Mode.Selecting: sel = Any(hot) && Math.Abs(dx) < S(5) && Math.Abs(dy) < S(5) ? SKRectI.Create(down.X, down.Y, 0, 0) : Shape.Norm(down, p); break; // a click may shake a little
             case Mode.Moving:
                 sel = SKRectI.Create(Math.Clamp(startSel.Left + dx, 0, W - sel.Width), Math.Clamp(startSel.Top + dy, 0, H - sel.Height), sel.Width, sel.Height);
                 break;
@@ -323,10 +389,10 @@ class Editor
             case Mode.Slider: Slide(p.X); break;
             case Mode.Bar: barShift = new(startShift.X + dx, startShift.Y + dy); DoLayout(); break;
             default:
-                var h = BtnAt(p);
+                var aimed = hot; Aim(); var h = BtnAt(p);
                 var tg = tool == Tool.Eraser && HasSel && In(sel, p) && !OnPanel(p) ? shapes.FindLast(s => s.Hit(p, EraserR)) : null;
                 var under = tool == Tool.None && HasSel && In(sel, p) && !OnPanel(p) && HandleAt(p) < 0 && GripAt(p) < 0 ? ShapeAt(p) : null;
-                bool redraw = h != hover || tg != target || under != over || (tool == Tool.Eraser && HasSel) || tool == Tool.Picker;
+                bool redraw = h != hover || tg != target || under != over || (tool == Tool.Eraser && HasSel) || tool == Tool.Picker || aimed != hot;
                 hover = h; target = tg; over = under;
                 UpdateCursor();
                 if (redraw) Changed();
@@ -338,7 +404,7 @@ class Editor
     internal static SKPointI Snap(SKPointI a, SKPointI b, Tool t)
     {
         int dx = b.X - a.X, dy = b.Y - a.Y;
-        if (t == Tool.Rect) { int m = Math.Max(Math.Abs(dx), Math.Abs(dy)); return new(a.X + (dx < 0 ? -m : m), a.Y + (dy < 0 ? -m : m)); }
+        if (t is Tool.Rect or Tool.Spotlight) { int m = Math.Max(Math.Abs(dx), Math.Abs(dy)); return new(a.X + (dx < 0 ? -m : m), a.Y + (dy < 0 ? -m : m)); }
         double len = Math.Sqrt((double)dx * dx + (double)dy * dy), ang = Math.Round(Math.Atan2(dy, dx) / (Math.PI / 4)) * Math.PI / 4;
         return new(a.X + (int)Math.Round(len * Math.Cos(ang)), a.Y + (int)Math.Round(len * Math.Sin(ang)));
     }
@@ -349,7 +415,7 @@ class Editor
         if (mode == Mode.Drawing)
         {
             var box = Shape.Norm(current.P[0], current.P[^1]);
-            if (current.Tool != Tool.Blur || box.Width > 1 && box.Height > 1) { Remember(); shapes.Add(current); }
+            if (!current.Plain || box.Width > 2 && box.Height > 2) { Remember(); shapes.Add(current); }
             current = null;
         }
         if (mode == Mode.Bar) // remember only what fitted on the screen
@@ -358,9 +424,9 @@ class Editor
             var home = bar.Location; barShift = new(shown.X - home.X, shown.Y - home.Y); DoLayout();
             if (bar.Location != shown) { barShift = want; DoLayout(); }
         }
-        if (mode is Mode.Carrying or Mode.Pulling && pick.Tool != Tool.Blur) thickness = Math.Clamp((int)Math.Round(pick.Width), 1, 20);
-        mode = Mode.Idle; target = null; edited = null;
-        if (!HasSel) sel = SKRectI.Empty;
+        if (mode is Mode.Carrying or Mode.Pulling && !pick.Plain) thickness = Math.Clamp((int)Math.Round(pick.Width), 1, 20);
+        if (!HasSel) sel = mode == Mode.Selecting ? hot : SKRectI.Empty; // a click takes the whole window
+        mode = Mode.Idle; target = null; edited = null; Aim();
         DoLayout(); hover = BtnAt(p); UpdateCursor(); Changed();
     }
 
@@ -370,7 +436,7 @@ class Editor
     {
         if (mode is Mode.Carrying or Mode.Pulling) return;
         bool same = thickness == Math.Clamp(v, 1, 20); thickness = own.Thickness = Math.Clamp(v, 1, 20);
-        if (current != null) current.Width = thickness; else if (pick != null && pick.Tool != Tool.Blur && !same) { Edit().Width = thickness; Edited(); }
+        if (current != null) current.Width = thickness; else if (pick is { Plain: false } && !same) { Edit().Width = thickness; Edited(); }
         Changed();
     }
 
@@ -404,7 +470,7 @@ class Editor
 
     void SetTool(Tool t)
     {
-        CommitText(); tool = t; target = null; over = null; Pick(null); if (t == Tool.Blur) blurred.Make(0); UpdateCursor(); Changed(); // the blurred picture is usually ready before the first click
+        CommitText(); tool = t; target = null; over = null; Pick(null); Aim(); if (t == Tool.Blur) blurred.Make(0); UpdateCursor(); Changed(); // the blurred picture is usually ready before the first click
         if (t == Tool.Emoji && !ColorText.Works) Say(L.T("Emoji need a color font, for example the package {0}", "Для эмодзи нужен цветной шрифт, например пакет {0}", "fonts-noto-color-emoji"));
     }
 
@@ -415,6 +481,7 @@ class Editor
             case "tool": SetTool(tool == b.Tool ? Tool.None : b.Tool); break;
             case "kind": SetKind(b.Kind); break;
             case "emoji": SetEmoji(b.Glyph); break;
+            case "beam": SetBeam(b.Kind); break;
             case "undo": Undo(); break;
             case "redo": Redo(); break;
             case "close": Closing(); break;
@@ -437,7 +504,7 @@ class Editor
                 case Key.P: if (Ready) ActionWanted("pin"); break;
                 case Key.Z: if (shift) Redo(); else Undo(); break;
                 case Key.Y: Redo(); break;
-                case Key.A: if (shapes.Count == 0 && current == null && mode == Mode.Idle) { sel = new SKRectI(0, 0, W, H); barShift = default; DoLayout(); Changed(); } break;
+                case Key.A: if (shapes.Count == 0 && current == null && mode == Mode.Idle) { sel = new SKRectI(0, 0, W, H); barShift = default; Aim(); DoLayout(); Changed(); } break;
                 case Key.V: if (Typing) PasteWanted(); break;
             }
             return true;
@@ -455,6 +522,8 @@ class Editor
         if (key == Key.Enter) { if (Ready) ActionWanted("copy"); }
         else if (key == Key.I && mode == Mode.Idle) SetTool(tool == Tool.Picker ? Tool.None : Tool.Picker);
         else if (key == Key.E && HasSel && mode == Mode.Idle) SetTool(tool == Tool.Emoji ? Tool.None : Tool.Emoji);
+        else if (key == Key.S && HasSel && mode == Mode.Idle) { if (tool == Tool.Spotlight) SetBeam(beam == Figure.Round ? Figure.Ellipse : Figure.Round); else SetTool(Tool.Spotlight); } // the same key again: the other form
+        else if (key == Key.R && mode == Mode.Idle) Repeat();
         else if (key == Key.H && !HasSel && mode == Mode.Idle) HistoryWanted();
         else if (pick != null && mode == Mode.Idle && key is Key.Delete or Key.Back) { if (pick != null) { Remember(); shapes = shapes.Where(s => s != pick).ToList(); Pick(null); over = null; Changed(); } }
         else if (pick != null && mode == Mode.Idle && key is >= Key.Left and <= Key.Down)
@@ -496,6 +565,8 @@ class Editor
 
     // ---------- for the tests and the pictures in the README ----------
     public int ShapeCount => shapes.Count;
+    public SKRectI Aimed => glow; public Figure LightKind => Beam;
+    public SKPointI BeamAt(Figure f) { DoLayout(); var r = beams.First(b => b.Kind == f).R; return new(r.MidX, r.MidY); }
     public Shape Picked => pick;
     public Shape At(int i) => shapes[i];
     public SKPointI HandleOf(int id) => Handles(pick).First(h => h.Id == id).At;
@@ -506,7 +577,7 @@ class Editor
     public string Misplaced()
     {
         DoLayout(); var bad = new List<string>(); var all = new SKRectI(0, 0, W, H); var places = items.Where(i => i.Id != "|").Concat(Choice).Select(i => (Name: i.Id + i.Tool + i.Kind + i.Glyph, i.R)).ToList();
-        if (ShowOpts) { places.AddRange(swatches.Select((x, i) => ("color " + i, x.R))); places.Add(("slider", SKRectI.Create(slider.Left, slider.Top, slider.Width + S(50), slider.Height))); if (bar.IntersectsWith(opts)) bad.Add("the panels lie on each other"); }
+        if (ShowOpts) { places.AddRange(swatches.Select((x, i) => ("color " + i, x.R))); if (Any(slider)) places.Add(("slider", SKRectI.Create(slider.Left, slider.Top, slider.Width + S(50), slider.Height))); if (bar.IntersectsWith(opts)) bad.Add("the panels lie on each other"); }
         for (int i = 0; i < places.Count; i++)
         {
             var (name, r) = places[i]; if (!all.Contains(r) || !bar.Contains(r) && !(ShowOpts && opts.Contains(r)) || r.Width <= 0) bad.Add(name + " " + r);
@@ -515,7 +586,7 @@ class Editor
         return string.Join(", ", bad);
     }
     /// Hints that are wider than a small monitor.
-    public IEnumerable<string> TooLong() => items.Concat(kinds).Where(b => b.Hint != null && Ui.Measure(b.Hint + b.Key, S(14)) > S(480)).Select(b => b.Hint);
+    public IEnumerable<string> TooLong() => items.Concat(kinds).Concat(beams).Where(b => b.Hint != null && Ui.Measure(b.Hint + b.Key, S(14)) > S(480)).Select(b => b.Hint);
     public SKPointI Swatch(int i) { DoLayout(); return new(swatches[i].R.MidX, swatches[i].R.MidY); }
 
     // ---------- result ----------
@@ -524,8 +595,9 @@ class Editor
         CommitText();
         var bmp = new SKBitmap(new SKImageInfo(sel.Width, sel.Height, SKColorType.Bgra8888, SKAlphaType.Premul));
         using var g = new SKCanvas(bmp);
-        g.DrawImage(image, -sel.Left, -sel.Top); g.Translate(-sel.Left, -sel.Top);
-        foreach (var s in shapes) s.Draw(g);
+        var lights = Lights; if (lights.Count > 0) dark.Wait();
+        g.Translate(-sel.Left, -sel.Top); Ground(g, sel, lights);
+        foreach (var s in shapes) DrawOne(g, s, lights);
         g.Flush(); return bmp;
     }
 
@@ -575,27 +647,38 @@ class Editor
     public void Paint(SKCanvas g)
     {
         if (gone) return;
-        bool any = sel.Width > 0 && sel.Height > 0, ready = dark.IsCompletedSuccessfully;
+        bool any = Any(sel), ready = dark.IsCompletedSuccessfully; var lit = Lit; var lights = Lights;
         // Every point is painted once: the dark picture around the frame, the bright one inside.
         g.Save();
-        if (any) g.ClipRect(sel, SKClipOperation.Difference);
+        if (Any(lit)) g.ClipRect(lit, SKClipOperation.Difference);
         g.DrawImage(ready ? dark.Result : image, 0, 0);
         if (!ready) using (var dim = new SKPaint { Color = Veil }) g.DrawRect(0, 0, W, H, dim);
         g.Restore();
-        if (any) { SKRect r = sel; g.DrawImage(image, r, r); }
+        if (Any(lit)) Ground(g, lit, lights);
 
         if (!any)
         {
+            if (Any(glow))
+            {
+                using (var a = new SKPaint { Color = Accent, IsStroke = true, StrokeWidth = S(3) }) g.DrawRect(SKRect.Inflate(glow, -S(3) / 2f, -S(3) / 2f), a);
+                bool low = glow.Top - S(36) < S(2); Pill(g, new(low ? glow.Left + S(10) : glow.Left, low ? glow.Top + S(10) : glow.Top - S(36)), false, false, ($"{hot.Width} × {hot.Height}", false));
+            }
             if (mode == Mode.Idle)
-                Pill(g, new(W / 2, S(44)), true, false, 17, (L.T("Drag to select an area", "Выделите область мышкой"), false), (Mod + "A", true), (L.T("whole monitor", "весь монитор"), false), ("I", true), (L.T("color picker", "пипетка"), false), ("H", true), (L.T("history", "история"), false), ("Esc", true), (L.T("cancel", "отмена"), false));
+            {
+                var keys = new List<(string, bool)> { (Windows.Count > 0 ? L.T("Drag to select an area or click a window", "Выделите область или щёлкните окно") : L.T("Drag to select an area", "Выделите область мышкой"), false), (Mod + "A", true), (L.T("whole monitor", "весь монитор"), false), ("I", true), (L.T("color picker", "пипетка"), false), ("H", true), (L.T("history", "история"), false) };
+                if (Any(Last)) keys.AddRange(new[] { ("R", true), (L.T("last area", "прошлая область"), false) }); keys.AddRange(new[] { ("Esc", true), (L.T("cancel", "отмена"), false) });
+                Pill(g, new(W / 2, S(44)), true, false, 17, keys.ToArray());
+            }
             if (mode == Mode.Idle && status != null) Pill(g, new(W / 2, S(106)), true, false, (status, false));
             if (tool == Tool.Picker) Loupe(g);
             return;
         }
 
         g.Save(); g.ClipRect(sel);
-        foreach (var s in shapes) s.Draw(g, s == target);
-        if (Typing) DrawTyping(g); else current?.Draw(g);
+        foreach (var s in shapes) DrawOne(g, s, lights, s == target);
+        if (Typing) DrawTyping(g);
+        else if (current is { Tool: Tool.Spotlight }) { using var edge = new SKPaint { Color = Accent, IsStroke = true, IsAntialias = true, StrokeWidth = S(1) }; using var place = current.Bright(); g.DrawPath(place, edge); }
+        else if (current != null) DrawOne(g, current, lights);
         if (tool == Tool.Eraser && In(sel, mouse) && !OnPanel(mouse))
         {
             using var fill = new SKPaint { Color = SKColors.White.WithAlpha(70), IsAntialias = true }; g.DrawCircle(mouse, EraserR, fill);
@@ -700,10 +783,10 @@ class Editor
             if (b.Id == "|") continue;
             var cell = SKRect.Inflate(b.R, -S(1), -S(1));
             bool on = b.Id == "tool" && b.Tool == tool, hot = b == hover && Enabled(b);
-            if (b.Id == "copy") Fill(g, cell, S(8), hot ? new SKColor(104, 160, 255) : Accent);
+            if (b.Id == "copy") Fill(g, cell, S(8), hot ? Look.HotAccent : Accent);
             else if (on) Fill(g, cell, S(8), Accent);
             else if (hot) Fill(g, cell, S(8), Look.Soft(38));
-            var col = !Enabled(b) ? Look.Off : on || b.Id == "copy" ? SKColors.White : Ink;
+            var col = !Enabled(b) ? Look.Off : on || b.Id == "copy" ? Look.OnAccent : Ink;
             if (b.Id == "copy")
             {
                 Icon(g, "copy", SKRect.Create(b.R.Left + S(8), b.R.Top, S(22), b.R.Height), col);
@@ -721,6 +804,11 @@ class Editor
                 using var pen = new SKPaint { Color = col, IsAntialias = true, IsStroke = true, StrokeWidth = 1.6f * k, StrokeCap = SKStrokeCap.Round }; float cx = b.R.MidX, cy = b.R.MidY; g.DrawCircle(cx, cy, S(10), pen);
                 using (var mouth = new SKPath()) { mouth.AddArc(new SKRect(cx - S(5), cy - S(5), cx + S(5), cy + S(5)), 25, 130); g.DrawPath(mouth, pen); }
                 pen.IsStroke = false; g.DrawCircle(cx - S(4), cy - S(3), 1.5f * k, pen); g.DrawCircle(cx + S(4), cy - S(3), 1.5f * k, pen);
+            }
+            else if (b.Tool == Tool.Spotlight)
+            {
+                using var mask = new SKPath { FillType = SKPathFillType.EvenOdd }; mask.AddRoundRect(SKRect.Inflate(b.R, -S(10), -S(10)), S(4), S(4)); mask.AddOval(SKRect.Inflate(b.R, -S(14), -S(14)));
+                using var q = new SKPaint { Color = col, IsAntialias = true }; g.DrawPath(mask, q);
             }
             else if (b.Tool == Tool.Rect) Symbol(g, kind, new(b.R.MidX, b.R.MidY), col);
             else if (b.Tool == Tool.Blur)
@@ -741,12 +829,12 @@ class Editor
                 if (on) { using var ring = new SKPaint { Color = Accent, IsAntialias = true, IsStroke = true, StrokeWidth = S(2) }; g.DrawRoundRect(SKRect.Inflate(cell, -S(1), -S(1)), S(6), S(6), ring); }
                 ColorText.Draw(g, b.Glyph, b.R.Left + (b.R.Width - e) / 2, b.R.Top + (b.R.Height - e) / 2, e);
             }
-            if (ShowKinds)
+            if (ShowKinds || ShowBeams)
             {
-                foreach (var b in kinds)
+                foreach (var b in Choice)
                 {
-                    var cell = SKRect.Inflate(b.R, -S(1), -S(1)); if (b.Kind == kind) Fill(g, cell, S(7), Accent); else if (b == hover) Fill(g, cell, S(7), Look.Soft(38));
-                    Symbol(g, b.Kind, new(b.R.MidX, b.R.MidY), b.Kind == kind ? SKColors.White : Ink);
+                    bool on = b.Kind == (ShowBeams ? Beam : kind); var cell = SKRect.Inflate(b.R, -S(1), -S(1)); if (on) Fill(g, cell, S(7), Accent); else if (b == hover) Fill(g, cell, S(7), Look.Soft(38));
+                    Symbol(g, b.Kind, new(b.R.MidX, b.R.MidY), on ? Look.OnAccent : Ink);
                 }
             }
             foreach (var (r, c) in swatches)
@@ -755,11 +843,14 @@ class Editor
                 using var rim = new SKPaint { Color = Look.Soft(90), IsAntialias = true, IsStroke = true, StrokeWidth = 1 }; g.DrawCircle(r.MidX, r.MidY, S(9), rim);
                 if (c == color) { rim.Color = Look.Strong; rim.StrokeWidth = S(2); g.DrawCircle(r.MidX, r.MidY, S(12), rim); }
             }
+            if (Any(slider))
+            {
             float x0 = slider.Left + S(6), x1 = slider.Right - S(6), y = slider.Top + slider.Height / 2f, kx = x0 + (x1 - x0) * (thickness - 1) / 19f;
             Fill(g, SKRect.Create(x0, y - S(2), x1 - x0, S(4)), S(2), Look.Soft(70));
             Fill(g, SKRect.Create(x0, y - S(2), Math.Max(S(4), kx - x0), S(4)), S(2), Accent);
             using var knob = new SKPaint { Color = Look.Knob, IsAntialias = true }; g.DrawCircle(kx, y, S(7), knob);
             Ui.Text(g, thickness.ToString(), SKRect.Create(slider.Right, slider.Top, S(50), slider.Height), S(14), Muted);
+            }
         }
 
         // The hint goes above the bar, below it or past the colors: never over them and never off the screen.

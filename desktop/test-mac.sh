@@ -49,6 +49,11 @@ done
 day="$HOME/Pictures/NitSnap/$(date +%F)"; ls -l "$day"
 check "files in the folder of the day" "$(ls "$day" 2>/dev/null | wc -l | tr -d ' ')" 4
 check "nobody else can open the folder" "$(stat -f %Lp "$HOME/Pictures/NitSnap")" 700
+echo "== a window with one click, the same area again"
+copied() { rm -f /tmp/c.png; osascript -e 'set the clipboard to "nothing"'; /tmp/input key 8 cmd; for i in $(seq 30); do osascript -e 'clipboard info' | grep -q PNGf && break; sleep .5; done; osascript -e 'set f to open for access POSIX file "/tmp/c.png" with write permission' -e 'write (the clipboard as «class PNGf») to f' -e 'close access f' >/dev/null; sips -g pixelWidth -g pixelHeight /tmp/c.png | awk '/pixel/{print $2}' | paste -sd x -; }
+sleep 5; "$exe" --about; sleep 4; read -r about x y <<< "$(/tmp/input windows at | awk '{split($1, s, "x"); if (s[1] > 400 && s[1] < 600) print}' | head -1)"; echo "the window: $about at $x $y"
+shoot; /tmp/input click $((${x:-0} + ${about%x*} / 2)) $((${y:-0} + ${about#*x} / 2)); sleep 1; screencapture -x "$res/10-window.png"; check "the window is copied" "$(copied)" "$about"
+sleep 3; shoot; /tmp/input key 19 cmd shift; sleep 2; screencapture -x "$res/11-again.png"; check "the key a second time takes the same area" "$(copied)" "$about"
 "$exe" --quit; sleep 2
 if kill -0 $pid 2>/dev/null; then echo "FAIL it does not quit"; bad=1; kill $pid; else echo "ok   it quits"; fi
 

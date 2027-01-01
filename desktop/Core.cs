@@ -7,8 +7,19 @@ namespace NitSnap;
 /// Colors of the interface, dark or light.
 static class Look
 {
-    public static bool Dark = true;
-    public static readonly SKColor Accent = new(76, 141, 255);
+    static bool dark = true;
+    public static bool Dark { get => dark; set { dark = value; Paint(); } }
+    public static SKColor Rgb(int c) => new((uint)c | 0xFF000000);
+    /// The color of buttons, frames and switches, what is written on it, and the same under the mouse.
+    public static SKColor Accent { get; private set; }
+    public static SKColor OnAccent { get; private set; }
+    public static SKColor HotAccent { get; private set; }
+    static Look() => Paint();
+    /// Takes the color from the settings.
+    public static void Paint()
+    {
+        int c = Accents.Seen(Accents.Of(App.Settings?.Accent, App.Settings?.OwnAccent), (int)((uint)Back & 0xFFFFFF)); Accent = Rgb(c); OnAccent = Rgb(Accents.On(c)); HotAccent = Rgb(Accents.Mix(c, 0xFFFFFF, .16));
+    }
     public static SKColor Back => Dark ? new(32, 33, 36) : new(249, 250, 252);
     public static SKColor Panel => Back.WithAlpha(248);
     public static SKColor Card => Dark ? new(52, 54, 59) : new(230, 232, 237);
@@ -53,6 +64,9 @@ class Settings
     public string Language { get; set; } = "auto";
     /// "auto" is the theme of the system, "dark", "light".
     public string Theme { get; set; } = "auto";
+    /// The color of buttons and frames, an id from Accents, and the last color of the person's own as #RRGGBB.
+    public string Accent { get; set; } = "blue";
+    public string OwnAccent { get; set; } = "";
     /// Every finished screenshot is saved here, in a folder for each day.
     public bool AutoSave { get; set; } = true;
     public string Folder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures, Environment.SpecialFolderOption.DoNotVerify), "NitSnap");
@@ -69,8 +83,13 @@ class Settings
     /// What the rectangle tool draws.
     public string Figure { get; set; } = "";
     public string Emoji { get; set; } = "";
-    /// Look for a newer version once a day.
+    /// The form of the spotlight, Round or Ellipse.
+    public string Spotlight { get; set; } = "";
+    /// The place of the last screenshot on its monitor: x, y, width, height.
+    public int[] LastArea { get; set; }
+    /// Look for a newer version once a day and tell once about every one.
     public bool AutoUpdate { get; set; } = true;
+    public string ToldVersion { get; set; } = "";
     public DateTime UpdateChecked { get; set; }
     /// The version that told the news last.
     public string SeenVersion { get; set; } = "";
@@ -96,7 +115,7 @@ class Settings
     }
 }
 
-enum Tool { None, Pencil, Line, Arrow, Rect, Marker, Text, Step, Blur, Eraser, Picker, Emoji }
+enum Tool { None, Pencil, Line, Arrow, Rect, Marker, Text, Step, Blur, Eraser, Picker, Emoji, Spotlight }
 
 /// A drawn object. It never changes once it is in the list, so the undo history keeps lists only.
 class Shape
@@ -114,6 +133,8 @@ class Shape
     float Stroke => (Tool == Tool.Marker ? Width * 4 + 8 : Width) * K;
     /// Step numbers and emoji stand around one point.
     public bool IsSpot => Tool is Tool.Step or Tool.Emoji;
+    /// Blur and spotlight have neither a color nor a thickness.
+    public bool Plain => Tool is Tool.Blur or Tool.Spotlight;
     (float From, float Each) Spot => Tool == Tool.Emoji ? (12, 4) : (11, 1.5f);
     float Radius => (Spot.From + Width * Spot.Each) * K;
     float FontSize => (12 + Width * 3) * K;
@@ -198,8 +219,8 @@ class Shape
         if (Tool == Tool.Text) return SKRect.Inflate(Box, r, r).Contains(p.X, p.Y);
         if (Tool == Tool.Blur) return Norm(P[0], P[^1]).Contains(p.X, p.Y);
         if (IsSpot) return Dist(p, P[0], P[0]) <= r + Radius;
-        float lim = r + Stroke / 2;
-        if (Tool == Tool.Rect)
+        float lim = r + (Plain ? 1 : Stroke / 2);
+        if (Tool is Tool.Rect or Tool.Spotlight)
         {
             var o = Corners(); for (int i = 0; i < o.Length; i++) if (Dist(p, o[i], o[(i + 1) % o.Length]) <= lim) return true;
             return false;
@@ -208,7 +229,13 @@ class Shape
         for (int i = 1; i < P.Count; i++) if (Dist(p, P[i - 1], P[i]) <= lim) return true;
         return false;
     }
-    SKPoint[] Corners() { var b = Norm(P[0], P[^1]); return Figures.Outline(Kind, b.Left, b.Top, b.Width, b.Height, 40 * K).Select(p => new SKPoint(p.X, p.Y)).ToArray(); }
+    SKPoint[] Corners() { var b = Norm(P[0], P[^1]); return Figures.Outline(Kind, b.Left, b.Top, b.Width, b.Height, (Tool == Tool.Spotlight ? 16 : 40) * K).Select(p => new SKPoint(p.X, p.Y)).ToArray(); }
+    /// The bright place of a spotlight.
+    public SKPath Bright()
+    {
+        SKRect b = Norm(P[0], P[^1]); var p = new SKPath(); float q = Math.Min(Math.Min(b.Width, b.Height) * .25f, 16 * K);
+        if (Kind == Figure.Ellipse) p.AddOval(b); else p.AddRoundRect(b, q, q); return p;
+    }
     static double Dist(SKPointI p, SKPoint a, SKPoint b)
     {
         double dx = b.X - a.X, dy = b.Y - a.Y, l = dx * dx + dy * dy;
@@ -253,6 +280,7 @@ class Shape
                 if (Blurred != null && box.Width > 0 && box.Height > 0) { var part = SKRect.Create(box.Left, box.Top, box.Width, box.Height); g.DrawImage(Blurred.For(box), part, part); }
                 if (faded) { using var veil = new SKPaint { Color = SKColors.White.WithAlpha(120) }; g.DrawRect(box, veil); }
                 break;
+            case Tool.Spotlight: if (faded) using (var veil = new SKPaint { Color = SKColors.White.WithAlpha(120), IsAntialias = true }) using (var place = Bright()) g.DrawPath(place, veil); break; // the light itself is not drawn, see Editor.Ground
             case Tool.Step:
                 float q = Radius; g.DrawCircle(a, q, fill);
                 using (var rim = new SKPaint { Color = SKColors.White.WithAlpha(alpha), IsAntialias = true, IsStroke = true, StrokeWidth = 2 * K }) g.DrawCircle(a, q, rim);

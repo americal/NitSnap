@@ -8,6 +8,9 @@ static class Updates
     public static readonly Version Current = typeof(App).Assembly.GetName().Version;
     /// null if it is not known yet.
     public static Version Newest { get; private set; }
+    public static bool Newer => Newest != null && Newest > Current;
+    /// After a start: the version that the person was told about is still there.
+    public static void Recall(string told) { if (Newest == null && Version.TryParse(told + ".0", out var v)) Newest = v; }
     public const string Page = AboutWindow.Site + "/releases/latest";
 
     /// The page of the newest release sends the browser to the page of its version: that answer is enough.

@@ -118,7 +118,17 @@ class App : Application
     {
         string want = Settings.Theme; bool dark = want != "light";
         if (want is not ("light" or "dark")) dark = OperatingSystem.IsLinux() ? await Portal.Dark() ?? true : PlatformSettings?.GetColorValues().ThemeVariant != Avalonia.Platform.PlatformThemeVariant.Light;
-        Look.Dark = dark; RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
+        Look.Dark = dark; RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light; SetAccent();
+    }
+    /// The color from the settings, also for the parts that Avalonia draws: marked text and the frame of a text field.
+    void SetAccent() { Look.Paint(); Resources["SystemAccentColor"] = Avalonia.Media.Color.FromUInt32((uint)Look.Accent); }
+    /// A round spot for the menu.
+    static readonly Dictionary<int, Bitmap> spots = new();
+    static Bitmap Spot(int c)
+    {
+        if (spots.TryGetValue(c, out var b)) return b;
+        using var p = Capture.New(32, 32); using (var g = new SKCanvas(p)) { g.Clear(SKColors.Transparent); using var q = new SKPaint { Color = Look.Rgb(c), IsAntialias = true }; g.DrawCircle(16, 16, 13, q); }
+        return spots[c] = Output.View(p);
     }
 
     public override void OnFrameworkInitializationCompleted()
@@ -131,7 +141,7 @@ class App : Application
         if (a.Length > 1 && a[0] == "--uitest") { Dispatcher.UIThread.Post(() => life.Shutdown(UiTest.Run(a[1]))); return; }
         if (a.Length > 1 && a[0] == "--shot") { Dispatcher.UIThread.Post(async () => life.Shutdown(await SaveShot(a[1]))); return; }
 
-        using (var s = typeof(App).Assembly.GetManifestResourceStream("logo.png")) tray = new TrayIcon { Icon = new WindowIcon(s) };
+        tray = new TrayIcon { Icon = TrayPicture(false) }; Updates.Recall(Settings.ToldVersion); marked = Settings.AutoUpdate && Updates.Newer; if (marked) tray.Icon = TrayPicture(true);
         tray.Clicked += (_, _) => Shoot(150);
         TrayIcon.SetIcons(this, new TrayIcons { tray });
         _ = SetTheme(); if (PlatformSettings != null) PlatformSettings.ColorValuesChanged += (_, _) => _ = SetTheme();
@@ -153,8 +163,30 @@ class App : Application
     {
         string was = Settings.SeenVersion; var now = Updates.Current.ToString(3);
         if (was != now) { Settings.SeenVersion = now; Settings.Save(); var lines = News.Since(was); if (Settings.Found && lines.Length > 0) new NewsWindow(lines).Show(); }
-        daily.Tick += (_, _) => { daily.Interval = TimeSpan.FromMinutes(20); if (Settings.AutoUpdate && !busy && Math.Abs((DateTime.UtcNow - Settings.UpdateChecked).TotalHours) >= 20) LookForUpdate(false); };
+        daily.Tick += (_, _) => { daily.Interval = TimeSpan.FromMinutes(20); if (Settings.AutoUpdate && !busy && Math.Abs((DateTime.UtcNow - Settings.UpdateChecked).TotalHours) >= 20) LookForUpdate(false); else Remind(); };
         daily.Start();
+    }
+    bool marked;
+    /// The icon, with a dot while a newer version is waiting.
+    internal static SKBitmap Dotted(bool dot)
+    {
+        using var s = typeof(App).Assembly.GetManifestResourceStream("logo.png"); var b = SKBitmap.Decode(s); if (!dot) return b;
+        using var g = new SKCanvas(b); using var p = new SKPaint { IsAntialias = true, Color = SKColors.White }; float r = b.Width * .25f; g.DrawCircle(b.Width - r, b.Height - r, r, p); p.Color = new(255, 82, 60); g.DrawCircle(b.Width - r, b.Height - r, r * .76f, p); return b;
+    }
+    static WindowIcon TrayPicture(bool dot) { using var b = Dotted(dot); return new WindowIcon(new MemoryStream(Output.Png(b))); }
+    void OpenDownload() => _ = root.Launcher.LaunchUriAsync(new Uri(Updates.Page));
+    /// One note about every new version, and a dot on the icon until it is installed.
+    async void Remind()
+    {
+        bool on = Settings.AutoUpdate && Updates.Newer; if (on != marked) { marked = on; tray.Icon = TrayPicture(on); MakeMenu(); }
+        if (!on || busy) return; string v = Updates.Newest.ToString(3); if (Settings.ToldVersion == v) return;
+        Settings.ToldVersion = v; Settings.Save();
+        try
+        {
+            await HideToast(); var s = root.Screens.Primary ?? root.Screens.All[0];
+            toast = new Toast(null, L.T("NitSnap {0} is available", "Вышла версия NitSnap {0}", v), L.T("Click to open the download page", "Нажмите, чтобы открыть страницу загрузки"), OpenDownload, root.Screens, SKRect.Create(s.Bounds.X, s.Bounds.Y, s.Bounds.Width, s.Bounds.Height), 12); toast.Show();
+        }
+        catch (Exception ex) { Log("note: " + ex.Message); }
     }
     /// NitSnap does not replace itself here, it only tells that there is something newer. "asked": the person wants an answer in any case.
     async void LookForUpdate(bool asked)
@@ -163,13 +195,9 @@ class App : Application
         try
         {
             if (!asked) { Settings.UpdateChecked = DateTime.UtcNow; Settings.Save(); } // without the internet it does not ask all the time
-            await Updates.Check(); bool newer = Updates.Newest > Updates.Current; string v = Updates.Newest.ToString(3);
+            await Updates.Check(); bool newer = Updates.Newer; string v = Updates.Newest.ToString(3);
             if (asked) w.Say(newer ? L.T("NitSnap {0} is available", "Вышла версия NitSnap {0}", v) : L.T("You have the newest version", "У вас самая новая версия"), newer);
-            else if (newer && !busy)
-            {
-                await HideToast(); var s = root.Screens.Primary ?? root.Screens.All[0];
-                toast = new Toast(null, L.T("NitSnap {0} is available", "Вышла версия NitSnap {0}", v), L.T("Click to open the download page", "Нажмите, чтобы открыть страницу загрузки"), () => _ = root.Launcher.LaunchUriAsync(new Uri(Updates.Page)), root.Screens, SKRect.Create(s.Bounds.X, s.Bounds.Y, s.Bounds.Width, s.Bounds.Height), 12); toast.Show();
-            }
+            Remind();
         }
         catch (Exception ex) { Log("update: " + ex.Message); if (asked) w.Say(L.T("Could not update: ", "Не удалось обновить: ") + ex.Message, true); }
         finally { looking = false; }
@@ -220,6 +248,7 @@ class App : Application
             if (check is { } c) { i.ToggleType = NativeMenuItemToggleType.CheckBox; i.IsChecked = c; }
             (to ?? m).Items.Add(i);
         }
+        if (marked) { Add(L.T("NitSnap {0} is available", "Вышла версия NitSnap {0}", Updates.Newest.ToString(3)), OpenDownload); m.Items.Add(new NativeMenuItemSeparator()); }
         string Key(int id, string set, (string Id, string Title)[] list) { var t = list.FirstOrDefault(c => c.Id == set).Title; return Capture.Wayland || set == "" || t == null ? "" : keys[id] != null ? $"  ({t})" : "  (" + L.T("{0} is taken", "{0} занята", t) + ")"; }
         Add(L.T("Capture an area", "Снимок области") + Key(1, keys[1]?.Id ?? Settings.Hotkey, Hotkey.Choices), () => Shoot(300));
         Add(L.T("Capture this monitor", "Снимок этого экрана") + Key(2, Settings.ScreenHotkey, Hotkey.MoreChoices), () => Whole(false, 300));
@@ -265,6 +294,12 @@ class App : Application
         foreach (var (id, title) in new[] { ("auto", L.T("Same as the system", "Как в системе")), ("dark", L.T("Dark", "Тёмная")), ("light", L.T("Light", "Светлая")) })
             Add(title, () => { Settings.Theme = id; Settings.Save(); _ = SetTheme(); MakeMenu(); }, Settings.Theme == id, looks);
         m.Items.Add(new NativeMenuItem(L.T("Theme", "Тема")) { Menu = looks });
+        var colors = new NativeMenu(); int? own = Accents.Parse(Settings.OwnAccent);
+        void Paint(string id) { Settings.Accent = id; Settings.Save(); SetAccent(); MakeMenu(); }
+        foreach (var a in Accents.All) { Add(a.Name(), () => Paint(a.Id), Settings.Accent == a.Id, colors); ((NativeMenuItem)colors.Items[^1]).Icon = Spot(a.Color); }
+        Add(L.T("Your own color", "Свой цвет") + "…", () => new ColorWindow(own ?? Accents.Of(Settings.Accent, ""), c => { Settings.OwnAccent = Accents.Text(c); Paint(Accents.Own); }).Show(), Settings.Accent == Accents.Own, colors);
+        if (own is { } mine) ((NativeMenuItem)colors.Items[^1]).Icon = Spot(mine);
+        m.Items.Add(new NativeMenuItem(L.T("Color", "Цвет")) { Menu = colors });
         var saving = new NativeMenu();
         Add(L.T("Save every screenshot to the folder", "Сохранять каждый снимок в папку"), () => { Settings.AutoSave = !Settings.AutoSave; Settings.AutoTold = true; Settings.Save(); MakeMenu(); }, Settings.AutoSave, saving);
         Add(L.T("Change the folder…", "Сменить папку…"), ChooseFolder, null, saving);
@@ -280,7 +315,7 @@ class App : Application
             Add(title, () => { Settings.Language = id; Settings.Save(); L.Use(id); MakeMenu(); }, Settings.Language == id, lang);
         m.Items.Add(new NativeMenuItem(L.Id == "en" ? "Language" : L.T("Language", "Язык") + " / Language") { Menu = lang });
         m.Items.Add(new NativeMenuItemSeparator());
-        Add(L.T("Check for updates automatically", "Проверять обновления автоматически"), () => { Settings.AutoUpdate = !Settings.AutoUpdate; Settings.Save(); MakeMenu(); }, Settings.AutoUpdate);
+        Add(L.T("Tell me about new versions", "Сообщать о новых версиях"), () => { Settings.AutoUpdate = !Settings.AutoUpdate; Settings.Save(); MakeMenu(); Remind(); }, Settings.AutoUpdate);
         Add(L.T("Check for updates", "Проверить обновления"), () => LookForUpdate(true));
         Add(L.T("About NitSnap", "О программе"), () => new AboutWindow().Show());
         Add(L.T("Quit NitSnap", "Выйти из NitSnap"), Quit);
@@ -338,9 +373,10 @@ class App : Application
         finally { busy = false; }
     }
 
+    OverlayWindow open; // the screenshot that is being made
     async void Shoot(int delay)
     {
-        if (busy) return;
+        if (busy) { open?.Repeat(); return; } // the key a second time: the last area again
         busy = true;
         try
         {
@@ -349,8 +385,8 @@ class App : Application
             var t = System.Diagnostics.Stopwatch.StartNew();
             var shot = await Capture.Take(root.Screens);
             Log($"screenshot {shot.Image.Width}x{shot.Image.Height}, {t.ElapsedMilliseconds} ms");
-            var w = new OverlayWindow(shot);
-            await w.Run();
+            var w = open = new OverlayWindow(shot, await Task.Run(() => Desk.Windows(shot)));
+            await w.Run(); open = null;
             if (w.Pin) new PinWindow(w.Done.Copy(), w.PinAt, shot.Scale).Show(); // it can be closed while the file is still being written
             if (w.Done is { } done) using (done)
             {
@@ -358,7 +394,7 @@ class App : Application
                 Saved(await Task.Run(() => Output.Finish(done, png)), shot, false); if (failed != null) throw failed; // the file is there in any case
             }
             if (w.OpenHistory) ShowHistory();
-            if (w.OcrText != null) new TextWindow(w.OcrText).Show();
+            if (w.OcrText != null) new TextWindow(w.OcrText, w.IsCode).Show();
             if (w.Slow && Settings.LightMode == "auto" && (DateTime.UtcNow - Settings.LightOffered).TotalDays >= 14) // asked rarely, and never after a choice in the menu
             {
                 Settings.LightOffered = DateTime.UtcNow; Settings.Save();
@@ -370,7 +406,7 @@ class App : Application
             Log(ex.ToString());
             new MessageWindow(L.T("The screenshot failed", "Снимок не получился"), ex.Message).Show();
         }
-        finally { busy = false; }
+        finally { busy = false; open = null; }
     }
 
     void ShowHistory()

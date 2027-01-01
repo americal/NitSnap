@@ -15,6 +15,7 @@ static class UiTest
         try
         {
             foreach (float k in new[] { 1f, 2f }) Editor(dir, k, Expect);
+            Places(dir, Expect); foreach (var said in QrMaker.Test()) { log.AppendLine(said); ok &= !said.StartsWith("FAIL"); }
             Files(dir, log, Expect); Languages(dir, log, Expect); Screens(dir, log, Expect);
             foreach (var (w, h, k) in new[] { (1920, 1080, 1f), (2560, 1440, 1f), (3840, 2160, 2f) }) { Speed(w, h, k, false, log); Speed(w, h, k, true, log); }
             Memory(log, Expect);
@@ -35,6 +36,50 @@ static class UiTest
         log.AppendLine(ok ? "RESULT: PASS" : "RESULT: FAIL");
         File.WriteAllText(Path.Combine(dir, "report.txt"), log.ToString()); Console.WriteLine(log);
         return ok ? 0 : 1;
+    }
+
+    /// A window with one click, the last area again, a QR code and the spotlight.
+    static void Places(string dir, Action<string, object, object> expect)
+    {
+        SKBitmap Page(int w, int h) { var b = Capture.New(w, h); using var g = new SKCanvas(b); g.Clear(new SKColor(214, 224, 238)); using var t = TextPainter.Draw("Sample line of text", 18, SKColors.DimGray); for (int y = 20; y < h; y += 60) g.DrawBitmap(t, 60 + y % 7 * 90, y); return b; }
+        void Save(Editor e, string name) { using var b = Capture.New(e.W, e.H); using (var g = new SKCanvas(b)) e.Paint(g); File.WriteAllBytes(Path.Combine(dir, name + ".png"), Output.Png(b)); }
+        void Right(Editor e) => e.Down(new(5, 5), true); void Click(Editor e, int x, int y) { e.Move(new(x, y), false); e.Down(new(x, y), false); e.Up(new(x, y)); }
+        void Drag(Editor e, int x1, int y1, int x2, int y2) { e.Move(new(x1, y1), false); e.Down(new(x1, y1), false); for (int i = 1; i <= 10; i++) e.Move(new(x1 + (x2 - x1) * i / 10, y1 + (y2 - y1) * i / 10), false); e.Up(new(x2, y2)); }
+        SKRectI R(int x, int y, int w, int h) => SKRectI.Create(x, y, w, h); var windows = new List<SKRectI> { R(400, 300, 500, 400), R(200, 200, 1000, 600) };
+        using (var page = Page(1920, 1080))
+        {
+            var next = new Queue<Action>(); var e = new Editor(page, 1, SKColors.Red, 4) { Windows = windows, LastArea = new[] { 500, 400, 200, 200 } };
+            e.Move(new(500, 400), false); expect("the top window lights up", e.Aimed, windows[0]); e.Move(new(250, 250), false); expect("the one below", e.Aimed, windows[1]); Save(e, "window"); e.Move(new(50, 50), false); expect("no window there", e.Aimed, SKRectI.Empty);
+            Click(e, 50, 50); expect("a click there takes nothing", e.HasSel, false); Click(e, 1000, 250); expect("a click takes the window", e.Selection, windows[1]); Right(e); expect("the right button lets it go", e.HasSel, false);
+            Drag(e, 500, 400, 503, 402); expect("a click with a shaking hand", e.Selection, windows[0]); Right(e); Drag(e, 500, 400, 700, 650); expect("an area inside a window", e.Selection, R(500, 400, 200, 250)); Right(e);
+            e.NextFrame = next.Enqueue; e.Move(new(250, 250), false); e.Move(new(500, 400), false); var seen = new HashSet<SKRectI>(); for (int i = 0; i < 400 && next.Count > 0; i++) { next.Dequeue()(); seen.Add(e.Aimed); Thread.Sleep(5); } expect($"the light glides, {seen.Count} steps", (seen.Count > 4, e.Aimed), (true, windows[0]));
+            e.KeyDown(Key.R, false, false); expect("R takes the last area", e.Selection, R(500, 400, 200, 200)); Drag(e, 600, 500, 650, 520); expect("it can be moved", e.Selection, R(550, 420, 200, 200)); e.Finish();
+        }
+        foreach (var (last, want) in new[] { (new[] { 500, 400, 200, 200 }, R(500, 400, 100, 50)), (null, SKRectI.Empty), (new int[0], SKRectI.Empty), (new[] { 5000, 5, 10, 10 }, SKRectI.Empty), (new[] { 1, 2, -5, 9 }, SKRectI.Empty), (new[] { int.MaxValue, 0, int.MaxValue, 9 }, SKRectI.Empty) })
+            using (var page = Page(600, 450)) { var e = new Editor(page, 1, SKColors.Red, 4) { LastArea = last }; e.KeyDown(Key.R, false, false); expect($"the last area {(last == null ? "none" : string.Join(",", last))} on a small monitor", e.Selection, want); e.Finish(); }
+
+        using (var page = Page(1000, 700))
+        {
+            var code = QrMaker.Make(Encoding.UTF8.GetBytes(AboutWindow.Site), 4, 1, 2); using (var g = new SKCanvas(page)) using (var p = new SKPaint { Color = SKColors.White }) { g.DrawRect(380, 180, 240, 240, p); p.Color = SKColors.Black; for (int y = 0; y < 33; y++) for (int x = 0; x < 33; x++) if (code[x, y]) g.DrawRect(401 + x * 6, 201 + y * 6, 6, 6, p); }
+            var e = new Editor(page, 1, SKColors.Red, 4); Drag(e, 300, 100, 703, 500); expect("a QR code is read", string.Join("|", Qr.Read(e.Gray(), e.Selection.Width, e.Selection.Height)), AboutWindow.Site); e.Finish();
+        }
+        foreach (var (text, link) in new[] { ("https://example.com/a?b=1", "https://example.com/a?b=1"), ("file:///etc/passwd", null), ("javascript:alert(1)", null), ("example.com", null), ("https://example.com and more", null) }) expect($"a link in a QR code: {text}", Qr.Link(text), link);
+
+        using (var page = Page(1200, 700)) using (var as_ = Page(1200, 700))
+        {
+            var e = new Editor(page, 1, SKColors.Red, 4); Drag(e, 100, 100, 1100, 600); e.KeyDown(Key.D9, false, false); Drag(e, 150, 420, 400, 560); e.KeyDown(Key.S, false, false); Drag(e, 300, 200, 600, 500); e.KeyDown(Key.D4, false, false); Drag(e, 900, 250, 620, 300); expect("blur, spotlight, arrow", e.ShapeCount, 3);
+            int Sum(SKColor c) => c.Red + c.Green + c.Blue; bool Half(SKColor a, SKColor b) => Math.Abs(Sum(a) * .51 + 17 - Sum(b)) < 12;
+            using (var r = e.Render())
+            {
+                expect("inside the spotlight it is as it was, outside dark", (r.GetPixel(400, 150), Half(as_.GetPixel(1050, 550), r.GetPixel(950, 450)), Half(as_.GetPixel(301, 201), r.GetPixel(201, 101))), (as_.GetPixel(500, 250), true, true));
+                expect("the blurred place is dark outside and bright inside, the arrow stays bright", (Sum(r.GetPixel(190, 400)) < 420, Sum(r.GetPixel(210, 380)) > 560, r.GetPixel(700, 168).Red > 200), (true, true, true));
+            }
+            e.KeyDown(Key.S, false, false); e.KeyDown(Key.S, false, false); expect("the key again: an ellipse", e.LightKind, Figure.Ellipse); Drag(e, 700, 350, 1000, 550); expect("two lights", (e.ShapeCount, e.At(3).Kind), (4, Figure.Ellipse));
+            e.KeyDown(Key.D1, false, false); Drag(e, 450, 350, 470, 360); expect("a light moves by its middle", (e.Picked.Tool, e.At(1).Frame), (Tool.Spotlight, R(320, 210, 300, 300))); var b = e.BeamAt(Figure.Ellipse); Click(e, b.X, b.Y); expect("and becomes an ellipse", e.At(1).Kind, Figure.Ellipse); Save(e, "spotlight");
+            e.KeyDown(Key.D0, false, false); Click(e, 470, 360); expect("the eraser inside a light keeps it", e.ShapeCount, 4); Click(e, 470, 210); expect("on its edge it removes it", e.ShapeCount, 3); for (int i = 0; i < 20; i++) e.KeyDown(Key.Z, true, false);
+            using (var r = e.Render()) expect("everything undone, nothing is dark", (e.ShapeCount, r.GetPixel(950, 450)), (0, as_.GetPixel(1050, 550))); e.Finish();
+        }
+        using (var b = App.Dotted(true)) { expect("the dot on the icon", b.GetPixel(b.Width * 3 / 4, b.Height * 3 / 4), new SKColor(255, 82, 60)); File.WriteAllBytes(Path.Combine(dir, "icon-dot.png"), Output.Png(b)); }
     }
 
     /// All texts are translated and fit, in every language.
@@ -58,7 +103,7 @@ static class UiTest
         {
             L.Use(id); if (L.Id != id) { expect("language " + id, L.Id, id); continue; }
             void Bad(string what) { if (wrong++ < 30) log.AppendLine($"     {id}: {what}"); }
-            var e = new Editor(bg, 1, SKColors.Red, 4); foreach (var t in e.TooLong()) Bad("hint too long: " + t);
+            var e = new Editor(bg, 1, SKColors.Red, 4) { Windows = new() { new(900, 500, 1300, 800) }, LastArea = new[] { 10, 10, 200, 200 } }; foreach (var t in e.TooLong()) Bad("hint too long: " + t);
             void Save(string name) { using var b = Capture.New(e.W, e.H); using (var g = new SKCanvas(b)) e.Paint(g); File.WriteAllBytes(Path.Combine(to, $"{id}-{name}.png"), Output.Png(b)); }
             foreach (var t in L.Texts) foreach (bool bold in new[] { true, false }) if (TextPainter.Boxes(t, bold) is { Length: > 0 } boxes) Bad($"empty boxes{(bold ? " in bold" : "")}: {boxes}");
             Save("start"); e.Down(new(200, 150), false); e.Move(new(1200, 600), false); e.Up(new(1200, 600)); e.KeyDown(Key.D5, false, false); e.Move(e.Center("ocr"), false); Save("editor"); e.Finish();
@@ -75,7 +120,7 @@ static class UiTest
                 w.Close();
             }
             var about = new AboutWindow(); about.Say(L.T("You have the newest version", "У вас самая новая версия")); Window(about, "about"); Window(new NewsWindow(News.Since("")), "news"); Window(new LightWindow(() => { }), "light");
-            Window(new TextWindow("NitSnap 123"), "text"); Window(new HistoryWindow(_ => { }), "history"); var all = new SKRect(0, 0, 100, 100);
+            Window(new ColorWindow(0xD9699F, _ => { }), "color"); Window(new TextWindow("NitSnap 123"), "text"); Window(new TextWindow(AboutWindow.Site, true), "code"); Window(new HistoryWindow(_ => { }), "history"); var all = new SKRect(0, 0, 100, 100);
             foreach (bool many in new[] { false, true }) Window(new Toast(bg, many ? L.T("All monitors are copied", "Все экраны скопированы") : L.T("The monitor is copied", "Экран скопирован"), L.Ltr("1400 × 900") + "\n" + L.T("Click to show the file", "Нажмите, чтобы показать файл"), () => { }, about.Screens, all, 9), many ? "toast" : "toast1");
             Window(new Toast(null, L.T("Screenshots are saved to a folder", "Снимки сохраняются в папку"), "/home/user/Pictures/NitSnap\n" + L.T("You can change this in the icon menu.", "Изменить это можно в меню значка."), () => { }, about.Screens, all, 9), "saved");
             Window(new Toast(null, L.T("NitSnap {0} is available", "Вышла версия NitSnap {0}", "1.5.0"), L.T("Click to open the download page", "Нажмите, чтобы открыть страницу загрузки"), () => { }, about.Screens, all, 9), "update");
@@ -140,7 +185,7 @@ static class UiTest
                 foreach (var (x1, y1, x2, y2) in new[] { (.1, .1, .5, .4), (0, 0, 1, 1), (.9, .9, .99, .99), (.01, .01, .1, .1), (.4, .02, .6, .98) })
                 {
                     e.KeyDown(Key.A, true, false); e.Down(new(0, 0), true); SKPointI a = new((int)(w * x1), (int)(h * y1)), b = new((int)(w * x2), (int)(h * y2)); e.Down(a, false); e.Move(b, false); e.Up(b);
-                    foreach (var key in new[] { Key.D1, Key.D2, Key.D5, Key.E }) { e.KeyDown(key, false, false); places++; var bad = e.Misplaced(); if (bad != "" && wrong++ < 10) log.AppendLine($"     {w}x{h} at {k} {lang} {key}: {bad}"); if (key is Key.E or Key.D5 && x1 == .1 && lang == "ru") { using var p = Capture.New(w, h); using (var g = new SKCanvas(p)) e.Paint(g); File.WriteAllBytes(Path.Combine(to, $"{w}x{h}-{k * 100}-{key}.png"), Output.Png(p)); } }
+                    foreach (var key in new[] { Key.D1, Key.D2, Key.D5, Key.E, Key.S }) { e.KeyDown(key, false, false); places++; var bad = e.Misplaced(); if (bad != "" && wrong++ < 10) log.AppendLine($"     {w}x{h} at {k} {lang} {key}: {bad}"); if (key is Key.E or Key.D5 && x1 == .1 && lang == "ru") { using var p = Capture.New(w, h); using (var g = new SKCanvas(p)) e.Paint(g); File.WriteAllBytes(Path.Combine(to, $"{w}x{h}-{k * 100}-{key}.png"), Output.Png(p)); } }
                     e.KeyDown(Key.D1, false, false);
                 }
                 e.Finish();
@@ -168,7 +213,7 @@ static class UiTest
         }
         e.Paint(c); Thread.Sleep(150);
         Drag("select", .2, .2, .8, .7); Drag("move", .5, .5, .55, .55); e.KeyDown(Key.D2, false, false); Drag("pencil", .3, .3, .7, .6);
-        e.KeyDown(Key.D9, false, false); Drag("blur", .35, .35, .7, .65); log.AppendLine(line.ToString()); e.Finish();
+        e.KeyDown(Key.D9, false, false); Drag("blur", .35, .35, .7, .65); e.KeyDown(Key.S, false, false); Drag("spotlight", .3, .3, .7, .65); log.AppendLine(line.ToString()); e.Finish();
     }
 
     static void Editor(string dir, float k, Action<string, object, object> expect)
@@ -236,6 +281,12 @@ static class UiTest
         Click(e.At(4).P[0]); var line2 = Box(4); Tug(4, 40, 30); expect(x + "a pencil line is stretched", Near(Box(4).Width, line2.Width + 40 * k) && Near(Box(4).Height, line2.Height + 30 * k), true);
         Click(Pt(1050, 290)); Tug(3, 40, 0); expect(x + "blur", Box(5), R(1000, 250, 140, 80));
         Click(Pt(580, 300)); Click(e.Swatch(3)); expect(x + "the color of a chosen object", e.At(0).Color, new SKColor(52, 199, 89)); Look.Dark = false; Save("changed-light"); Look.Dark = true;
+        foreach (var (id, own) in Accents.All.Select(a => (a.Id, "")).Append((Accents.Own, "#FFE14D")))
+        {
+            App.Settings.Accent = id; App.Settings.OwnAccent = own; Look.Paint(); int c = Accents.Of(id, own);
+            expect(x + $"the color {id}", (Look.Accent, Look.OnAccent), (Look.Rgb(c), id == Accents.Own ? Look.Rgb(0x1B1C1F) : SKColors.White)); Save("color-" + id);
+        }
+        App.Settings.Accent = "blue"; App.Settings.OwnAccent = ""; Look.Paint();
         Pressed(Key.Delete); expect(x + "Delete removes it", e.ShapeCount, 5); e.KeyDown(Key.Z, true, false); expect(x + "and undo brings it back", e.ShapeCount, 6);
         Click(Pt(580, 300)); Pressed(Key.Escape); expect(x + "Esc first lets it go", (closed, e.Picked == null), (false, true));
         for (int i = 0; i < 40; i++) e.KeyDown(Key.Z, true, false);

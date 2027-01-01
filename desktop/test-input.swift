@@ -27,7 +27,7 @@ case "double":
     let x = Double(a[2])!, y = Double(a[3])!; mouse(.mouseMoved, x, y); for _ in 1...2 { mouse(.leftMouseDown, x, y); mouse(.leftMouseUp, x, y) }
 case "windows": // sizes of the windows of NitSnap
     for w in CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? [] where w[kCGWindowOwnerName as String] as? String == "NitSnap" {
-        if let d = w[kCGWindowBounds as String] as? [String: Double] { print("\(Int(d["Width"] ?? 0))x\(Int(d["Height"] ?? 0))") }
+        if let d = w[kCGWindowBounds as String] as? [String: Double] { print("\(Int(d["Width"] ?? 0))x\(Int(d["Height"] ?? 0))" + (a.count > 2 ? " \(Int(d["X"] ?? 0)) \(Int(d["Y"] ?? 0))" : "")) }
     }
 case "cursor": // what the system tells about the mouse cursor
     let c = NSCursor.currentSystem; print("cursor: size \(c?.image.size ?? .zero), hot spot \(c?.hotSpot ?? .zero), at \(CGEvent(source: nil)?.location ?? .zero)")

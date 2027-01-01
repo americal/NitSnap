@@ -110,6 +110,15 @@ near "the note about the last one is not in the picture" "$(pixel "$res/all.png"
 day="$HOME/Pictures/NitSnap/$(date +%F)"; ls -l "$day"
 check "files in the folder of the day" "$(ls "$day" 2>/dev/null | wc -l)" 5
 check "nobody else can open the folder" "$(stat -c %a "$HOME/Pictures/NitSnap" "$day" | tr '\n' ' ')" "700 700 "
+echo "== a window with one click, the same area again"
+convert -size 400x300 xc:'#22aa55' "$res/green.png"; display "$res/green.png" >/dev/null 2>&1 & viewer=$!; sleep 3
+at=$(xdotool search --onlyvisible --class display getwindowgeometry --shell 2>/dev/null | sed -n 's/^[XY]=//p' | head -2 | paste -sd ' '); read -r x y <<< "$at"; echo "the window is at $at"; x=$((${x:-0} + 200)); y=$((${y:-0} + 150))
+xdotool mousemove 5 890 key Print; sleep 3; xdotool mousemove $x $y; sleep 1; import -window root "$res/10-window.png"; near "the window lights up" "$(pixel "$res/10-window.png" $x,$y)" '#22aa55'; near "the rest stays dark" "$(pixel "$res/10-window.png" 50,880)" '#1d386f'
+xdotool click 1; sleep 1; xdotool key ctrl+c; sleep 2; timeout 10 xclip -selection clipboard -t image/png -o > "$res/window.png"; got=$(size "$res/window.png"); w=${got%x*}; h=${got#*x}
+[ "${w:-0}" -ge 400 ] && [ "$w" -le 412 ] && [ "${h:-0}" -ge 300 ] && [ "$h" -le 340 ] && echo "ok   the window is copied with its title: $got" || { echo "FAIL the window is copied: $got"; bad=1; }
+near "its color" "$(pixel "$res/window.png" 200,200)" '#22aa55'; kill $viewer
+xdotool key Print; sleep 3; xdotool key Print; sleep 1; import -window root "$res/11-again.png"; xdotool key ctrl+c; sleep 2; timeout 10 xclip -selection clipboard -t image/png -o > "$res/again.png"
+check "the key a second time takes the same area" "$(size "$res/again.png")" "$got"; near "now without the window" "$(pixel "$res/again.png" 200,200)" '#3366cc'
 nitsnap --quit; sleep 2
 if kill -0 $app 2>/dev/null; then echo "FAIL it does not quit"; bad=1; kill $app; else echo "ok   it quits"; fi
 
