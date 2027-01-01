@@ -8,7 +8,7 @@ app="$PWD/dist/${1:-arm64}/NitSnap.app"; exe="$app/Contents/MacOS/NitSnap"; data
 check() { if [ "$2" = "$3" ]; then echo "ok   $1: $2"; else echo "FAIL $1: $2 (expected $3)"; bad=1; fi; }
 limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
 
-echo "== editor"; limit 120 "$exe" --uitest "$res/ui" || bad=1
+echo "== editor"; limit 400 "$exe" --uitest "$res/ui" || bad=1
 echo "== screenshot"; limit 60 "$exe" --shot "$res/shot.png" || bad=1
 
 echo "== real keys and mouse"

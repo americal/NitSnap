@@ -4,27 +4,6 @@ using SkiaSharp;
 
 namespace NitSnap;
 
-/// Interface language: English or Russian, picked from the system or from the menu.
-static class L
-{
-    public static bool Russian;
-    public static string T(string en, string ru) => Russian ? ru : en;
-    public static void Use(string setting) => Russian = setting == "ru" || setting != "en" && System_() is "ru" or "be" or "uk" && setting != "en";
-
-    static string System_()
-    {
-        try
-        {
-            string s = "";
-            if (OperatingSystem.IsMacOS()) s = Sh.Run("/usr/bin/defaults", 3000, "read", "-g", "AppleLocale").Out;
-            else foreach (var v in new[] { "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG" }) if ((s = Environment.GetEnvironmentVariable(v) ?? "") != "") break;
-            s = s.Trim().ToLowerInvariant();
-            return s.Length >= 2 ? s[..2] : "en";
-        }
-        catch { return "en"; }
-    }
-}
-
 /// Colors of the interface, dark or light.
 static class Look
 {
@@ -81,6 +60,13 @@ class Settings
     public string SaveFormat { get; set; } = "";
     public uint Color { get; set; } = 0xFFFF3B30;
     public int Thickness { get; set; } = 3;
+    /// What the rectangle tool draws.
+    public string Figure { get; set; } = "";
+    /// Look for a newer version once a day.
+    public bool AutoUpdate { get; set; } = true;
+    public DateTime UpdateChecked { get; set; }
+    /// The version that told the news last.
+    public string SeenVersion { get; set; } = "";
     public bool KeepHistory { get; set; } = true;
     /// Languages for text recognition with Tesseract, up to three: more are slower and make more mistakes.
     public string[] TextLanguages { get; set; } = { "eng", "rus" };
@@ -88,15 +74,17 @@ class Settings
     public string LightMode { get; set; } = "auto";
     public DateTime LightOffered { get; set; }
 
+    /// There were settings already: this is not the first start.
+    [System.Text.Json.Serialization.JsonIgnore] public bool Found;
     static readonly object gate = new();
     static string FilePath => Path.Combine(App.DataDir, "settings.json");
     public static Settings Load()
     {
-        try { return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new(); } catch { return new(); }
+        try { var s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new(); s.Found = true; return s; } catch { return new(); }
     }
     public void Save()
     {
-        try { lock (gate) { App.Private(App.DataDir); File.WriteAllText(FilePath, JsonSerializer.Serialize(this)); } }
+        try { lock (gate) { App.Private(App.DataDir); File.WriteAllText(FilePath + ".new", JsonSerializer.Serialize(this)); File.Move(FilePath + ".new", FilePath, true); } } // never half a file
         catch (Exception ex) { App.Log("settings: " + ex.Message); }
     }
 }
@@ -110,6 +98,7 @@ class Shape
     public float K = 1;               // screen scale: 2 on a Retina display
     public List<SKPointI> P = new();
     public string Text = "";
+    public Figure Kind;               // of the rectangle tool
     public int Number;                // step number
     public SKBitmap Patch;            // the ready text
     public SKImage Blurred;           // the whole screenshot, blurred: a blur shows a part of it
@@ -203,14 +192,15 @@ class Shape
         float lim = r + Stroke / 2;
         if (Tool == Tool.Rect)
         {
-            SKPointI a = P[0], c = P[^1], b = new(c.X, a.Y), d = new(a.X, c.Y);
-            return Dist(p, a, b) <= lim || Dist(p, b, c) <= lim || Dist(p, c, d) <= lim || Dist(p, d, a) <= lim;
+            var o = Corners(); for (int i = 0; i < o.Length; i++) if (Dist(p, o[i], o[(i + 1) % o.Length]) <= lim) return true;
+            return false;
         }
         if (P.Count == 1) return Dist(p, P[0], P[0]) <= lim;
         for (int i = 1; i < P.Count; i++) if (Dist(p, P[i - 1], P[i]) <= lim) return true;
         return false;
     }
-    static double Dist(SKPointI p, SKPointI a, SKPointI b)
+    SKPoint[] Corners() { var b = Norm(P[0], P[^1]); return Figures.Outline(Kind, b.Left, b.Top, b.Width, b.Height, 40 * K).Select(p => new SKPoint(p.X, p.Y)).ToArray(); }
+    static double Dist(SKPointI p, SKPoint a, SKPoint b)
     {
         double dx = b.X - a.X, dy = b.Y - a.Y, l = dx * dx + dy * dy;
         double t = l == 0 ? 0 : Math.Clamp(((p.X - a.X) * dx + (p.Y - a.Y) * dy) / l, 0, 1);
@@ -245,7 +235,10 @@ class Shape
                     g.DrawPath(tip, fill);
                 }
                 break;
-            case Tool.Rect: g.DrawRect(Norm(P[0], P[^1]), pen); break;
+            case Tool.Rect:
+                if (Kind == Figure.Rect) g.DrawRect(Norm(P[0], P[^1]), pen); else if (Kind == Figure.Ellipse) g.DrawOval(Norm(P[0], P[^1]), pen);
+                else using (var path = new SKPath()) { path.AddPoly(Corners()); g.DrawPath(path, pen); }
+                break;
             case Tool.Blur:
                 var box = Norm(P[0], P[^1]);
                 if (Blurred != null) { var part = SKRect.Create(box.Left, box.Top, box.Width, box.Height); g.DrawImage(Blurred, part, part); }
@@ -279,11 +272,25 @@ static class Ui
         }
         return SKFontManager.Default.MatchCharacter(null, style, null, 'Ж') ?? SKTypeface.Default;
     }
-    public static float Measure(string s, float size, bool b = false) { using var p = new SKPaint { Typeface = b ? bold : normal, TextSize = size }; return p.MeasureText(s); }
+    // Arabic, Hindi, Thai and similar letters change their form next to each other, and no font has the letters of all languages: Avalonia draws those texts.
+    static readonly Dictionary<(string, bool), bool> hard = new(); static readonly Dictionary<(string, float, SKColor, bool), SKBitmap> ready = new();
+    static bool Hard(string s, bool b)
+    {
+        if (hard.TryGetValue((s, b), out var h)) return h; if (hard.Count > 2000) hard.Clear();
+        var f = b ? bold : normal; return hard[(s, b)] = s.Any(c => c is >= '\u0590' and < '\u1100' || !f.ContainsGlyph(c));
+    }
+    static SKBitmap Ready(string s, float size, SKColor c, bool b)
+    {
+        if (ready.TryGetValue((s, size, c, b), out var p)) return p; if (ready.Count > 300) ready.Clear(); // a picture can still be on its way to the screen, so it is not disposed here
+        return ready[(s, size, c, b)] = TextPainter.Draw(s, size, c, b);
+    }
+    public static float Measure(string s, float size, bool b = false) { if (s != "" && Hard(s, b)) return TextPainter.Width(s, size, b); using var p = new SKPaint { Typeface = b ? bold : normal, TextSize = size }; return p.MeasureText(s); }
 
     /// Centered both ways, on whole pixels: only there letters are sharp.
     public static void Text(SKCanvas g, string s, SKRect r, float size, SKColor c, bool b = false)
     {
+        if (s == "") return;
+        if (Hard(s, b)) { var t = Ready(s, size, c.WithAlpha(255), b); using var q = new SKPaint { Color = SKColors.White.WithAlpha(c.Alpha) }; g.DrawBitmap(t, MathF.Round(r.MidX - t.Width / 2f), MathF.Round(r.MidY - t.Height / 2f), q); return; }
         using var p = new SKPaint { Typeface = b ? bold : normal, TextSize = size, Color = c, IsAntialias = true, SubpixelText = false };
         p.GetFontMetrics(out var m);
         g.DrawText(s, MathF.Round(r.MidX - p.MeasureText(s) / 2), MathF.Round(r.MidY + (m.CapHeight > 0 ? m.CapHeight : size * 0.7f) / 2), p);

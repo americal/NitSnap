@@ -15,7 +15,7 @@ static class UiTest
         try
         {
             foreach (float k in new[] { 1f, 2f }) Editor(dir, k, Expect);
-            Files(dir, log, Expect);
+            Files(dir, log, Expect); Languages(dir, log, Expect);
             foreach (var (w, h, k) in new[] { (1920, 1080, 1f), (2560, 1440, 1f), (3840, 2160, 2f) }) { Speed(w, h, k, false, log); Speed(w, h, k, true, log); }
             if (Ocr.Available)
             {
@@ -34,6 +34,44 @@ static class UiTest
         log.AppendLine(ok ? "RESULT: PASS" : "RESULT: FAIL");
         File.WriteAllText(Path.Combine(dir, "report.txt"), log.ToString()); Console.WriteLine(log);
         return ok ? 0 : 1;
+    }
+
+    /// All texts are translated and fit, in every language.
+    static void Languages(string dir, StringBuilder log, Action<string, object, object> expect)
+    {
+        foreach (var (tag, id) in new[] { ("zh_TW.UTF-8", "zh-Hant"), ("zh-Hans-CN", "zh-Hans"), ("nn:en", "nb"), ("de_AT.UTF-8@euro", "de"), ("C.UTF-8", "en"), ("", "en"), ("ru_RU.UTF-8", "ru") }) expect($"the language for \"{tag}\"", L.Find(tag), id);
+        string site = Updates.Page.Replace("latest", "tag/"); expect("the newest version is read", Updates.Parse(site + "v1.10.2"), new Version(1, 10, 2, 0));
+        foreach (var bad in new[] { null, site + "v1.4.0-beta", site + "v1.4.0/../x", "https://example.com/releases/tag/v9.9.9" }) expect("other addresses are not a version", Updates.Parse(bad), null);
+        expect("a newer version is newer, the same is not", (Updates.Parse(site + $"v{Updates.Current.ToString(3)}") > Updates.Current, Updates.Parse(site + "v99.0.0") > Updates.Current), (false, true));
+
+        var to = Path.Combine(dir, "languages"); Directory.CreateDirectory(to); var was = App.Settings; App.Settings = new(); int wrong = 0, texts = 0;
+        using var bg = Capture.New(1400, 900); using (var g = new SKCanvas(bg)) g.Clear(SKColors.SteelBlue);
+        foreach (var (id, _) in L.All)
+        {
+            L.Use(id); if (L.Id != id) { expect("language " + id, L.Id, id); continue; }
+            void Bad(string what) { if (wrong++ < 30) log.AppendLine($"     {id}: {what}"); }
+            var e = new Editor(bg, 1, SKColors.Red, 4); foreach (var t in e.TooLong()) Bad("hint too long: " + t);
+            void Save(string name) { using var b = Capture.New(e.W, e.H); using (var g = new SKCanvas(b)) e.Paint(g); File.WriteAllBytes(Path.Combine(to, $"{id}-{name}.png"), Output.Png(b)); }
+            Save("start"); e.Down(new(200, 150), false); e.Move(new(1200, 600), false); e.Up(new(1200, 600)); e.KeyDown(Key.D5, false, false); e.Move(e.Center("ocr"), false); Save("editor"); e.Stop();
+            void Window(Avalonia.Controls.Window w, string name)
+            {
+                w.ShowActivated = false; w.Show(); Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                foreach (var t in Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(w).OfType<Avalonia.Controls.TextBlock>())
+                {
+                    if (string.IsNullOrEmpty(t.Text) || !t.IsVisible) continue; texts++;
+                    if (t.TextLayout.Width > t.Bounds.Width + 1 || t.TextLayout.Height > t.Bounds.Height + 1 || t.TextLayout.TextLines.Any(l => l.HasCollapsed)) Bad($"{name} does not fit: {t.Text}");
+                }
+                using (var p = new Avalonia.Media.Imaging.RenderTargetBitmap(new((int)Math.Max(1, w.Bounds.Width), (int)Math.Max(1, w.Bounds.Height)))) { p.Render(w); p.Save(Path.Combine(to, $"{id}-{name}.png")); }
+                w.Close();
+            }
+            var about = new AboutWindow(); about.Say(L.T("You have the newest version", "У вас самая новая версия")); Window(about, "about"); Window(new NewsWindow(News.Since("")), "news"); Window(new LightWindow(() => { }), "light");
+            Window(new TextWindow("NitSnap 123"), "text"); Window(new HistoryWindow(_ => { }), "history"); var all = new SKRect(0, 0, 100, 100);
+            foreach (bool many in new[] { false, true }) Window(new Toast(bg, many ? L.T("All monitors are copied", "Все экраны скопированы") : L.T("The monitor is copied", "Экран скопирован"), L.Ltr("1400 × 900") + "\n" + L.T("Click to show the file", "Нажмите, чтобы показать файл"), () => { }, about.Screens, all, 9), many ? "toast" : "toast1");
+            Window(new Toast(null, L.T("Screenshots are saved to a folder", "Снимки сохраняются в папку"), "/home/user/Pictures/NitSnap\n" + L.T("You can change this in the icon menu.", "Изменить это можно в меню значка."), () => { }, about.Screens, all, 9), "saved");
+            Window(new Toast(null, L.T("NitSnap {0} is available", "Вышла версия NitSnap {0}", "1.5.0"), L.T("Click to open the download page", "Нажмите, чтобы открыть страницу загрузки"), () => { }, about.Screens, all, 9), "update");
+        }
+        expect($"{texts} texts in {L.All.Length} languages do not fit", wrong, 0); expect("texts without a translation", string.Join(" | ", L.Missing), "");
+        L.Use("en"); App.Settings = was;
     }
 
     /// Formats, the folder by dates and the WebP files of the Windows version.
@@ -152,6 +190,16 @@ static class UiTest
         Pressed(Key.Delete); expect(x + "Delete removes it", e.ShapeCount, 5); e.KeyDown(Key.Z, true, false); expect(x + "and undo brings it back", e.ShapeCount, 6);
         Click(Pt(580, 300)); Pressed(Key.Escape); expect(x + "Esc first lets it go", (closed, e.Picked == null), (false, true));
         for (int i = 0; i < 40; i++) e.KeyDown(Key.Z, true, false);
+        // The figures, the same key for the next one, and the remembered choice.
+        Pressed(Key.Escape); closed = false; if (e.ShapeCount != 0) expect(x + "empty", e.ShapeCount, 0); Pressed(Key.D1); Pressed(Key.D5); int at = 420;
+        for (int i = 0; i < Figures.All.Length; i++, at += 125) { if (i > 0) Pressed(Key.D5); Drag(at, 230, at + 100, 310); expect(x + $"the key again draws the next figure, {Figures.All[i]}", e.At(i).Kind, Figures.All[i]); }
+        Pressed(Key.D5); expect(x + "after the last one comes the first", e.Own.Kind, Figure.Rect); at = 420;
+        for (int i = 0; i < Figures.All.Length; i++, at += 125) { var p = Figures.Outline(Figures.All[i], S(at), S(230), S(100), S(80), 40 * k)[0]; expect(x + $"{Figures.All[i]}: the line is touched, the middle and the outside are not", (e.At(i).Hit(new((int)p.X, (int)p.Y), 3), e.At(i).Hit(Pt(at + 50, 270), 5), e.At(i).Hit(Pt(at - 11, 270), 3)), (true, false, false)); }
+        Click(e.Center(Figure.Star)); Drag(420, 400, 560, 540); expect(x + "a click on the star draws a star", e.At(6).Kind, Figure.Star);
+        Use(Tool.Arrow); e.Wheel(1); var mine = e.Own; Drag(620, 520, 760, 420); expect(x + "one thickness for all tools", e.At(7).Width, (float)mine.Thickness);
+        e.Wheel(1); e.Wheel(1); mine = e.Own; Pressed(Key.D1); Click(Pt(420 + 3 * 125 + 50, 230)); expect(x + "a chosen triangle shows its own figure and thickness", (e.Picked?.Kind ?? Figure.Rect, e.Now.Kind, e.Now.Thickness != mine.Thickness), (Figure.Triangle, Figure.Triangle, true));
+        Click(e.Center(Figure.Diamond)); expect(x + "a chosen figure can become another", e.At(3).Kind, Figure.Diamond); Save("figures");
+        Pressed(Key.Escape); expect(x + "afterwards the person's thickness is back", (e.Now.Thickness, e.Now.Kind), (mine.Thickness, Figure.Diamond)); for (int i = 0; i < 40; i++) e.KeyDown(Key.Z, true, false);
         e.KeyDown(Key.Escape, false, false); expect(x + "Esc closes", closed, true);
         e.Stop();
     }

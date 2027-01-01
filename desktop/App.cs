@@ -22,6 +22,7 @@ namespace NitSnap;
 /// nitsnap --about        version and author
 /// nitsnap --quit         stop the running copy
 /// nitsnap --background   start without taking a screenshot (used at login)
+/// nitsnap --update       look for a newer version
 /// nitsnap --uitest DIR   test the editor and save pictures
 /// nitsnap --shot FILE    save one monitor to a file and quit
 static class Program
@@ -35,7 +36,7 @@ static class Program
         App.Settings = Settings.Load(); L.Use(App.Settings.Language);
         if (!args.Any(a => a is "--uitest" or "--shot"))
         {
-            string cmd = args.Contains("--quit") ? "quit" : args.Contains("--history") ? "history" : args.Contains("--about") ? "about" : args.Contains("--screen") ? "screen" : args.Contains("--all") ? "all" : args.Contains("--background") ? "nothing" : "capture";
+            string cmd = args.Contains("--quit") ? "quit" : args.Contains("--history") ? "history" : args.Contains("--about") ? "about" : args.Contains("--update") ? "update" : args.Contains("--screen") ? "screen" : args.Contains("--all") ? "all" : args.Contains("--background") ? "nothing" : "capture";
             if (Remote.Send(cmd) || cmd == "quit") return 0;
         }
         Frames.Use();
@@ -80,9 +81,15 @@ class App : Application
     public static readonly string DataDir = Path.Combine(Environment.GetFolderPath(OperatingSystem.IsMacOS() ? Environment.SpecialFolder.ApplicationData : Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "NitSnap");
     public static void Log(string s)
     {
-        try { Private(DataDir); File.AppendAllText(Path.Combine(DataDir, "log.txt"), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {s}\n"); } catch { }
+        try
+        {
+            Private(DataDir); var file = Path.Combine(DataDir, "log.txt");
+            lock (logging) { if (new FileInfo(file) is { Exists: true, Length: > 1 << 20 }) File.Move(file, file + ".old", true); File.AppendAllText(file, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {s}\n"); }
+        }
+        catch { }
     }
 
+    static readonly object logging = new();
     /// Makes a folder that other users of this computer cannot open: screenshots may show anything.
     public static void Private(string dir)
     {
@@ -119,18 +126,47 @@ class App : Application
         tray.Clicked += (_, _) => Shoot(150);
         TrayIcon.SetIcons(this, new TrayIcons { tray });
         _ = SetTheme(); if (PlatformSettings != null) PlatformSettings.ColorValuesChanged += (_, _) => _ = SetTheme();
-        SetHotkeys();
-        _ = Remote.Listen(cmd => { if (cmd == "capture") Shoot(0); else if (cmd is "screen" or "all") Whole(cmd == "all", 0); else if (cmd == "history") ShowHistory(); else if (cmd == "about") new AboutWindow().Show(); else if (cmd == "quit") Quit(); });
+        SetHotkeys(); StartUpdates();
+        _ = Remote.Listen(cmd => { if (cmd == "capture") Shoot(0); else if (cmd is "screen" or "all") Whole(cmd == "all", 0); else if (cmd == "history") ShowHistory(); else if (cmd == "about") new AboutWindow().Show(); else if (cmd == "update") LookForUpdate(true); else if (cmd == "quit") Quit(); });
         if (OperatingSystem.IsMacOS() && !Mac.Allowed) AskMac();
         else if (a.Contains("--capture")) Shoot(0);
         else if (a.Contains("--screen") || a.Contains("--all")) Whole(a.Contains("--all"), 300);
         else if (a.Contains("--history")) ShowHistory();
         else if (a.Contains("--about")) new AboutWindow().Show();
+        else if (a.Contains("--update")) LookForUpdate(true);
         else if (keyTaken && !a.Contains("--background")) KeyHelp();
         Log($"started, key {(keyTaken ? "not available" : keys[1]?.Title)}{(Capture.Wayland ? ", Wayland" : "")}");
     }
 
-    void Quit() { foreach (var k in keys) k?.Dispose(); tray.IsVisible = false; life.Shutdown(); }
+    // ---------- a newer version ----------
+    readonly DispatcherTimer daily = new() { Interval = TimeSpan.FromMinutes(1) }; bool looking;
+    void StartUpdates()
+    {
+        string was = Settings.SeenVersion; var now = Updates.Current.ToString(3);
+        if (was != now) { Settings.SeenVersion = now; Settings.Save(); var lines = News.Since(was); if (Settings.Found && lines.Length > 0) new NewsWindow(lines).Show(); }
+        daily.Tick += (_, _) => { daily.Interval = TimeSpan.FromMinutes(20); if (Settings.AutoUpdate && !busy && Math.Abs((DateTime.UtcNow - Settings.UpdateChecked).TotalHours) >= 20) LookForUpdate(false); };
+        daily.Start();
+    }
+    /// NitSnap does not replace itself here, it only tells that there is something newer. "asked": the person wants an answer in any case.
+    async void LookForUpdate(bool asked)
+    {
+        if (looking) return; looking = true; AboutWindow w = null; if (asked) { w = new AboutWindow(); w.Show(); w.Say(L.T("Checking for updates…", "Проверяю обновления…")); }
+        try
+        {
+            if (!asked) { Settings.UpdateChecked = DateTime.UtcNow; Settings.Save(); } // without the internet it does not ask all the time
+            await Updates.Check(); bool newer = Updates.Newest > Updates.Current; string v = Updates.Newest.ToString(3);
+            if (asked) w.Say(newer ? L.T("NitSnap {0} is available", "Вышла версия NitSnap {0}", v) : L.T("You have the newest version", "У вас самая новая версия"), newer);
+            else if (newer && !busy)
+            {
+                await HideToast(); var s = root.Screens.Primary ?? root.Screens.All[0];
+                toast = new Toast(null, L.T("NitSnap {0} is available", "Вышла версия NitSnap {0}", v), L.T("Click to open the download page", "Нажмите, чтобы открыть страницу загрузки"), () => _ = root.Launcher.LaunchUriAsync(new Uri(Updates.Page)), root.Screens, SKRect.Create(s.Bounds.X, s.Bounds.Y, s.Bounds.Width, s.Bounds.Height), 12); toast.Show();
+            }
+        }
+        catch (Exception ex) { Log("update: " + ex.Message); if (asked) w.Say(L.T("Could not update: ", "Не удалось обновить: ") + ex.Message, true); }
+        finally { looking = false; }
+    }
+
+    void Quit() { daily.Stop(); foreach (var k in keys) k?.Dispose(); tray.IsVisible = false; life.Shutdown(); }
 
     async Task<int> SaveShot(string file)
     {
@@ -157,7 +193,7 @@ class App : Application
 
     void LanguageHelp() => new MessageWindow(L.T("Text recognition languages", "Языки распознавания текста"),
         L.T("Languages come from your system's packages. On Ubuntu, Debian and Mint, for example, Hebrew is added with\n\n    sudo apt install tesseract-ocr-heb\n\nOther codes:\n", "Языки ставятся пакетами вашей системы. Например, в Ubuntu, Debian и Mint иврит добавляет команда\n\n    sudo apt install tesseract-ocr-heb\n\nКоды других языков:\n")
-        + string.Join(", ", Ocr.Languages.Select(x => $"{x.Name} {x.Id.Replace('_', '-')}")) + L.T($"\n\nThen restart NitSnap and choose up to {Ocr.Most} languages in this menu.", $"\n\nПотом перезапустите NitSnap и выберите в этом меню до {Ocr.Most} языков.")).Show();
+        + string.Join(", ", Ocr.Languages.Select(x => $"{x.Name} {x.Id.Replace('_', '-')}")) + L.T("\n\nThen restart NitSnap and choose up to {0} languages in this menu.", "\n\nПотом перезапустите NitSnap и выберите в этом меню до {0} языков.", Ocr.Most)).Show();
 
     void AskMac()
     {
@@ -175,7 +211,7 @@ class App : Application
             if (check is { } c) { i.ToggleType = NativeMenuItemToggleType.CheckBox; i.IsChecked = c; }
             (to ?? m).Items.Add(i);
         }
-        string Key(int id, string set, (string Id, string Title)[] list) { var t = list.FirstOrDefault(c => c.Id == set).Title; return Capture.Wayland || set == "" || t == null ? "" : keys[id] != null ? $"  ({t})" : L.T($"  ({t} is taken)", $"  ({t} занята)"); }
+        string Key(int id, string set, (string Id, string Title)[] list) { var t = list.FirstOrDefault(c => c.Id == set).Title; return Capture.Wayland || set == "" || t == null ? "" : keys[id] != null ? $"  ({t})" : "  (" + L.T("{0} is taken", "{0} занята", t) + ")"; }
         Add(L.T("Capture an area", "Снимок области") + Key(1, keys[1]?.Id ?? Settings.Hotkey, Hotkey.Choices), () => Shoot(300));
         Add(L.T("Capture this monitor", "Снимок этого экрана") + Key(2, Settings.ScreenHotkey, Hotkey.MoreChoices), () => Whole(false, 300));
         Add(L.T("Capture all monitors", "Снимок всех экранов") + Key(3, Settings.AllHotkey, Hotkey.MoreChoices), () => Whole(true, 300));
@@ -230,10 +266,12 @@ class App : Application
         Add(L.T("Open screenshots folder", "Открыть папку снимков"), () => { try { Output.Folder(Settings.Folder); _ = root.Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(Settings.Folder)); } catch (Exception ex) { Log("folder: " + ex.Message); } });
         Add(L.T("Start at login", "Запускать при входе"), () => { try { Autostart.Set(!Autostart.On); } catch (Exception ex) { Log("autostart: " + ex); } MakeMenu(); }, Autostart.On);
         var lang = new NativeMenu();
-        foreach (var (id, title) in new[] { ("auto", L.T("Same as the system", "Как в системе")), ("en", "English"), ("ru", "Русский") })
+        foreach (var (id, title) in L.All.Prepend(("auto", L.T("Same as the system", "Как в системе"))))
             Add(title, () => { Settings.Language = id; Settings.Save(); L.Use(id); MakeMenu(); }, Settings.Language == id, lang);
-        m.Items.Add(new NativeMenuItem("Language / Язык") { Menu = lang });
+        m.Items.Add(new NativeMenuItem(L.Id == "en" ? "Language" : L.T("Language", "Язык") + " / Language") { Menu = lang });
         m.Items.Add(new NativeMenuItemSeparator());
+        Add(L.T("Check for updates automatically", "Проверять обновления автоматически"), () => { Settings.AutoUpdate = !Settings.AutoUpdate; Settings.Save(); MakeMenu(); }, Settings.AutoUpdate);
+        Add(L.T("Check for updates", "Проверить обновления"), () => LookForUpdate(true));
         Add(L.T("About NitSnap", "О программе"), () => new AboutWindow().Show());
         Add(L.T("Quit NitSnap", "Выйти из NitSnap"), Quit);
         tray.Menu = m;
@@ -260,7 +298,7 @@ class App : Application
         else if (file != null && !Settings.AutoTold)
         {
             Settings.AutoTold = true; Settings.Save(); if (quiet) return;
-            toast = new Toast(null, L.T("Screenshots are saved to a folder", "Снимки сохраняются в папку"), Settings.Folder + "\n" + L.T("You can change this in the icon menu.", "Изменить это можно в меню значка."), () => Output.Show(file), root.Screens, at.Area, 9); toast.Show();
+            toast = new Toast(null, L.T("Screenshots are saved to a folder", "Снимки сохраняются в папку"), L.Ltr(Settings.Folder) + "\n" + L.T("You can change this in the icon menu.", "Изменить это можно в меню значка."), () => Output.Show(file), root.Screens, at.Area, 9); toast.Show();
         }
     }
 
@@ -276,7 +314,7 @@ class App : Application
             var shot = all ? await Capture.TakeAll(root.Screens) : await Capture.Take(root.Screens); var png = await Task.Run(() => Output.Png(shot.Image));
             Log($"{(all ? "all monitors" : "monitor")} {shot.Image.Width}x{shot.Image.Height}");
             await Output.Copy(root, png); var file = await Task.Run(() => Output.Finish(shot.Image, png)); Saved(file, shot, true);
-            var text = $"{shot.Image.Width} × {shot.Image.Height}\n" + (file != null ? L.T("Click to show the file", "Нажмите, чтобы показать файл") : L.T("Click to save to a file", "Нажмите, чтобы сохранить"));
+            var text = L.Ltr($"{shot.Image.Width} × {shot.Image.Height}") + "\n" + (file != null ? L.T("Click to show the file", "Нажмите, чтобы показать файл") : L.T("Click to save to a file", "Нажмите, чтобы сохранить"));
             toast = new Toast(shot.Image, all ? L.T("All monitors are copied", "Все экраны скопированы") : L.T("The monitor is copied", "Экран скопирован"), text,
                 async () => { if (file != null) { Output.Show(file); return; } var w = new FolderWindow(); w.Show(); try { await Output.SaveAs(w, shot.Image); } catch (Exception ex) { Log("save: " + ex); } w.Close(); }, root.Screens, shot.Area, 4.5);
             toast.Show();

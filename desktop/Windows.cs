@@ -19,14 +19,14 @@ namespace NitSnap;
 /// Draws typed text. Avalonia lays it out, so every language works, also right to left.
 static class TextPainter
 {
-    static readonly Typeface face = new(FontFamily.Default, FontStyle.Normal, FontWeight.Bold);
-    static TextLayout Layout(string s, float size, IBrush b) => new(s, face, size, b);
+    static readonly Typeface thick = new(FontFamily.Default, FontStyle.Normal, FontWeight.Bold), plain = new(FontFamily.Default);
+    static TextLayout Layout(string s, float size, IBrush b, bool bold) => new(s, bold ? thick : plain, size, b);
 
-    public static float Width(string s, float size) { if (s == "") return 0; using var l = Layout(s, size, Brushes.Black); return (float)l.WidthIncludingTrailingWhitespace; }
+    public static float Width(string s, float size, bool bold = true) { if (s == "") return 0; using var l = Layout(s, size, Brushes.Black, bold); return (float)l.WidthIncludingTrailingWhitespace; }
 
-    public static SKBitmap Draw(string s, float size, SKColor c)
+    public static SKBitmap Draw(string s, float size, SKColor c, bool bold = true)
     {
-        using var l = Layout(s, size, new SolidColorBrush(Color.FromRgb(c.Red, c.Green, c.Blue)));
+        using var l = Layout(s, size, new SolidColorBrush(Color.FromRgb(c.Red, c.Green, c.Blue)), bold);
         var px = new PixelSize(Math.Max(1, (int)Math.Ceiling(l.WidthIncludingTrailingWhitespace) + 2), Math.Max(1, (int)Math.Ceiling(l.Height)));
         using var t = new RenderTargetBitmap(px); using (var g = t.CreateDrawingContext()) using (g.PushRenderOptions(new RenderOptions { TextRenderingMode = TextRenderingMode.Antialias })) l.Draw(g, default);
         var b = Capture.New(px.Width, px.Height);
@@ -119,7 +119,7 @@ class OverlayWindow : Window
 
     public OverlayWindow(Shot s)
     {
-        shot = s; ed = new Editor(s.Image, s.Scale, new SKColor(App.Settings.Color), App.Settings.Thickness) { Light = App.Settings.LightMode == "on" };
+        shot = s; ed = new Editor(s.Image, s.Scale, new SKColor(App.Settings.Color), App.Settings.Thickness, Figures.Parse(App.Settings.Figure)) { Light = App.Settings.LightMode == "on" };
         Title = "NitSnap"; SystemDecorations = SystemDecorations.None; ShowInTaskbar = false; Topmost = true; CanResize = false; Background = Brushes.Black;
         var view = new Surface(ed); Content = view;
         ed.Closing = Close; ed.HistoryWanted = () => { OpenHistory = true; Close(); };
@@ -140,7 +140,7 @@ class OverlayWindow : Window
         Closed += (_, _) =>
         {
             Frames.Stop(); Slow = view.Slow; App.Log(view.Report);
-            ed.Stop(); App.Settings.Color = (uint)ed.Color; App.Settings.Thickness = ed.Thickness; App.Settings.Save(); closed.TrySetResult();
+            ed.Stop(); App.Settings.Color = (uint)ed.Own.Color; App.Settings.Thickness = ed.Own.Thickness; App.Settings.Figure = ed.Own.Kind.ToString(); App.Settings.Save(); closed.TrySetResult();
         };
     }
     IntPtr NsWindow => (TryGetPlatformHandle() as IMacOSTopLevelPlatformHandle)?.NSWindow ?? IntPtr.Zero;
@@ -185,17 +185,18 @@ abstract class Dialog : Window
     protected static IBrush Back => Of(Look.Back); protected static IBrush Card => Of(Look.Card); protected static IBrush Ink => Of(Look.Ink); protected static IBrush Muted => Of(Look.Muted); protected static IBrush Accent => Of(Look.Accent);
     protected Dialog()
     {
+        if (L.RightToLeft) FlowDirection = FlowDirection.RightToLeft;
         Background = Back; Foreground = Ink; Topmost = true; WindowStartupLocation = WindowStartupLocation.CenterScreen;
         using (var s = typeof(App).Assembly.GetManifestResourceStream("logo.png")) Icon = new WindowIcon(s);
         KeyDown += (_, e) => { if (e.Key == Key.Escape) Close(); };
-        Opened += (_, _) => Activate();
+        Opened += (_, _) => { if (ShowActivated) Activate(); };
     }
     protected static Button Btn(string text, bool main, Action act)
     {
         var b = new Button { Content = text, Background = main ? Accent : Card, Foreground = main ? Brushes.White : Ink, Padding = new Thickness(18, 8), CornerRadius = new CornerRadius(8) };
         b.Click += (_, _) => act(); return b;
     }
-    protected static StackPanel Bar(params Control[] c) { var p = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 14, 0, 0) }; p.Children.AddRange(c); DockPanel.SetDock(p, Dock.Bottom); return p; }
+    protected static WrapPanel Bar(params Control[] c) { var p = new WrapPanel { Margin = new Thickness(0, 14, 0, 0) }; foreach (var b in c) b.Margin = new Thickness(0, 4, 8, 0); p.Children.AddRange(c); DockPanel.SetDock(p, Dock.Bottom); return p; }
 }
 
 class MessageWindow : Dialog
@@ -230,8 +231,10 @@ class Toast : Window
     public Toast(SKBitmap img, string title, string text, Action click, Screens screens, SKRect area, double seconds)
     {
         Title = "NitSnap"; SystemDecorations = SystemDecorations.None; Topmost = true; ShowInTaskbar = false; ShowActivated = false; CanResize = false; Width = 370; Height = 96; Background = Dialog.Of(Look.Back); Cursor = new Cursor(StandardCursorType.Hand);
+        if (L.RightToLeft) FlowDirection = FlowDirection.RightToLeft;
+        double room = Width - 30 - (img != null ? 124 : 0), big = 14, small_ = 12; while (big > 10 && TextPainter.Width(title, (float)big) > room) big -= .5; while (small_ > 9 && text.Split('\n').Any(t => TextPainter.Width(t, (float)small_, false) > room * (img != null ? 1 : 2))) small_ -= .5;
         var lines = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 8, 0), Children = {
-            new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeight.Bold, Foreground = Dialog.Of(Look.Ink), TextTrimming = TextTrimming.CharacterEllipsis }, new TextBlock { Text = text, FontSize = 12, Foreground = Dialog.Of(Look.Muted), TextWrapping = TextWrapping.Wrap, MaxLines = 3 } } };
+            new TextBlock { Text = title, FontSize = big, FontWeight = FontWeight.Bold, Foreground = Dialog.Of(Look.Ink), TextTrimming = TextTrimming.CharacterEllipsis }, new TextBlock { Text = text, FontSize = small_, Foreground = Dialog.Of(Look.Muted), TextWrapping = TextWrapping.Wrap, MaxLines = 3 } } };
         var row = new DockPanel();
         if (img != null)
         {
@@ -266,20 +269,38 @@ class LightWindow : Dialog
 class AboutWindow : Dialog
 {
     public const string Author = "Michael Shapar", Site = "https://github.com/americal/NitSnap";
+    readonly TextBlock news = new() { FontSize = 14, Foreground = Ink, TextWrapping = TextWrapping.Wrap, IsVisible = false, Margin = new Thickness(0, 6, 0, 0) }, versions = new() { FontSize = 14, Foreground = Muted, TextWrapping = TextWrapping.Wrap };
+    static string Versions => L.T("Installed: ", "Установлена: ") + Updates.Current.ToString(3) + "     " + L.T("Newest: ", "Новейшая: ") + (Updates.Newest?.ToString(3) ?? "…");
+    /// The answer about a newer version.
+    public void Say(string text, bool page = false) { news.Text = text; news.IsVisible = true; versions.Text = Versions; if (page) to = Updates.Page; }
+    string to = Site;
     public AboutWindow()
     {
-        Title = L.T("About NitSnap", "О программе NitSnap"); Width = 420; SizeToContent = SizeToContent.Height; CanResize = false;
+        versions.Text = Versions;
+        Title = L.T("About NitSnap", "О программе NitSnap"); Width = 460; SizeToContent = SizeToContent.Height; CanResize = false;
         Bitmap logo; using (var s = typeof(App).Assembly.GetManifestResourceStream("logo.png")) logo = new Bitmap(s);
         TextBlock T(string text, double size, IBrush c) => new() { Text = text, FontSize = size, Foreground = c, TextWrapping = TextWrapping.Wrap };
         Content = new DockPanel { Margin = new Thickness(22), Children =
         {
-            Bar(Btn(L.T("Open on GitHub", "Открыть на GitHub"), true, () => _ = Launcher.LaunchUriAsync(new Uri(Site))), Btn(L.T("Close", "Закрыть"), false, Close)),
-            new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18, Children =
+            Bar(Btn(L.T("Open on GitHub", "Открыть на GitHub"), true, () => _ = Launcher.LaunchUriAsync(new Uri(to))), Btn(L.T("Close", "Закрыть"), false, Close)),
+            new DockPanel { Children =
             {
-                new Image { Source = logo, Width = 76, Height = 76, VerticalAlignment = VerticalAlignment.Top },
-                new StackPanel { Spacing = 4, Children = { T("NitSnap", 22, Ink), T(L.T("Version ", "Версия ") + typeof(App).Assembly.GetName().Version.ToString(3), 14, Muted), T(L.T("Author: ", "Автор: ") + Author, 14, Ink), T(L.T("Free software, GNU GPL version 3, no warranty", "Свободная программа, GNU GPL версии 3, без гарантий"), 13, Muted) } }
+                new Image { Source = logo, Width = 76, Height = 76, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 18, 0) },
+                new StackPanel { Spacing = 4, Children = { T("NitSnap", 22, Ink), versions, T(L.T("Author: ", "Автор: ") + Author, 14, Ink), T(L.T("Free software, GNU GPL version 3, no warranty", "Свободная программа, GNU GPL версии 3, без гарантий"), 13, Muted), news } }
             } }
         } };
+    }
+}
+
+/// What is new, shown once after an update.
+class NewsWindow : Dialog
+{
+    public NewsWindow(string[] lines)
+    {
+        Title = "NitSnap"; Width = 460; SizeToContent = SizeToContent.Height; CanResize = false; ShowActivated = false;
+        var list = new StackPanel { Spacing = 8, Children = { new TextBlock { Text = L.T("NitSnap is updated to {0}", "NitSnap обновлён до {0}", Updates.Current.ToString(3)), FontSize = 19, FontWeight = FontWeight.Bold, Foreground = Ink, TextWrapping = TextWrapping.Wrap } } };
+        foreach (var t in lines) { var dot = new TextBlock { Text = "•", FontSize = 14, Foreground = Ink, Margin = new Thickness(0, 0, 10, 0) }; list.Children.Add(new DockPanel { Children = { dot, new TextBlock { Text = t, FontSize = 14, Foreground = Ink, TextWrapping = TextWrapping.Wrap } } }); }
+        Content = new DockPanel { Margin = new Thickness(22), Children = { Bar(Btn(L.T("Close", "Закрыть"), true, Close), Btn(L.T("Open on GitHub", "Открыть на GitHub"), false, () => _ = Launcher.LaunchUriAsync(new Uri(Updates.Page)))), list } };
     }
 }
 
@@ -289,15 +310,15 @@ class TextWindow : Dialog
     public TextWindow(string text)
     {
         Title = L.T("Recognized text", "Распознанный текст"); Width = 620; Height = 400;
-        var note = new TextBlock { Text = L.T("The text is already copied. You can edit it here.", "Текст уже скопирован. Здесь его можно поправить."), Foreground = Muted, Margin = new Thickness(0, 0, 0, 10) }; DockPanel.SetDock(note, Dock.Top);
-        var box = new TextBox { Text = text, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, FontSize = 15 };
-        Content = new DockPanel { Margin = new Thickness(16), Children = { note, Bar(Btn(L.T("Copy", "Копировать"), true, async () => { await Output.CopyText(this, box.Text ?? ""); note.Text = L.T("Copied.", "Скопировано."); }), Btn(L.T("Close", "Закрыть"), false, Close)), box } };
+        var note = new TextBlock { Text = L.T("The text is already copied. You can edit it here.", "Текст уже скопирован. Здесь его можно поправить."), Foreground = Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) }; DockPanel.SetDock(note, Dock.Top);
+        var box = new TextBox { Text = text, FlowDirection = FlowDirection.LeftToRight, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, FontSize = 15 };
+        Content = new DockPanel { Margin = new Thickness(16), Children = { note, Bar(Btn(L.T("Copy", "Копировать"), true, async () => { await Output.CopyText(this, box.Text ?? ""); note.Text = L.T("Copied", "Скопировано"); }), Btn(L.T("Close", "Закрыть"), false, Close)), box } };
     }
 }
 
 class HistoryWindow : Dialog
 {
-    readonly WrapPanel list = new(); readonly TextBlock note = new() { Foreground = Muted, Margin = new Thickness(4, 0, 0, 10) }; readonly Action<SKBitmap> pin;
+    readonly WrapPanel list = new(); readonly TextBlock note = new() { Foreground = Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 0, 0, 10) }; readonly Action<SKBitmap> pin;
     public HistoryWindow(Action<SKBitmap> pin)
     {
         this.pin = pin; Title = L.T("Recent screenshots", "Последние снимки"); Width = 790; Height = 520;
@@ -315,7 +336,7 @@ class HistoryWindow : Dialog
     void Reload()
     {
         sure = false; list.Children.Clear(); var files = Output.History();
-        note.Text = files.Length == 0 ? L.T("Your recent screenshots will appear here.", "Здесь появятся последние снимки.") : L.T($"Click a screenshot to copy it. The last {Output.Keep} are kept.", $"Щёлкните снимок, чтобы скопировать его. Хранятся последние {Output.Keep}.");
+        note.Text = files.Length == 0 ? L.T("Your recent screenshots will appear here.", "Здесь появятся последние снимки.") : L.T("Click a screenshot to copy it. The last {0} are kept.", "Щёлкните снимок, чтобы скопировать его. Хранятся последние {0}.", Output.Keep);
         foreach (var f in files)
         {
             Bitmap thumb; PixelSize size;
@@ -324,7 +345,7 @@ class HistoryWindow : Dialog
             var b = new Button
             {
                 Background = Card, Width = 232, Height = 176, Margin = new Thickness(4), Padding = new Thickness(8), CornerRadius = new CornerRadius(8), HorizontalContentAlignment = HorizontalAlignment.Center,
-                Content = new StackPanel { Spacing = 8, Children = { new Image { Source = thumb, Height = 126, Width = 214, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly }, new TextBlock { Text = $"{name[8..10]}.{name[5..7]} {name[11..13]}:{name[14..16]}   {size.Width} × {size.Height}", Foreground = Muted, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center } } }
+                Content = new StackPanel { Spacing = 8, Children = { new Image { Source = thumb, Height = 126, Width = 214, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly }, new TextBlock { Text = $"{name[8..10]}.{name[5..7]} {name[11..13]}:{name[14..16]}   {size.Width} × {size.Height}", FlowDirection = FlowDirection.LeftToRight, Foreground = Muted, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center } } }
             };
             b.Click += async (_, _) => { using var p = Read(f); await Output.Copy(this, p); Close(); };
             MenuItem I(string t, Action a) { var i = new MenuItem { Header = t }; i.Click += (_, _) => a(); return i; }
