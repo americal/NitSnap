@@ -45,7 +45,7 @@ static class Output
             {
                 Program.Log("clipboard: " + ex.Message);
                 var again = L.T("The clipboard is used by another program. Try again?", "Буфер обмена занят другой программой. Попробовать ещё раз?");
-                if (MessageBox.Show(owner, again, "NitSnap", MessageBoxButtons.RetryCancel) != DialogResult.Retry) return false;
+                if (Theme.Ask(owner, again, "NitSnap", MessageBoxButtons.RetryCancel) != DialogResult.Retry) return false;
             }
         }
     }
@@ -86,7 +86,7 @@ static class Output
         // The extension typed by hand decides, then the list.
         string ext = Path.GetExtension(dlg.FileName).TrimStart('.').ToLowerInvariant() switch { "jpeg" => "jpg", "tiff" => "tif", var x => x }, format = Formats.Any(f => f.Id == ext) ? ext : Formats[dlg.FilterIndex - 1].Id;
         try { Write(bmp, dlg.FileName, format); }
-        catch (Exception ex) { MessageBox.Show(owner, L.T("Could not save: ", "Не удалось сохранить: ") + ex.Message, L.T("Screenshot", "Скриншот")); return false; }
+        catch (Exception ex) { Theme.Ask(owner, L.T("Could not save: ", "Не удалось сохранить: ") + ex.Message, L.T("Screenshot", "Скриншот")); return false; }
         st.SaveFolder = Path.GetDirectoryName(dlg.FileName); st.SaveFormat = format; st.Save();
         return true;
     }

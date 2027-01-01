@@ -1,15 +1,4 @@
-using System.Globalization;
-
 namespace NitSnap;
-
-/// Interface language: English or Russian, picked from Windows or from the tray menu.
-static class L
-{
-    public static bool Russian;
-    public static string T(string en, string ru) => Russian ? ru : en;
-    public static void Use(string setting) =>
-        Russian = setting == "ru" || setting != "en" && CultureInfo.CurrentUICulture.TwoLetterISOLanguageName is "ru" or "be" or "uk" && setting != "en";
-}
 
 /// Small helpers that .NET Framework lacks.
 static class U

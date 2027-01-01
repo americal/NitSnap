@@ -27,6 +27,12 @@ class Settings
     public string SaveFormat { get; set; } = "";
     public int ColorArgb { get; set; } = Color.FromArgb(255, 59, 48).ToArgb();
     public int Thickness { get; set; } = 3;
+    /// What the rectangle tool draws, a name from Figure.
+    public string Figure { get; set; } = "Rect";
+    public bool AutoUpdate { get; set; } = true;
+    public DateTime UpdateChecked { get; set; }
+    /// The version whose news the person has seen.
+    public string SeenVersion { get; set; } = "";
     public bool KeepHistory { get; set; } = true;
     /// Languages for copying text from an image, up to three.
     public string[] TextLanguages { get; set; } = { "eng", "rus" };
@@ -37,13 +43,17 @@ class Settings
     static string FilePath => Path.Combine(Program.DataDir, "settings.json");
     public static Settings Load()
     {
+        Found = File.Exists(FilePath);
         try { return new JavaScriptSerializer().Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new(); }
-        catch { return new(); }
+        catch (Exception ex) { if (Found) Program.Log("settings: " + ex.Message); return new(); }
     }
+    /// There were settings when the program started: it is not the first start.
+    public static bool Found;
     public void Save()
     {
         if (SelfTest.Active) return; // tests never touch the settings of the person at the computer
-        try { Directory.CreateDirectory(Program.DataDir); File.WriteAllText(FilePath, new JavaScriptSerializer().Serialize(this)); }
+        // Written aside and then put in place, so that a power cut cannot leave half a file.
+        try { Directory.CreateDirectory(Program.DataDir); var part = FilePath + ".new"; File.WriteAllText(part, new JavaScriptSerializer().Serialize(this)); if (File.Exists(FilePath)) File.Replace(part, FilePath, null); else File.Move(part, FilePath); }
         catch (Exception ex) { Program.Log("settings: " + ex.Message); }
     }
 }
@@ -62,6 +72,13 @@ static class Program
     public static void Log(string s)
     {
         try { Directory.CreateDirectory(DataDir); File.AppendAllText(Path.Combine(DataDir, "log.txt"), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {s}\r\n"); } catch { }
+    }
+
+    /// The log keeps its newer half when it grows over a megabyte.
+    static void TrimLog()
+    {
+        var f = Path.Combine(DataDir, "log.txt");
+        try { if (new FileInfo(f) is { Exists: true, Length: > 1 << 20 }) { var t = File.ReadAllText(f); File.WriteAllText(f, t.Substring(t.Length / 2)); } } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     [STAThread]
@@ -87,7 +104,7 @@ static class Program
 
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Application.ThreadException += (_, e) => Log(e.Exception.ToString());
-        quit.Reset();
+        quit.Reset(); TrimLog();
         using var tray = new Tray(signal, quit);
         Application.Run();
         return 0;
@@ -182,6 +199,26 @@ class Tray : NativeWindow, IDisposable
         try { foreach (var s in Screen.AllScreens) Capture.Take(s).Dispose(); } catch (Exception ex) { Program.Log("warm-up: " + ex.Message); }
         wait = ThreadPool.RegisterWaitForSingleObject(signal, (_, _) => PostMessage(Handle, WM_APP_CAPTURE, IntPtr.Zero, IntPtr.Zero), null, -1, false);
         waitQuit = ThreadPool.RegisterWaitForSingleObject(quit, (_, _) => PostMessage(Handle, WM_APP_QUIT, IntPtr.Zero, IntPtr.Zero), null, -1, true);
+        ShowNews(); daily.Tick += (_, _) => Update(); daily.Start();
+    }
+
+    // ---------- updates ----------
+    readonly System.Windows.Forms.Timer daily = new() { Interval = 60000 }; bool waiting;
+    /// Nothing that would be lost is open. The settings and the news are closed without a question.
+    bool Free(bool byHand) => !busy && Application.OpenForms.Cast<Form>().All(f => f is NewsWindow || byHand && f is SettingsWindow or AboutWindow) && (byHand || !Updates.FullScreen);
+    async void Update()
+    {
+        daily.Interval = 20 * 60000; if (!waiting) Updates.Clean();
+        var s = Program.Settings; if (!s.AutoUpdate || !Free(false) || !waiting && Math.Abs((DateTime.UtcNow - s.UpdateChecked).TotalHours) < 20) return;
+        waiting = !await Updates.Run(() => Free(false) && s.AutoUpdate);
+    }
+    /// The button in the settings.
+    public async void UpdateNow() => waiting = !await Updates.Run(() => Free(true));
+    void ShowNews()
+    {
+        var s = Program.Settings; string was = s.SeenVersion; if (was == About.Version) return;
+        s.SeenVersion = About.Version; s.Save(); if (!Settings.Found) return; // the first start
+        var news = News.Since(was); if (news.Length > 0) new NewsWindow(news).Show();
     }
 
     AboutWindow about; SettingsWindow settings;
@@ -219,18 +256,19 @@ class Tray : NativeWindow, IDisposable
         {
             var k = KeyFor(id); if (k.Title == null) { shots[id].ShortcutKeyDisplayString = ""; continue; }
             if (!registered[id]) registered[id] = RegisterHotKey(Handle, id, k.Mod | 0x4000 /* NOREPEAT */, (uint)k.Key);
-            missing |= !registered[id]; shots[id].ShortcutKeyDisplayString = registered[id] ? k.Title : L.T($"{k.Title} is taken", $"{k.Title} занята");
+            missing |= !registered[id]; shots[id].ShortcutKeyDisplayString = registered[id] ? k.Title : L.T("{0} is taken", "{0} занята", k.Title);
         }
-        icon.Text = registered[1] ? "NitSnap" : L.T($"NitSnap: {KeyFor(1).Title} is taken", $"NitSnap: клавиша {KeyFor(1).Title} занята");
+        icon.Text = registered[1] ? "NitSnap" : Cut("NitSnap: " + L.T("{0} is taken", "клавиша {0} занята", KeyFor(1).Title));
         if (retry.Enabled != missing) retry.Enabled = missing;
     }
+    static string Cut(string s) => s.Length > 63 ? s.Substring(0, 62) + "…" : s; // Windows allows no more here
     /// After a change of the keys; says so if key number "about" is taken by another program.
     public void Register(int about)
     {
         for (int id = 1; id <= 3; id++) if (registered[id]) { UnregisterHotKey(Handle, id); registered[id] = false; }
         Take(); var k = KeyFor(about); if (registered[about] || k.Title == null) return;
         Program.Log($"hotkey {k.Title} busy");
-        icon.ShowBalloonTip(5000, L.T("The key is taken", "Клавиша занята"), L.T($"Another program uses {k.Title}. Pick another key in the settings or close that program.", $"{k.Title} сейчас использует другая программа. Выберите другую клавишу в настройках или закройте ту программу."), ToolTipIcon.Warning);
+        icon.ShowBalloonTip(5000, L.T("The key is taken", "Клавиша занята"), L.T("Another program uses {0}. Pick another key in the settings or close that program.", "{0} сейчас использует другая программа. Выберите другую клавишу в настройках или закройте ту программу.", k.Title), ToolTipIcon.Warning);
     }
 
     HistoryWindow history;
@@ -322,7 +360,7 @@ class Tray : NativeWindow, IDisposable
     public void Dispose()
     {
         wait.Unregister(null); waitQuit.Unregister(null);
-        icon.Visible = false; icon.Dispose(); retry.Dispose();
+        icon.Visible = false; icon.Dispose(); retry.Dispose(); daily.Dispose();
         for (int id = 1; id <= 3; id++) if (registered[id]) UnregisterHotKey(Handle, id);
         DestroyHandle();
     }

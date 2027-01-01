@@ -61,10 +61,14 @@ static class Theme
     static readonly Renderer renderer = new();
     public static void Style(ToolStripDropDown m)
     {
-        m.Renderer = renderer; m.BackColor = Back; m.ForeColor = Ink; m.Font = new Font("Segoe UI", 10);
+        m.Renderer = renderer; m.BackColor = Back; m.ForeColor = Ink; m.Font = new Font(L.Font, 10); if (L.RightToLeft) m.RightToLeft = RightToLeft.Yes;
         m.HandleCreated += (_, _) => RoundCorners(m.Handle); m.Opening += (_, _) => { m.BackColor = Back; m.ForeColor = Ink; }; // the theme can change while the menu waits
     }
     public static ContextMenuStrip Menu() { var m = new ContextMenuStrip(); Style(m); return m; }
+    /// Where a line of text begins in this language.
+    public static TextFormatFlags Side => L.RightToLeft ? TextFormatFlags.Right | TextFormatFlags.RightToLeft : TextFormatFlags.Left;
+    public static DialogResult Ask(IWin32Window owner, string text, string title, MessageBoxButtons b = MessageBoxButtons.OK, MessageBoxIcon i = MessageBoxIcon.None) =>
+        MessageBox.Show(owner, text, title, b, i, MessageBoxDefaultButton.Button1, L.RightToLeft ? MessageBoxOptions.RtlReading | MessageBoxOptions.RightAlign : 0);
     public static Button Btn(string text, bool main, Action act)
     {
         var b = new Button { Text = text, AutoSize = true, FlatStyle = FlatStyle.Flat, BackColor = main ? Accent : Card, ForeColor = main ? Color.White : Ink, Padding = new Padding(10, 4, 10, 4), Margin = new Padding(0, 0, 8, 0) };
@@ -225,7 +229,7 @@ class Toast : Form
     public Toast(Bitmap img, Screen screen, bool copied, string file, bool all)
     {
         this.img = img; title = !copied ? L.T("Saved", "Снимок сохранён") : all ? L.T("All monitors are copied", "Все экраны скопированы") : L.T("The monitor is copied", "Экран скопирован");
-        text = $"{img.Width} × {img.Height}\n" + (file != null ? L.T("Click to show the file", "Нажмите, чтобы показать файл") : L.T("Click to save to a file", "Нажмите, чтобы сохранить"));
+        text = L.Ltr($"{img.Width} × {img.Height}") + "\n" + (file != null ? L.T("Click to show the file", "Нажмите, чтобы показать файл") : L.T("Click to save to a file", "Нажмите, чтобы сохранить"));
         AutoScaleMode = AutoScaleMode.None; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.Manual; ShowInTaskbar = false; TopMost = true; DoubleBuffered = true; BackColor = Theme.Back; Cursor = Cursors.Hand; Text = "NitSnap";
         Location = screen.WorkingArea.Location; _ = Handle; Size = new Size(S(360), S(92)); Location = new Point(screen.WorkingArea.Right - Width - S(16), screen.WorkingArea.Bottom - Height - S(16));
         SetWindowDisplayAffinity(Handle, 0x11); // the next screenshot does not see it
@@ -237,12 +241,14 @@ class Toast : Form
     protected override void OnShown(EventArgs e) { base.OnShown(e); Theme.RoundCorners(Handle); }
     protected override void OnPaint(PaintEventArgs e)
     {
-        var g = e.Graphics; int pad = S(12); var room = new Rectangle(pad, pad, S(112), Height - 2 * pad); float k = Math.Min(room.Width / (float)img.Width, room.Height / (float)img.Height);
+        var g = e.Graphics; int pad = S(12); bool rtl = L.RightToLeft; var room = new Rectangle(rtl ? Width - pad - S(112) : pad, pad, S(112), Height - 2 * pad); float k = Math.Min(room.Width / (float)img.Width, room.Height / (float)img.Height);
         int w = Math.Max(1, (int)(img.Width * k)), h = Math.Max(1, (int)(img.Height * k)); g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.Half;
         g.DrawImage(img, new Rectangle(room.X + (room.Width - w) / 2, room.Y + (room.Height - h) / 2, w, h));
-        int x = room.Right + S(14); using var bold = new Font("Segoe UI", S(15), FontStyle.Bold, GraphicsUnit.Pixel); using var small = new Font("Segoe UI", S(13), GraphicsUnit.Pixel);
-        TextRenderer.DrawText(g, title, bold, new Rectangle(x, S(14), Width - x - S(6), S(22)), Theme.Ink, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-        TextRenderer.DrawText(g, text, small, new Rectangle(x, S(38), Width - x - S(6), S(44)), Theme.Muted, TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+        int x = rtl ? S(6) : room.Right + S(14), w_ = Width - room.Width - pad - S(20);
+        Font Fitting(string t, int px, FontStyle st) { while (true) { var f = new Font(L.Font, S(px), st, GraphicsUnit.Pixel); if (px <= 9 || TextRenderer.MeasureText(g, t, f).Width <= w_) return f; f.Dispose(); px--; } }
+        using var bold = Fitting(title, 15, FontStyle.Bold); using var small = Fitting(text, 13, FontStyle.Regular);
+        TextRenderer.DrawText(g, title, bold, new Rectangle(x, S(14), w_, S(22)), Theme.Ink, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | Theme.Side);
+        TextRenderer.DrawText(g, text, small, new Rectangle(x, S(38), w_, S(44)), Theme.Muted, TextFormatFlags.EndEllipsis | Theme.Side);
     }
     protected override void Dispose(bool d) { if (d) { off.Dispose(); img.Dispose(); } base.Dispose(d); }
 }
@@ -252,16 +258,16 @@ class TextWindow : Form
 {
     public TextWindow(string text, bool copied)
     {
-        Text = L.T("Recognized text", "Распознанный текст"); Font = new Font("Segoe UI", 10); BackColor = Theme.Back; ForeColor = Theme.Ink; KeyPreview = true; ShowIcon = false;
+        Text = L.T("Recognized text", "Распознанный текст"); Font = new Font(L.Font, 10); if (L.RightToLeft) RightToLeft = RightToLeft.Yes; BackColor = Theme.Back; ForeColor = Theme.Ink; KeyPreview = true; ShowIcon = false;
         ClientSize = new Size(620, 400); StartPosition = FormStartPosition.CenterScreen; Padding = new Padding(14); TopMost = true; MinimizeBox = false;
-        var box = new TextBox { Multiline = true, Dock = DockStyle.Fill, ScrollBars = ScrollBars.Vertical, BackColor = Theme.Card, ForeColor = Theme.Ink, BorderStyle = BorderStyle.None, Text = text, Font = new Font("Segoe UI", 11), AcceptsReturn = true };
+        var box = new TextBox { Multiline = true, Dock = DockStyle.Fill, ScrollBars = ScrollBars.Vertical, BackColor = Theme.Card, ForeColor = Theme.Ink, BorderStyle = BorderStyle.None, Text = text, Font = new Font(L.Font, 11), AcceptsReturn = true, RightToLeft = RightToLeft.No };
         var note = new Label { Text = copied ? L.T("The text is already copied. You can edit it here.", "Текст уже скопирован. Здесь его можно поправить.") : L.T("The clipboard is busy, press Copy.", "Буфер обмена занят, нажмите «Копировать»."), Dock = DockStyle.Top, Height = 30, ForeColor = Theme.Muted };
         var bar = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 50, Padding = new Padding(0, 10, 0, 0), WrapContents = false };
         bar.Controls.Add(Theme.Btn(L.T("Copy", "Копировать"), true, () =>
         {
             if (box.Text == "") return;
-            try { Clipboard.SetDataObject(box.Text, true, 10, 100); note.Text = L.T("Copied.", "Скопировано."); }
-            catch (ExternalException) { note.Text = L.T("The clipboard is busy, please try again.", "Буфер обмена занят, попробуйте ещё раз."); }
+            try { Clipboard.SetDataObject(box.Text, true, 10, 100); note.Text = L.T("Copied", "Скопировано"); }
+            catch (ExternalException) { note.Text = L.T("The clipboard is busy, please try again", "Буфер обмена занят, попробуйте ещё раз"); }
         }));
         bar.Controls.Add(Theme.Btn(L.T("Close", "Закрыть"), false, Close));
         Controls.Add(box); Controls.Add(note); Controls.Add(bar);
@@ -276,7 +282,7 @@ class TextWindow : Form
 class HistoryWindow : Form
 {
     readonly FlowLayoutPanel list = new() { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(10) };
-    readonly Label note = new() { Dock = DockStyle.Top, Height = 40, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(16, 0, 0, 0) };
+    readonly Label note = new() { Dock = DockStyle.Top, Height = 40, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(16, 0, 16, 0) };
     readonly Action<Bitmap, Point> pin;
     readonly Func<string[]> source;
 
@@ -299,13 +305,13 @@ class HistoryWindow : Form
     public HistoryWindow(Action<Bitmap, Point> pin, Func<string[]> source = null)
     {
         this.pin = pin; this.source = source ?? Output.History;
-        Text = L.T("Recent screenshots", "Последние снимки"); Font = new Font("Segoe UI", 9.5f); BackColor = Theme.Back; ForeColor = Theme.Ink; KeyPreview = true; ShowIcon = false;
+        Text = L.T("Recent screenshots", "Последние снимки"); Font = new Font(L.Font, 9.5f); if (L.RightToLeft) RightToLeft = RightToLeft.Yes; BackColor = Theme.Back; ForeColor = Theme.Ink; KeyPreview = true; ShowIcon = false;
         ClientSize = new Size(1020, 640); StartPosition = FormStartPosition.CenterScreen;
-        var bar = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 52, Padding = new Padding(16, 8, 0, 0), WrapContents = false };
+        var bar = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 52, Padding = new Padding(16, 8, 16, 0), WrapContents = false };
         bar.Controls.Add(Theme.Btn(L.T("Close", "Закрыть"), false, Close));
         bar.Controls.Add(Theme.Btn(L.T("Clear history", "Очистить историю"), false, () =>
         {
-            if (MessageBox.Show(this, L.T("Delete all screenshots from the history? Files you saved yourself will stay.", "Удалить все снимки из истории? Сохранённые вами файлы останутся."), L.T("History", "История"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            if (Theme.Ask(this, L.T("Delete all screenshots from the history? Files you saved yourself will stay.", "Удалить все снимки из истории? Сохранённые вами файлы останутся."), L.T("History", "История"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             foreach (var f in Output.History()) try { File.Delete(f); } catch (IOException) { }
             Reload();
         }));
@@ -341,7 +347,7 @@ class HistoryWindow : Form
         var all = new List<(string, Thumb)>(); turn++;
         foreach (Control c in list.Controls.Cast<Control>().ToArray()) c.Dispose();
         var files = source();
-        note.Text = files.Length == 0 ? L.T("Your recent screenshots will appear here.", "Здесь появятся последние снимки.") : L.T($"Click a screenshot to copy it. The last {Output.Keep} are kept.", $"Щёлкните снимок, чтобы скопировать его. Хранятся последние {Output.Keep}.");
+        note.Text = files.Length == 0 ? L.T("Your recent screenshots will appear here.", "Здесь появятся последние снимки.") : L.T("Click a screenshot to copy it. The last {0} are kept.", "Щёлкните снимок, чтобы скопировать его. Хранятся последние {0}.", Output.Keep);
         foreach (var f in files)
         {
             var t = new Thumb { Caption = "" }; all.Add((f, t));

@@ -8,7 +8,7 @@ enum Tool { None, Pencil, Line, Arrow, Rect, Marker, Text, Step, Blur, Eraser, P
 /// A drawn object. It never changes once it is in the list, so the undo history keeps lists only.
 class Shape
 {
-    public Tool Tool; public Color Color; public float Width;
+    public Tool Tool; public Color Color; public float Width; public Figure Kind;
     public List<Point> P = new(); public string Text = "";
     public int Number;      // step number
     public Bitmap Blurred;  // the blurred screenshot, the frame shows a part of it
@@ -93,14 +93,15 @@ class Shape
         float lim = r + Stroke / 2;
         if (Tool == Tool.Rect)
         {
-            Point a = P[0], c = P[P.Count - 1], b = new(c.X, a.Y), d = new(a.X, c.Y);
-            return Dist(p, a, b) <= lim || Dist(p, b, c) <= lim || Dist(p, c, d) <= lim || Dist(p, d, a) <= lim;
+            var o = Corners(); for (int i = 0; i < o.Length; i++) if (Dist(p, o[i], o[(i + 1) % o.Length]) <= lim) return true;
+            return false;
         }
         if (P.Count == 1) return Dist(p, P[0], P[0]) <= lim;
         for (int i = 1; i < P.Count; i++) if (Dist(p, P[i - 1], P[i]) <= lim) return true;
         return false;
     }
-    static double Dist(Point p, Point a, Point b)
+    PointF[] Corners() { var b = Overlay.Norm(P[0], P[P.Count - 1]); return Figures.Outline(Kind, b.X, b.Y, b.Width, b.Height).Select(p => new PointF(p.X, p.Y)).ToArray(); }
+    static double Dist(Point p, PointF a, PointF b)
     {
         double dx = b.X - a.X, dy = b.Y - a.Y, l = dx * dx + dy * dy;
         double t = l == 0 ? 0 : U.Clamp(((p.X - a.X) * dx + (p.Y - a.Y) * dy) / l, 0, 1);
@@ -137,7 +138,9 @@ class Shape
                     new PointF((float)(b.X - ux * head - uy * half), (float)(b.Y - uy * head + ux * half)),
                     new PointF((float)(b.X - ux * head + uy * half), (float)(b.Y - uy * head - ux * half)) });
                 break;
-            case Tool.Rect: g.DrawRectangle(pen, Overlay.Norm(a, b)); break;
+            case Tool.Rect:
+                if (Kind == Figure.Rect) g.DrawRectangle(pen, Overlay.Norm(a, b)); else if (Kind == Figure.Ellipse) g.DrawEllipse(pen, Overlay.Norm(a, b)); else g.DrawPolygon(pen, Corners());
+                break;
             case Tool.Blur:
                 var box = Overlay.Norm(a, b);
                 if (Blurred != null) { if (only is { } o) box.Intersect(o); if (box.Width > 0 && box.Height > 0) g.DrawImage(Blurred, box, box, GraphicsUnit.Pixel); }

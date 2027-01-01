@@ -12,7 +12,7 @@ namespace NitSnap;
 class Language
 {
     public string Id, Name, En, Ru, Sha; public int Size;
-    public string Title => L.T(En, Ru);
+    public string Title => L.Id == "en" ? En : L.Id == "ru" ? Ru : Name;
     public bool BuiltIn => File.Exists(Path.Combine(Languages.BuiltInDir, Id + ".traineddata"));
     public bool Downloaded => File.Exists(Path.Combine(Languages.UserDir, Id + ".traineddata")) && !BuiltIn;
     public bool Ready => BuiltIn || Downloaded;

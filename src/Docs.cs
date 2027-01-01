@@ -39,6 +39,12 @@ static class Docs
             d.Drag(950, 380, 1240, 640);
             d.Key(Keys.D9); d.Drag(982, 484, 1224, 516); d.Drag(982, 564, 1224, 596);
         });
+        Shot("shapes", new Rectangle(350, 310, 940, 530), d =>
+        {
+            d.Drag(330, 150, 1270, 700); d.Key(Keys.D5); var all = Figures.All;
+            void Put(Figure f, int color, int x1, int y1, int x2, int y2) { for (int i = 0; i < all.Length && d.F.Own.Kind != f; i++) d.Key(Keys.D5); Color(d, color); d.Drag(x1, y1, x2, y2); }
+            Put(Figure.Ellipse, 0, 838, 346, 884, 606); Put(Figure.Round, 4, 372, 350, 540, 440); Put(Figure.Star, 1, 690, 330, 770, 406); Put(Figure.Triangle, 3, 590, 380, 660, 442); Put(Figure.Diamond, 5, 960, 400, 1230, 446); Put(Figure.Ellipse, 0, 972, 560, 1160, 604);
+        });
         Shot("picker", new Rectangle(560, 250, 560, 420), d => { d.Drag(330, 150, 1270, 700); d.Key(Keys.I); d.Move(new Point(744, 500)); });
         Shot("eraser", new Rectangle(560, 250, 560, 420), d =>
         {
@@ -120,7 +126,7 @@ static class Docs
 
         Fill(g, new RectangleF(566, 322, 384, 320), 10, C(0xFFFFFF));
         double[] v = { .38, .52, .45, .63, .58, .95, .71 }; int[] col = { 0x4C8DFF, 0x17A2B8, 0x7C5CFF, 0xFF8A3D, 0x2EB872, 0xFF4D6D, 0x4C8DFF };
-        string[] days = L.Russian ? new[] { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс" } : new[] { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
+        string[] days = L.Id == "ru" ? new[] { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс" } : new[] { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
         for (int i = 0; i < 7; i++) { float h = (float)(230 * v[i]), x = 592 + i * 50; Fill(g, new RectangleF(x, 590 - h, 34, h), 6, C(col[i])); Str(g, days[i], 13, C(0x7A8296), x + 4, 602); }
 
         Fill(g, new RectangleF(966, 322, 280, 320), 10, C(0xFFFFFF));

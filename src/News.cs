@@ -1,0 +1,29 @@
+using System;
+using System.Linq;
+
+namespace NitSnap;
+
+/// What changed for the user, shown once after an update. Shared by all versions of the program.
+static class News
+{
+    static readonly (string Version, Func<string>[] Lines)[] all =
+    {
+        ("1.4.0", new Func<string>[]
+        {
+#if NET
+            () => L.T("Language", "Язык") + $": Deutsch, Español, Français, 日本語, 한국어… ({L.All.Length})",
+            () => L.T("NitSnap tells you when a newer version is out", "NitSnap сообщит, когда выйдет новая версия"),
+#else
+            () => L.T("Interface in 32 languages, the installer asks which one you want", "Интерфейс на 32 языках, установщик спросит, какой нужен"),
+            () => L.T("NitSnap updates itself and shows what is new. You can turn this off in the settings.", "NitSnap сам обновляется и показывает, что нового. Это можно отключить в настройках."),
+#endif
+            () => L.T("Ellipse, triangle, star and other shapes next to the rectangle", "Эллипс, треугольник, звезда и другие фигуры рядом с прямоугольником"),
+        }),
+    };
+    /// Everything newer than the version that was here before; an empty text means it is not known.
+    public static string[] Since(string version)
+    {
+        var old = Version.TryParse(version, out var v) ? v : new Version(1, 3, 0);
+        return all.Where(x => new Version(x.Version) > old).SelectMany(x => x.Lines).Select(f => f()).ToArray();
+    }
+}

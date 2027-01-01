@@ -45,7 +45,7 @@ static class SelfTest
 
     public static int Run(string dir, bool colors, string part = "all")
     {
-        Active = true;
+        Active = true; Program.Settings = new Settings(); // the same on every computer
         Directory.CreateDirectory(dir);
         var log = new StringBuilder();
         bool ok = true;
@@ -169,6 +169,20 @@ static class SelfTest
         d.Key(Keys.Escape);
         Expect("Esc closes", f.Visible, false);
 
+        // The figures, the same key for the next one, and the remembered choice.
+        using (var f3 = new Overlay(new Rectangle(-9000, -9000, W, H), (Bitmap)again.Clone()))
+        {
+            var d3 = new Driver(f3); d3.Drag(300, 200, 1500, 700); d3.Key(Keys.D5); int x = 340; var all = Figures.All;
+            for (int i = 0; i < all.Length; i++, x += 190) { if (i > 0) d3.Key(Keys.D5); d3.Drag(x, 260, x + 150, 380); Expect($"the key again draws the next figure, {all[i]}", f3.At(i).Kind, all[i]); }
+            d3.Key(Keys.D5); Expect("after the last one comes the first", f3.Own.Kind, Figure.Rect);
+            x = 340; for (int i = 0; i < all.Length; i++, x += 190) { var edge = Figures.Outline(all[i], x, 260, 150, 120)[0]; Expect($"{all[i]}: the line is touched, the middle and the outside are not", (f3.At(i).Hit(new Point((int)edge.X, (int)edge.Y), 3), f3.At(i).Hit(new Point(x + 75, 320), 10), f3.At(i).Hit(new Point(x - 20, 320), 3)), (true, false, false)); }
+            d3.Click(f3.Center(Figure.Star)); d3.Drag(340, 450, 520, 620); Expect("a click on the star draws a star", f3.At(6).Kind, Figure.Star);
+            d3.Tool(Tool.Arrow); Driver.Send(f3.Handle, 0x20A, 120 << 16, 0, 0); var mine = f3.Own; d3.Drag(600, 600, 800, 450); Expect("one thickness for all tools", f3.At(7).Width, (float)mine.Thickness);
+            Driver.Send(f3.Handle, 0x20A, 120 << 16, 0, 0); Driver.Send(f3.Handle, 0x20A, 120 << 16, 0, 0); mine = f3.Own; d3.Key(Keys.D1);
+            d3.Click(new Point(910 + 75, 260)); Expect("a chosen triangle shows its own figure and thickness", (f3.Picked?.Kind ?? Figure.Rect, f3.Now.Kind, f3.Now.Thickness != mine.Thickness), (Figure.Triangle, Figure.Triangle, true));
+            d3.Click(f3.Center(Figure.Diamond)); Expect("a chosen figure can become another", f3.At(3).Kind, Figure.Diamond); using (var s = d3.Snap()) s.Save(Path.Combine(dir, "figures.png"), ImageFormat.Png);
+            d3.Key(Keys.Escape); Expect("afterwards the person's thickness is back", (f3.Now.Thickness, f3.Now.Kind), (mine.Thickness, Figure.Diamond)); f3.Close();
+        }
         // The same in the light theme.
         Theme.Dark = false;
         using (var f2 = new Overlay(new Rectangle(-9000, -9000, W, H), again))
@@ -220,6 +234,7 @@ static class SelfTest
         }
 
         Program.Settings = new Settings(); Languages.UserDir = Path.Combine(dir, "tessdata");
+        Interface(dir, log, Expect);
         foreach (var lang in new[] { "en", "ru" })
         {
             L.Use(lang);
@@ -236,6 +251,46 @@ static class SelfTest
         }
         Text(dir, log, Expect);
         return ok;
+    }
+
+    /// Every window in every language: all texts are translated and fit into their places.
+    static void Interface(string dir, StringBuilder log, Action<string, object, object> expect)
+    {
+        foreach (var (tag, id) in new[] { ("zh-TW", "zh-Hant"), ("zh-CN", "zh-Hans"), ("zh_HK.UTF-8", "zh-Hant"), ("pt-BR", "pt"), ("nn-NO", "nb"), ("be-BY", "ru"), ("uk:ru", "uk"), ("de_AT.UTF-8@euro", "de"), ("C.UTF-8", "en"), ("", "en"), ("is-IS", "en") }) expect($"the language for \"{tag}\"", L.Find(tag), id);
+        string site = About.Site + "/releases/tag/"; expect("the newest version is read", Updates.Parse(site + "v1.10.2"), new Version(1, 10, 2));
+        foreach (var bad in new[] { null, site + "v1.4.0-beta", site + "v1.4.0/../../x", "https://example.com/releases/tag/v9.9.9", site + "v1.4.0\n" }) expect("other addresses are not a version", Updates.Parse(bad), null);
+        var exe = typeof(SelfTest).Assembly.Location; string sum; using (var s = File.OpenRead(exe)) using (var sha = System.Security.Cryptography.SHA256.Create()) sum = string.Concat(sha.ComputeHash(s).Select(b => b.ToString("x2")));
+        string Try(string v, string hash) { try { using var s = File.OpenRead(exe); Updates.Verify(s, exe, v, hash); return "ok"; } catch (InvalidDataException) { return "refused"; } }
+        expect("the right file, a changed one, an older one", (Try(About.Version, sum), Try(About.Version, new string('0', 64)), Try("9.9.9", sum)), ("ok", "refused", "refused"));
+
+        var pictures = Path.Combine(dir, "languages"); Directory.CreateDirectory(pictures); var small = new SortedDictionary<float, int>(); int wrong = 0, texts = 0;
+        Bitmap Shot(int w = 1400, int h = 900) { var b = new Bitmap(w, h, PixelFormat.Format32bppPArgb); using var g = Graphics.FromImage(b); g.Clear(Color.SteelBlue); return b; }
+        foreach (var (id, name) in L.All)
+        {
+            L.Use(id); if (L.Id != id) { expect("language " + id, L.Id, id); continue; }
+            void Bad(string what) { if (wrong++ < 30) log.AppendLine($"     {id}: {what}"); }
+            void Look(Control c)
+            {
+                foreach (Control k in c.Controls) Look(k);
+                if (c is not (Label or ButtonBase) || c.Text == "" || c is Label { AutoEllipsis: true }) return;
+                int w = c is CheckBox ? (int)c.GetType().GetProperty("Room").GetValue(c) : c.Width; var m = TextRenderer.MeasureText(c.Text, c.Font, new Size(w, int.MaxValue), TextFormatFlags.WordBreak); texts++;
+                if (m.Width > w || m.Height > c.Height) Bad($"does not fit, {m} in {c.Size}: {c.Text}"); if (c.Font.Size < 9) small[c.Font.Size] = small.TryGetValue(c.Font.Size, out int n) ? n + 1 : 1;
+            }
+            void Window(Form f, string file)
+            {
+                using (f)
+                {
+                    f.StartPosition = FormStartPosition.Manual; f.Location = new Point(-9000, -9000); f.Show(); Driver.Pump(30); if (f is ThemedForm) Look(f);
+                    if (f is Overlay o) { new Driver(o).Drag(200, 150, 1200, 600); Driver.Pump(20); new Driver(o).Move(o.Center("ocr")); foreach (var t in o.TooLong()) Bad("hint too long: " + t); }
+                    using var p = Driver.Snap(f); p.Save(Path.Combine(pictures, $"{id}-{file}.png"), ImageFormat.Png); f.Close();
+                }
+            }
+            Window(new SettingsWindow(null), "settings"); Window(new AboutWindow(), "about"); Window(new NewsWindow(News.Since("")), "news"); Window(new TextWindow("NitSnap 123", true), "text");
+            Window(new HistoryWindow((_, _) => { }, () => Array.Empty<string>()), "history"); Window(new Toast(Shot(), Screen.PrimaryScreen, true, "x", true), "toast"); Window(new Overlay(new Rectangle(-9000, -9000, 1400, 900), Shot()), "editor");
+            using (var o = new Overlay(new Rectangle(-9000, -9000, 1400, 900), Shot())) { var d = new Driver(o); using (var p = d.Snap()) using (var top = p.Clone(new Rectangle(0, 0, 1400, 110), p.PixelFormat)) top.Save(Path.Combine(pictures, $"{id}-hint.png"), ImageFormat.Png); o.Close(); }
+        }
+        L.Use("en"); log.AppendLine("     letters smaller than 9 points, size and number of texts: " + string.Join(", ", small.Select(x => $"{x.Key}: {x.Value}")));
+        expect($"{texts} texts in {L.All.Length} languages do not fit", wrong, 0); expect("texts without a translation", string.Join(" | ", L.Missing), "");
     }
 
     /// The window repaints only what changed. After every step of a random session the picture must be the same as after a full repaint.
