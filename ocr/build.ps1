@@ -9,7 +9,7 @@ New-Item -ItemType Directory -Force $work, $Out, (Join-Path $Out 'tessdata') | O
 $done = Join-Path $lib 'bin\tesseract.exe'
 
 $sources = [ordered]@{
-    zlib      = 'https://github.com/madler/zlib', 'da607da739fa6047df13e66a2af6b8bec7c2a498'                  # 1.3.2
+    zlib      = 'https://github.com/madler/zlib', '99623ef7097352da7993ba614161fd6a311e046e'                  # 1.4
     libpng    = 'https://github.com/pnggroup/libpng', 'cd952f49f95bb27154ae77dbb103032d95f6e580'              # 1.6.59
     leptonica = 'https://github.com/DanBloomberg/leptonica', '13275a278eb55b5746e33f95fbf5a2c8f604b3ab'       # 1.87.0
     tesseract = 'https://github.com/tesseract-ocr/tesseract', 'fd17c671c51d6f752f5497345b8cd789297042a6'      # 5.5.6
