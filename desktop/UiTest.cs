@@ -46,6 +46,12 @@ static class UiTest
 
         var to = Path.Combine(dir, "languages"); Directory.CreateDirectory(to); var was = App.Settings; App.Settings = new(); int wrong = 0, texts = 0;
         using var bg = Capture.New(1400, 900); using (var g = new SKCanvas(bg)) g.Clear(SKColors.SteelBlue);
+        using (var a = Capture.New(400, 300)) using (var b = Capture.New(400, 300)) using (var c = Capture.New(300, 400))
+        {
+            a.Erase(SKColors.White); b.Erase(SKColors.White); using (var g = new SKCanvas(b)) using (var p = new SKPaint { Color = SKColors.Black }) g.DrawRect(100, 100, 20, 30, p);
+            double same = Mac.Difference(a, a), cursor = Mac.Difference(a, b), size = Mac.Difference(a, c); b.Erase(SKColors.Navy); double other = Mac.Difference(a, b);
+            expect("the same monitor is recognized", (same == 0, cursor is > 0 and < .02, size, other), (true, true, 1.0, 1.0));
+        }
         foreach (var w in new[] { Avalonia.Media.FontWeight.Bold, Avalonia.Media.FontWeight.Normal, Avalonia.Media.FontWeight.Bold }) using (var l = new Avalonia.Media.TextFormatting.TextLayout("نسخ", new Avalonia.Media.Typeface(Avalonia.Media.FontFamily.Default, Avalonia.Media.FontStyle.Normal, w), 14, Avalonia.Media.Brushes.Black)) log.AppendLine($"     Arabic, {w}: " + (TextPainter.Boxes(l) is { Length: > 0 } x ? "empty boxes: " + x : "fine"));
         foreach (var (id, _) in L.All)
         {

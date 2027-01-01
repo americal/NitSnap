@@ -88,11 +88,15 @@ static class Mac
 
     public static Shot Take()
     {
-        var e = CGEventCreate(IntPtr.Zero); var m = CGEventGetLocation(e); if (e != IntPtr.Zero) CFRelease(e);
         var ids = new uint[16]; CGGetActiveDisplayList(16, ids, out var n);
         var r = CGDisplayBounds(CGMainDisplayID());
-        for (int i = 0; i < n; i++) { var d = CGDisplayBounds(ids[i]); if (m.X >= d.X && m.X < d.X + d.W && m.Y >= d.Y && m.Y < d.Y + d.H) { r = d; break; } }
+        for (int i = 0; i < n; i++) { var d = CGDisplayBounds(ids[i]); if (HasMouse(d)) { r = d; break; } }
         return Take(r);
+    }
+    static bool HasMouse(Rc d)
+    {
+        var e = CGEventCreate(IntPtr.Zero); var m = CGEventGetLocation(e); if (e != IntPtr.Zero) CFRelease(e);
+        return m.X >= d.X && m.X < d.X + d.W && m.Y >= d.Y && m.Y < d.Y + d.H;
     }
     /// Monitors can have different scales: the picture gets the largest one.
     public static Shot TakeAll()
@@ -104,10 +108,36 @@ static class Mac
     }
     static Shot Take(Rc r)
     {
+        var shot = TakeArea(r);
+        if (App.Settings.ShowCursor && HasMouse(r)) try { if (WithCursor(shot.Image) is { } b) { shot.Image.Dispose(); return shot with { Image = b }; } } catch (Exception ex) { App.Log("cursor: " + ex.Message); } // better a screenshot without it than none
+        return shot;
+    }
+    /// The system adds the cursor only to pictures of whole monitors, one file for each. The right one is the one that looks like the picture without the cursor.
+    static SKBitmap WithCursor(SKBitmap plain)
+    {
+        var ids = new uint[16]; CGGetActiveDisplayList(16, ids, out var n); var name = Path.Combine(Path.GetTempPath(), $"nitsnap-{Guid.NewGuid():N}-"); var files = Enumerable.Range(0, (int)n).Select(i => name + i + ".png").ToArray();
+        try
+        {
+            Sh.Run("/usr/sbin/screencapture", 15000, new[] { "-x", "-C", "-t", "png" }.Concat(files).ToArray());
+            SKBitmap best = null; double least = .5;
+            foreach (var f in files.Where(File.Exists)) { var b = Capture.Load(f); var d = Difference(plain, b); if (d < least) { best?.Dispose(); best = b; least = d; } else b.Dispose(); }
+            if (best == null) App.Log("cursor: no picture of this monitor"); return best;
+        }
+        finally { foreach (var f in files) try { File.Delete(f); } catch { } }
+    }
+    /// The part of the pixels that differ, from a grid over the picture. 1 when the sizes differ.
+    public static double Difference(SKBitmap a, SKBitmap b)
+    {
+        if (a.Width != b.Width || a.Height != b.Height) return 1; int all = 0, other = 0;
+        for (int y = 3; y < a.Height; y += 7) for (int x = 3; x < a.Width; x += 7) { var p = a.GetPixel(x, y); var q = b.GetPixel(x, y); all++; if (Math.Abs(p.Red - q.Red) + Math.Abs(p.Green - q.Green) + Math.Abs(p.Blue - q.Blue) > 12) other++; }
+        return all == 0 ? 1 : other / (double)all;
+    }
+    static Shot TakeArea(Rc r)
+    {
         var file = Path.Combine(Path.GetTempPath(), $"nitsnap-{Guid.NewGuid():N}.png");
         try
         {
-            var x = Sh.Run("/usr/sbin/screencapture", 15000, App.Settings.ShowCursor ? "-xC" : "-x", "-t", "png", "-R", FormattableString.Invariant($"{r.X:0},{r.Y:0},{r.W:0},{r.H:0}"), file);
+            var x = Sh.Run("/usr/sbin/screencapture", 15000, "-x", "-t", "png", "-R", FormattableString.Invariant($"{r.X:0},{r.Y:0},{r.W:0},{r.H:0}"), file);
             if (!File.Exists(file)) throw new InvalidOperationException("screencapture: " + (x.Err.Trim() == "" ? "code " + x.Code : x.Err.Trim()));
             var b = Capture.Load(file);
             return new Shot(b, SKRect.Create((float)r.X, (float)r.Y, (float)r.W, (float)r.H), (float)(b.Width / r.W));
