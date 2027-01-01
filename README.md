@@ -21,7 +21,7 @@
 
 ![A selected area with an arrow, a frame, a highlighted line and numbered steps](docs/en/hero.png)
 
-NitSnap is a small, free screenshot tool for Windows, macOS and Linux. Press **Print Screen**, drag over the part you need, draw on it if you like, and copy it. It captures only the monitor your mouse is on, and it opens almost instantly. A separate key copies the whole monitor, another one copies all monitors at once.
+NitSnap is a small, free screenshot tool for Windows, macOS and Linux. Press **Print Screen**, drag over the part you need or click a window, draw on it if you like, and copy it. It captures only the monitor your mouse is on, and it opens almost instantly. A separate key copies the whole monitor, another one copies all monitors at once.
 
 **[⬇ Download for Windows](https://github.com/americal/NitSnap/releases/latest/download/NitSnapSetup.exe)** (about 6 MB, no administrator rights needed) · **[macOS and Linux](https://github.com/americal/NitSnap/releases/latest)** ([how to install](#install-on-macos))
 
@@ -42,6 +42,9 @@ On Windows, NitSnap reads the real HDR picture, asks the system how bright "ordi
 | | |
 |---|---|
 | ✏️ **Draw** | Pencil, line, arrow, rectangle, ellipse, triangle, diamond, star, marker and text, 8 colors, one thickness for all tools. NitSnap remembers what you chose last |
+| 🪟 **A window with one click** | Windows light up under the mouse, a click takes the whole window. Not available on Wayland |
+| 🔁 **The same area again** | Press <kbd>R</kbd>, or the screenshot key a second time. Handy for a series of screenshots |
+| 🔦 **Spotlight** | Everything around the main thing gets dark |
 | ✋ **Change what you drew** | Click an arrow, a frame, text, a number or a blurred area, then move it, resize it or give it another color |
 | 🔢 **Step numbers** | Click to place 1, 2, 3… Great for instructions |
 | 😀 **Emoji** | 30 of them in color, as big or small as you like |
@@ -51,14 +54,24 @@ On Windows, NitSnap reads the real HDR picture, asks the system how bright "ordi
 | 💾 **Saved by itself** | Every finished screenshot goes to `Pictures/NitSnap`, into a folder for each day. The folder and the format are up to you, and it can be turned off |
 | 🗂️ **File formats** | PNG, JPEG and WebP, on Windows also BMP and TIFF |
 | 🔤 **Copy text from an image** | Works offline. On Windows: English, Russian and Hebrew built in, 12 more languages in the settings |
+| 🔳 **QR codes** | Read right from the screen, offline, with the same button as text. A link opens only when you click it |
 | 🎨 **Color picker** | A magnifier with the exact color code, copied with one click |
 | 🕘 **History** | The last 20 screenshots, one click to copy again |
 | 🖥️ **Several monitors** | Captures the one with the mouse, or all of them in one picture. On Windows, HDR and ordinary monitors work side by side |
 | 🖱️ **Mouse cursor** | Show it in the screenshot if you need it. Off until you turn it on. Not available on Wayland |
 | ⚡ **Smooth** | Made for fast monitors, and a light mode for slow computers |
 | 🌗 **Dark and light** | Follows the theme of the system, or choose one yourself |
-| 🔄 **Stays up to date** | On Windows NitSnap updates itself and shows a short list of changes, or you press **Update** in the settings. On macOS and Linux it tells you about a new version |
+| 🎨 **Your color** | Blue, green, red, purple, pink, orange or gray for buttons and frames, or any color of your own |
+| 🔄 **Stays up to date** | On Windows NitSnap updates itself and shows a short list of changes, or you press **Update** in the settings. On macOS and Linux it tells you about a new version. One note for each version, and it can be turned off |
 | 🌍 **32 languages** | The interface speaks English, Arabic, Bengali, Chinese (simplified and traditional), Czech, Danish, Dutch, Finnish, French, German, Greek, Hebrew, Hindi, Hungarian, Indonesian, Italian, Japanese, Korean, Malay, Norwegian, Persian, Polish, Portuguese, Romanian, Russian, Spanish, Swedish, Thai, Turkish, Ukrainian and Vietnamese |
+
+### Take a whole window with one click
+
+![A window lights up under the mouse, everything around it is dark](docs/en/window.png)
+
+### Put a spotlight on the main thing
+
+![One bright place on a dark screenshot, with an arrow to it](docs/en/spotlight.png)
 
 ### Mark it with the shape you need
 
@@ -106,7 +119,7 @@ On Windows, NitSnap reads the real HDR picture, asks the system how bright "ordi
 
 **Drawing feels slow?** Turn on **Light mode** in the settings. NitSnap also offers it by itself when it notices that drawing cannot keep up.
 
-**Updates:** NitSnap looks for a new version once a day and installs it by itself, but only while none of its windows is open and no program fills the whole screen. You can turn this off in the settings. The **Update** button there always works, and next to it you see the installed and the newest version.
+**Updates:** NitSnap looks for a new version once a day and installs it by itself, but only while none of its windows is open and no program fills the whole screen. In the settings you can choose that it only tells you about a new version, or not even that. The **Update** button there always works, and next to it you see the installed and the newest version.
 
 **Silent install:** `NitSnapSetup.exe /silent`
 
@@ -157,10 +170,12 @@ On a Mac use <kbd>⌘</kbd> instead of <kbd>Ctrl</kbd>.
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> or <kbd>Enter</kbd> | Copy and close |
 | <kbd>Ctrl</kbd>+<kbd>S</kbd> | Save to a file, the format is chosen there |
 | <kbd>Ctrl</kbd>+<kbd>P</kbd> | Pin to screen |
-| <kbd>Ctrl</kbd>+<kbd>T</kbd> | Copy text from the selected area |
+| <kbd>Ctrl</kbd>+<kbd>T</kbd> | Copy text or a QR code from the selected area |
+| <kbd>R</kbd>, or the screenshot key again | The area of the last screenshot |
 | <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> | Undo / redo |
 | <kbd>1</kbd> … <kbd>9</kbd>, <kbd>0</kbd> | Pointer, pencil, line, arrow, rectangle (press <kbd>5</kbd> again for the next shape), marker, text, step number, blur, eraser |
 | <kbd>E</kbd> | Emoji |
+| <kbd>S</kbd> | Spotlight, press it again for the other shape |
 | <kbd>I</kbd> | Color picker |
 | <kbd>H</kbd> | History (before you select an area) |
 | Mouse wheel | Line thickness |
@@ -187,6 +202,7 @@ Every screenshot that you copy or pin is also saved to `Pictures/NitSnap`, and *
 
 - The exact HDR colors are a feature of the Windows version. On macOS and Linux, NitSnap takes the picture the system gives it.
 - The macOS and Linux version is new. It is tested automatically on GitHub's machines, not yet on many real computers. If something is wrong, please [open an issue](https://github.com/americal/NitSnap/issues).
+- Codes on very busy pictures or strongly slanted ones may not be read. Select the code with a little space around it.
 - Text recognition uses [Tesseract](https://github.com/tesseract-ocr/tesseract) on Windows and Linux, and the engine of the system on macOS.
 - A **rotated** monitor in HDR mode is not supported yet. NitSnap takes an ordinary screenshot there and tells you about it.
 - Videos with copy protection stay black, as in any other screenshot tool.
