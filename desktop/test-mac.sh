@@ -13,9 +13,10 @@ echo "== screenshot"; limit 60 "$exe" --shot "$res/shot.png" || bad=1
 
 echo "== real keys and mouse"
 swiftc desktop/test-input.swift -o /tmp/input || bad=1
-/tmp/input click 300 500; sleep 1; for i in 1 2; do limit 60 "$exe" --shot "$res/no-cursor$i.png" >/dev/null; done; limit 60 "$exe" --shot "$res/cursor.png" cursor || bad=1
-cmp -s "$res/no-cursor1.png" "$res/no-cursor2.png" && echo "     two shots without the cursor are the same" || echo "     the screen changes by itself"
-cmp -s "$res/no-cursor2.png" "$res/cursor.png" && { echo "FAIL there is no cursor"; bad=1; } || echo "ok   the cursor is in the picture"
+/tmp/input click 300 500; sleep 1; /tmp/input cursor; limit 60 "$exe" --shot "$res/no-cursor.png" >/dev/null; limit 60 "$exe" --shot "$res/cursor.png" cursor || bad=1
+bounds="0,0,$(sips -g pixelWidth -g pixelHeight "$res/no-cursor.png" | awk '/pixel/{print $2}' | paste -sd, -)"; screencapture -x -R "$bounds" /tmp/r.png; screencapture -x -C -R "$bounds" /tmp/rc.png; screencapture -x /tmp/f.png; screencapture -x -C /tmp/fc.png; screencapture -C -x -D 1 /tmp/dc.png
+echo "     differences around the mouse and elsewhere: with -R: $(/tmp/input diff /tmp/r.png /tmp/rc.png 300 500), whole: $(/tmp/input diff /tmp/f.png /tmp/fc.png 300 500), display 1: $(/tmp/input diff /tmp/f.png /tmp/dc.png 300 500), NitSnap: $(/tmp/input diff "$res/no-cursor.png" "$res/cursor.png" 300 500)"
+[ "$(/tmp/input diff "$res/no-cursor.png" "$res/cursor.png" 300 500 | cut -d' ' -f1)" -gt 20 ] && echo "ok   the cursor is in the picture" || { echo "FAIL there is no cursor"; bad=1; }
 "$exe" --background > "$res/app.log" 2>&1 & pid=$!
 sleep 6; screencapture -x "$res/1-desktop.png"
 # The virtual Macs are slow, sometimes the first window needs six seconds: wait for it, not for a fixed time.

@@ -1,4 +1,5 @@
 // Real key presses and mouse moves for test-mac.sh.
+import AppKit
 import CoreGraphics
 import Foundation
 
@@ -28,6 +29,17 @@ case "windows": // sizes of the windows of NitSnap
     for w in CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? [] where w[kCGWindowOwnerName as String] as? String == "NitSnap" {
         if let d = w[kCGWindowBounds as String] as? [String: Double] { print("\(Int(d["Width"] ?? 0))x\(Int(d["Height"] ?? 0))") }
     }
+case "cursor": // what the system tells about the mouse cursor
+    let c = NSCursor.currentSystem; print("visible \(CGCursorIsVisible()), size \(c?.image.size ?? .zero), hot spot \(c?.hotSpot ?? .zero), at \(CGEvent(source: nil)?.location ?? .zero)")
+case "diff": // how many pixels of two pictures differ inside and outside a square around a point
+    func load(_ f: String) -> (Int, Int, [UInt8]) {
+        let i = NSBitmapImageRep(data: try! Data(contentsOf: URL(fileURLWithPath: f)))!.cgImage!; var p = [UInt8](repeating: 0, count: i.width * i.height * 4)
+        CGContext(data: &p, width: i.width, height: i.height, bitsPerComponent: 8, bytesPerRow: i.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.draw(i, in: CGRect(x: 0, y: 0, width: i.width, height: i.height)); return (i.width, i.height, p)
+    }
+    let (w, h, p) = load(a[2]), (w2, h2, q) = load(a[3]), x = Int(a[4])!, y = Int(a[5])!; if w != w2 || h != h2 { print("sizes differ"); exit(1) }
+    var inside = 0, outside = 0
+    for j in 0..<h { for i in 0..<w { let n = (j * w + i) * 4; if p[n] != q[n] || p[n + 1] != q[n + 1] || p[n + 2] != q[n + 2] { if abs(i - x) <= 48 && abs(j - y) <= 48 { inside += 1 } else { outside += 1 } } } }
+    print("\(inside) \(outside)")
 case "drag":
     let p = a[2...5].map { Double($0)! }
     mouse(.mouseMoved, p[0], p[1]); mouse(.leftMouseDown, p[0], p[1])
