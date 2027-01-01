@@ -10,7 +10,7 @@
     <RootNamespace>NitSnapSetup</RootNamespace>
     <ApplicationManifest>..\src\app.manifest</ApplicationManifest>
     <ApplicationIcon>..\assets\nitsnap.ico</ApplicationIcon>
-    <Version>1.3.0</Version>
+    <Version>1.4.0</Version>
     <Product>NitSnap</Product>
     <AssemblyTitle>NitSnap Setup</AssemblyTitle>
     <Company>Michael Shapar</Company>
@@ -22,11 +22,15 @@
   <ItemGroup>
     <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.IO.Compression" />
+    <Reference Include="System.Web.Extensions" />
+    <EmbeddedResource Include="obj\lang.zip" LogicalName="lang.zip" />
+    <Compile Include="..\src\Lang.cs" />
     <Payload Include="..\out\NitSnap.exe;..\out\NitSnap.exe.config;..\out\tesseract.exe;..\out\Licenses.txt" />
     <Language Include="..\out\tessdata\rus.traineddata;..\out\tessdata\eng.traineddata;..\out\tessdata\heb.traineddata" />
     <EmbeddedResource Include="obj\payload.zip" LogicalName="payload.zip" />
     <EmbeddedResource Include="..\assets\logo.png" LogicalName="logo.png" />
     <Using Include="System" />
+    <Using Include="System.Collections.Generic" />
     <Using Include="System.Drawing" />
     <Using Include="System.IO" />
     <Using Include="System.Linq" />
@@ -40,5 +44,10 @@
     <Copy SourceFiles="..\LICENSE" DestinationFiles="obj\payload\GPL-3.0.txt" />
     <Copy SourceFiles="@(Language)" DestinationFolder="obj\payload\tessdata" />
     <ZipDirectory SourceDirectory="obj\payload" DestinationFile="obj\payload.zip" Overwrite="true" />
+  </Target>
+  <!-- The translations go into the program as one small file. -->
+  <Target Name="PackLanguages" BeforeTargets="PrepareForBuild">
+    <MakeDir Directories="obj" />
+    <ZipDirectory SourceDirectory="..\lang" DestinationFile="obj\lang.zip" Overwrite="true" />
   </Target>
 </Project>
