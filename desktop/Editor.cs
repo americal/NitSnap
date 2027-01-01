@@ -83,8 +83,14 @@ class Editor
     /// Gives the memory of the pictures back: for a big monitor it is hundreds of megabytes. What is still on its way to the screen keeps its own hold on them.
     public void Free()
     {
-        Stop(); gone = true; var work = blurred.Made.Append(dark).ToArray();
+        Stop(); gone = true; var work = Work;
         Task.WhenAll(work).ContinueWith(_ => { foreach (var t in work) if (t.IsCompletedSuccessfully) t.Result.Dispose(); image.Dispose(); Shot.Dispose(); });
+    }
+    Task<SKImage>[] Work => blurred.Made.Append(dark).ToArray();
+    /// For the test, which disposes the screenshot itself: nothing may still be reading it in the background.
+    internal void Finish()
+    {
+        Stop(); Task.WaitAll(Work);
     }
 
     public bool Typing => current?.Tool == Tool.Text;

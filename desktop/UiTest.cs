@@ -61,7 +61,7 @@ static class UiTest
             var e = new Editor(bg, 1, SKColors.Red, 4); foreach (var t in e.TooLong()) Bad("hint too long: " + t);
             void Save(string name) { using var b = Capture.New(e.W, e.H); using (var g = new SKCanvas(b)) e.Paint(g); File.WriteAllBytes(Path.Combine(to, $"{id}-{name}.png"), Output.Png(b)); }
             foreach (var t in L.Texts) foreach (bool bold in new[] { true, false }) if (TextPainter.Boxes(t, bold) is { Length: > 0 } boxes) Bad($"empty boxes{(bold ? " in bold" : "")}: {boxes}");
-            Save("start"); e.Down(new(200, 150), false); e.Move(new(1200, 600), false); e.Up(new(1200, 600)); e.KeyDown(Key.D5, false, false); e.Move(e.Center("ocr"), false); Save("editor"); e.Stop();
+            Save("start"); e.Down(new(200, 150), false); e.Move(new(1200, 600), false); e.Up(new(1200, 600)); e.KeyDown(Key.D5, false, false); e.Move(e.Center("ocr"), false); Save("editor"); e.Finish();
             void Window(Avalonia.Controls.Window w, string name)
             {
                 w.ShowActivated = false; w.Show(); Avalonia.Threading.Dispatcher.UIThread.RunJobs();
@@ -143,7 +143,7 @@ static class UiTest
                     foreach (var key in new[] { Key.D1, Key.D2, Key.D5, Key.E }) { e.KeyDown(key, false, false); places++; var bad = e.Misplaced(); if (bad != "" && wrong++ < 10) log.AppendLine($"     {w}x{h} at {k} {lang} {key}: {bad}"); if (key is Key.E or Key.D5 && x1 == .1 && lang == "ru") { using var p = Capture.New(w, h); using (var g = new SKCanvas(p)) e.Paint(g); File.WriteAllBytes(Path.Combine(to, $"{w}x{h}-{k * 100}-{key}.png"), Output.Png(p)); } }
                     e.KeyDown(Key.D1, false, false);
                 }
-                e.Stop();
+                e.Finish();
             }
         }
         L.Use("en"); expect($"{places} places of the panels are wrong", wrong, 0);
@@ -168,7 +168,7 @@ static class UiTest
         }
         e.Paint(c); Thread.Sleep(150);
         Drag("select", .2, .2, .8, .7); Drag("move", .5, .5, .55, .55); e.KeyDown(Key.D2, false, false); Drag("pencil", .3, .3, .7, .6);
-        e.KeyDown(Key.D9, false, false); Drag("blur", .35, .35, .7, .65); log.AppendLine(line.ToString()); e.Stop();
+        e.KeyDown(Key.D9, false, false); Drag("blur", .35, .35, .7, .65); log.AppendLine(line.ToString()); e.Finish();
     }
 
     static void Editor(string dir, float k, Action<string, object, object> expect)
@@ -258,6 +258,6 @@ static class UiTest
         foreach (var (w, h, level) in new[] { (300, 20, 0), (900, 80, 0), (900, 160, 1), (400, 300, 2), (900, 600, 3), (3000, 2000, 4) }) expect(x + $"the blur of {w} x {h}", Blurs.Level(new SKRectI(0, 0, w, h), 16), level);
         foreach (var (typed, left) in new[] { ("ab", "a"), ("a😀", "a"), ("a❤️", "a"), ("a👍🏽", "a") }) expect(x + $"Backspace after \"{typed}\"", Emoji.Cut(typed), left);
         Pressed(Key.Escape); expect(x + "Esc closes", closed, true);
-        e.Stop();
+        e.Finish();
     }
 }
