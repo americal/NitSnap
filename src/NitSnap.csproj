@@ -11,7 +11,7 @@
     <RootNamespace>NitSnap</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>..\assets\nitsnap.ico</ApplicationIcon>
-    <Version>1.4.0</Version>
+    <Version>1.4.1</Version>
     <Product>NitSnap</Product>
     <AssemblyTitle>NitSnap</AssemblyTitle>
     <Company>Michael Shapar</Company>
@@ -36,6 +36,9 @@
     <Using Include="System.Threading.Tasks" />
     <Using Include="System.Windows.Forms" />
   </ItemGroup>
+  <!-- The tests, the speed test and the README pictures are not in the program that people get: build them with -p:Tests=true. -->
+  <PropertyGroup Condition="'$(Tests)' == 'true'"><DefineConstants>$(DefineConstants);TESTS</DefineConstants></PropertyGroup>
+  <ItemGroup Condition="'$(Tests)' != 'true'"><Compile Remove="SelfTest.cs;Docs.cs;Bench.cs" /></ItemGroup>
   <!-- The translations go into the program as one small file. -->
   <Target Name="PackLanguages" BeforeTargets="PrepareForBuild">
     <MakeDir Directories="obj" />

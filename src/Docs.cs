@@ -45,6 +45,12 @@ static class Docs
             void Put(Figure f, int color, int x1, int y1, int x2, int y2) { for (int i = 0; i < all.Length && d.F.Own.Kind != f; i++) d.Key(Keys.D5); Color(d, color); d.Drag(x1, y1, x2, y2); }
             Put(Figure.Ellipse, 0, 838, 346, 884, 606); Put(Figure.Round, 4, 372, 350, 540, 440); Put(Figure.Star, 1, 690, 330, 770, 406); Put(Figure.Triangle, 3, 590, 380, 660, 442); Put(Figure.Diamond, 5, 960, 400, 1230, 446); Put(Figure.Ellipse, 0, 972, 560, 1160, 604);
         });
+        Shot("emoji", new Rectangle(350, 310, 940, 545), d =>
+        {
+            d.Drag(330, 150, 1270, 700); d.Key(Keys.E);
+            void Put(string s, int x, int y) { d.Click(d.F.CenterOf(s)); d.Click(new Point(x, y)); }
+            Put("👍", 384, 374); Put("👀", 384, 470); Put("😍", 384, 566); Wide(d, 4); Put("🚀", 756, 410); Put("🔥", 860, 352);
+        });
         Shot("picker", new Rectangle(560, 250, 560, 420), d => { d.Drag(330, 150, 1270, 700); d.Key(Keys.I); d.Move(new Point(744, 500)); });
         Shot("eraser", new Rectangle(560, 250, 560, 420), d =>
         {

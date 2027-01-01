@@ -3,17 +3,20 @@ using System.Drawing.Text;
 
 namespace NitSnap;
 
-enum Tool { None, Pencil, Line, Arrow, Rect, Marker, Text, Step, Blur, Eraser, Picker }
+enum Tool { None, Pencil, Line, Arrow, Rect, Marker, Text, Step, Blur, Eraser, Picker, Emoji }
 
 /// A drawn object. It never changes once it is in the list, so the undo history keeps lists only.
 class Shape
 {
     public Tool Tool; public Color Color; public float Width; public Figure Kind;
-    public List<Point> P = new(); public string Text = "";
+    public List<Point> P = new(); public string Text = ""; // the text or the emoji
     public int Number;      // step number
-    public Bitmap Blurred;  // the blurred screenshot, the frame shows a part of it
+    public Blurs Blurred;   // the blurred screenshot, the frame shows a part of it
 
-    float StepR => 11 + Width * 1.5f;
+    /// Step numbers and emoji stand around one point.
+    public bool IsSpot => Tool is Tool.Step or Tool.Emoji;
+    (float From, float Each) Spot => Tool == Tool.Emoji ? (12, 4) : (11, 1.5f);
+    float Radius => Spot.From + Width * Spot.Each;
 
     float Stroke => Tool == Tool.Marker ? Width * 4 + 8 : Width;
     Font MakeFont() => new("Segoe UI", 12 + Width * 3, FontStyle.Bold, GraphicsUnit.Pixel);
@@ -32,7 +35,7 @@ class Shape
     {
         int l = int.MaxValue, t = l, r = int.MinValue, b = r;
         for (int i = first; i < P.Count; i++) { l = Math.Min(l, P[i].X); t = Math.Min(t, P[i].Y); r = Math.Max(r, P[i].X); b = Math.Max(b, P[i].Y); }
-        int m = 4 + (int)(Tool switch { Tool.Pencil or Tool.Marker or Tool.Line or Tool.Rect => Stroke / 2, Tool.Step => StepR, Tool.Blur => 0, _ => 10 + Width * 3 });
+        int m = 4 + (int)(Tool switch { Tool.Pencil or Tool.Marker or Tool.Line or Tool.Rect => Stroke / 2, Tool.Step or Tool.Emoji => Radius, Tool.Blur => 0, _ => 10 + Width * 3 });
         return Rectangle.FromLTRB(l - m, t - m, r + m, b + m);
     }
 
@@ -56,7 +59,7 @@ class Shape
         get
         {
             if (Tool == Tool.Text) return Rectangle.Ceiling(TextBox(Text));
-            int l = P.Min(p => p.X), t = P.Min(p => p.Y), q = Tool == Tool.Step ? (int)StepR : 0;
+            int l = P.Min(p => p.X), t = P.Min(p => p.Y), q = IsSpot ? (int)Radius : 0;
             return Rectangle.FromLTRB(l - q, t - q, P.Max(p => p.X) + q, P.Max(p => p.Y) + q);
         }
     }
@@ -72,7 +75,7 @@ class Shape
         bool left = id is 0 or 6 or 7, right = id is 2 or 3 or 4, top = id is 0 or 1 or 2, low = id is 4 or 5 or 6;
         double w = from.Box.Width, h = from.Box.Height, ax = left ? -dx : right ? dx : 0, ay = top ? -dy : low ? dy : 0, both = 1 + (ax * w + ay * h) / Math.Max(1, w * w + h * h);
         var b = from.Box;
-        if (Tool == Tool.Step) { Width = (float)((U.Clamp(from.StepR * (1 + (both - 1) * 2), 8, 200) - 11) / 1.5); return; } // the center stays
+        if (IsSpot) { Width = (float)((U.Clamp(from.Radius * (1 + (both - 1) * 2), 8, Tool == Tool.Emoji ? 300 : 200) - Spot.From) / Spot.Each); return; } // the center stays
         if (Tool == Tool.Text)
         {
             Width = (float)((U.Clamp((12 + from.Width * 3) * both, 10, 400) - 12) / 3); var now = TextBox(Text);
@@ -89,7 +92,7 @@ class Shape
     {
         if (Tool == Tool.Text) return RectangleF.Inflate(TextBox(Text), r, r).Contains(p);
         if (Tool == Tool.Blur) return Overlay.Norm(P[0], P[P.Count - 1]).Contains(p);
-        if (Tool == Tool.Step) return Dist(p, P[0], P[0]) <= r + StepR;
+        if (IsSpot) return Dist(p, P[0], P[0]) <= r + Radius;
         float lim = r + Stroke / 2;
         if (Tool == Tool.Rect)
         {
@@ -143,11 +146,11 @@ class Shape
                 break;
             case Tool.Blur:
                 var box = Overlay.Norm(a, b);
-                if (Blurred != null) { if (only is { } o) box.Intersect(o); if (box.Width > 0 && box.Height > 0) g.DrawImage(Blurred, box, box, GraphicsUnit.Pixel); }
+                if (Blurred != null && box.Width > 0 && box.Height > 0) { var from = Blurred.For(box); if (only is { } o) box.Intersect(o); if (box.Width > 0 && box.Height > 0) g.DrawImage(from, box, box, GraphicsUnit.Pixel); }
                 if (faded) using (var veil = new SolidBrush(Color.FromArgb(120, 255, 255, 255))) g.FillRectangle(veil, box);
                 break;
             case Tool.Step:
-                float q = StepR;
+                float q = Radius;
                 g.FillEllipse(br, a.X - q, a.Y - q, 2 * q, 2 * q);
                 using (var rim = new Pen(Color.FromArgb(col.A, Color.White), 2)) g.DrawEllipse(rim, a.X - q, a.Y - q, 2 * q, 2 * q);
                 using (var nf = new Font("Segoe UI", q * (Number > 9 ? 0.95f : 1.2f), FontStyle.Bold, GraphicsUnit.Pixel))
@@ -155,6 +158,7 @@ class Shape
                 using (var mid = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
                     g.DrawString(Number.ToString(), nf, nb, new RectangleF(a.X - 2 * q, a.Y - 2 * q, 4 * q, 4 * q), mid);
                 break;
+            case Tool.Emoji: int e = (int)Radius; ColorText.Draw(g, Text, a.X - e, a.Y - e, 2 * e, faded ? .35f : 1); break;
             case Tool.Text:
                 using (var f = MakeFont()) g.DrawString(Text, f, br, a.X, a.Y, StringFormat.GenericTypographic);
                 break;

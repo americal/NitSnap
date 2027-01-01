@@ -64,10 +64,9 @@ sealed unsafe class Layer : IDisposable
 
     /// The whole screenshot blurred beyond reading. Large averaged cells, then the neighbors are mixed up and get random noise:
     /// comparing the cells with rendered letters, the usual way to undo a mosaic, finds nothing to compare.
-    /// Made once, so moving the blur over the picture costs nothing.
-    public Layer Blurred()
+    public Layer Blurred(int cell)
     {
-        const int cell = 16; int w = (W + cell - 1) / cell, h = (H + cell - 1) / cell;
+        int w = (W + cell - 1) / cell, h = (H + cell - 1) / cell;
         var avg = new int[w * h * 3];
         Parallel.For(0, h, y =>
         {
@@ -106,4 +105,18 @@ sealed unsafe class Layer : IDisposable
         });
         return to;
     }
+}
+
+/// The blurred copies of a screenshot. Small cells would leave very large letters readable, so a bigger area gets bigger cells.
+/// Each copy is made once, so moving the blur over the picture costs nothing.
+sealed class Blurs : IDisposable
+{
+    readonly Layer from; readonly Task<Layer>[] made = new Task<Layer>[5];
+    public Blurs(Layer from) => this.from = from;
+    /// 0: cells of 16 pixels, every next level has cells twice as big. Letters cannot be higher than the shorter side of the area.
+    public static int Level(Rectangle area) { int n = 0; while (n < 4 && (16 << n) * 5 < Math.Min(area.Width, area.Height)) n++; return n; }
+    /// Starts in the background.
+    public Task<Layer> Make(int level) => made[level] ??= Task.Run(() => from.Blurred(16 << level));
+    public Bitmap For(Rectangle area) { int n = Level(area); Make(Math.Min(4, n + 1)); return Make(n).Result.Image; } // the next one in advance: the area may be growing
+    public void Dispose() { foreach (var t in made) if (t != null) try { t.Result.Dispose(); } catch (AggregateException) { } }
 }

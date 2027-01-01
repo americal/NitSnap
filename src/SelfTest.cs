@@ -11,7 +11,7 @@ class Driver
 {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l);
     public readonly Overlay F;
-    public Driver(Overlay f) { F = f; f.Show(); Pump(150); }
+    public Driver(Overlay f, int wait = 150) { F = f; f.Show(); Pump(wait); }
 
     public static void Pump(int ms) { var t = Stopwatch.StartNew(); do { Application.DoEvents(); Thread.Sleep(5); } while (t.ElapsedMilliseconds < ms); }
     public static void Send(IntPtr h, int msg, int w, int x, int y) { SendMessage(h, msg, (IntPtr)w, (IntPtr)((y << 16) | (x & 0xFFFF))); Application.DoEvents(); }
@@ -183,6 +183,20 @@ static class SelfTest
             d3.Click(f3.Center(Figure.Diamond)); Expect("a chosen figure can become another", f3.At(3).Kind, Figure.Diamond); using (var s = d3.Snap()) s.Save(Path.Combine(dir, "figures.png"), ImageFormat.Png);
             d3.Key(Keys.Escape); Expect("afterwards the person's thickness is back", (f3.Now.Thickness, f3.Now.Kind), (mine.Thickness, Figure.Diamond)); f3.Close();
         }
+        // Emoji: chosen, put, moved, enlarged, replaced, erased and remembered.
+        using (var f4 = new Overlay(new Rectangle(-9000, -9000, W, H), (Bitmap)again.Clone()))
+        {
+            var d4 = new Driver(f4); d4.Drag(300, 200, 1500, 800); d4.Key(Keys.E); d4.Click(f4.CenterOf("🔥")); d4.Click(new Point(500, 400)); d4.Drag(700, 400, 760, 420);
+            Expect("two emoji", (f4.ShapeCount, f4.At(0).Text, f4.At(1).P[0], f4.Own.Emoji), (2, "🔥", new Point(760, 420), "🔥")); int size = f4.At(0).Box.Width;
+            using (var r = f4.Result()) { int colored = 0; for (int y = 170; y < 230; y++) for (int x = 170; x < 230; x++) { var c = r.GetPixel(x, y); if (c.R > c.B + 80) colored++; } Expect("the fire is in color", colored > 300, true); }
+            d4.Click(f4.CenterOf("❤️")); d4.Key(Keys.D1); d4.Click(new Point(500, 400)); var p = f4.HandleOf(4); d4.Drag(p.X, p.Y, p.X + 60, p.Y + 60); Expect("a corner enlarges it around the center", (f4.At(0).P[0], Math.Abs(f4.At(0).Box.Width - size - 120) <= 4), (new Point(500, 400), true));
+            d4.Drag(500, 400, 520, 430); Expect("it moves", f4.At(0).P[0], new Point(520, 430)); d4.Click(f4.CenterOf("🚀")); Expect("a chosen emoji becomes another", (f4.At(0).Text, f4.At(1).Text), ("🚀", "🔥")); using (var s = d4.Snap()) s.Save(Path.Combine(dir, "emoji.png"), ImageFormat.Png);
+            d4.Key(Keys.D0); d4.Click(new Point(760, 420)); Expect("the eraser removes an emoji", f4.ShapeCount, 1); d4.Key(Keys.Control | Keys.Z); Expect("undo brings it back", f4.ShapeCount, 2); f4.Close();
+        }
+        foreach (var (typed, left) in new[] { ("ab", "a"), ("a😀", "a"), ("a❤️", "a"), ("a👍🏽", "a"), ("a👨‍👩‍👧", "a"), ("🇺🇦🇩🇪", "🇺🇦"), ("й", ""), ("", "") }) Expect($"Backspace after \"{typed}\"", Emoji.Cut(typed), left);
+        foreach (var (w, h, level) in new[] { (300, 20, 0), (900, 80, 0), (900, 160, 1), (400, 300, 2), (900, 600, 3), (3000, 2000, 4) }) Expect($"the blur of {w} x {h}", Blurs.Level(new Rectangle(0, 0, w, h)), level);
+        Screens(dir, log, Expect);
+
         // The mouse cursor in the picture: an arrow in two sizes, a text cursor that inverts, and one over the edge.
         foreach (var (name, cursor, size) in new[] { ("arrow", Cursors.Arrow, 32), ("large arrow", Cursors.Arrow, 64), ("text cursor", Cursors.IBeam, 48) })
         {
@@ -266,6 +280,31 @@ static class SelfTest
         return ok;
     }
 
+    /// The panels on screens of every size and scale, in every language, for frames in different places: all buttons are on the screen and apart from each other.
+    static void Screens(string dir, StringBuilder log, Action<string, object, object> expect)
+    {
+        int wrong = 0, all = 0; var pictures = Path.Combine(dir, "screens"); Directory.CreateDirectory(pictures);
+        foreach (var (w, h, percents) in new[] { (1024, 768, new[] { 100, 125, 150, 200 }), (1280, 720, new[] { 100, 150, 200 }), (1280, 800, new[] { 125, 150, 200 }), (1366, 768, new[] { 100, 125, 150, 200 }), (768, 1366, new[] { 100, 125, 150 }), (1080, 1920, new[] { 100, 150, 200 }), (1920, 1080, new[] { 100, 125, 150, 200, 300 }), (3840, 2160, new[] { 100, 200, 350 }) })
+            foreach (int percent in percents)
+                foreach (var (id, _) in w == 1366 ? L.All : L.All.Where(l => l.Id is "en" or "ru" or "de"))
+                {
+                    L.Use(id); var b = new Bitmap(w, h, PixelFormat.Format32bppPArgb); using (var g = Graphics.FromImage(b)) g.Clear(Color.LightSteelBlue);
+                    using var f = new Overlay(new Rectangle(-9000, -9000, w, h), b) { ScaleTo = 96 * percent / 100 }; var d = new Driver(f, 0); using (var p = d.Snap()) { if (id == "en") p.Save(Path.Combine(pictures, $"{w}x{h}-{percent}-start.png"), ImageFormat.Png); int y = 43 * percent / 100; all++; if (p.GetPixel(0, y) != p.GetPixel(0, h - 1) || p.GetPixel(w - 1, y) != p.GetPixel(0, h - 1)) { wrong++; log.AppendLine($"     {w}x{h}, {percent} %, {id}: the hint is wider than the screen"); } }
+                    foreach (var r in new[] { new Rectangle(w / 4, h / 4, w / 2, h / 4), new Rectangle(2, 2, 60, 40), new Rectangle(w - 70, h - 50, 60, 40), new Rectangle(w - 70, 5, 60, h - 10), new Rectangle(0, 0, w - 1, h - 1) })
+                    {
+                        d.Drag(r.Left, r.Top, r.Right, r.Bottom);
+                        foreach (var key in new[] { Keys.D1, Keys.D4, Keys.D5, Keys.E })
+                        {
+                            d.Key(key); all++; var bad = f.Misplaced(); if (bad != "" && wrong++ < 20) log.AppendLine($"     {w}x{h}, {percent} %, {id}, frame {r}, {key}: {bad}");
+                            if (id == "en" && r.X == w / 4 && key != Keys.D1) using (var p = d.Snap()) p.Save(Path.Combine(pictures, $"{w}x{h}-{percent}-{key}.png"), ImageFormat.Png);
+                        }
+                        d.Key(Keys.D1); Driver.Send(f.Handle, 0x204, 2, 0, 0); Driver.Send(f.Handle, 0x205, 0, 0, 0); // the right button lets the frame go
+                    }
+                    f.Close();
+                }
+        L.Use("en"); expect($"{all} places of the panels are wrong", wrong, 0);
+    }
+
     /// Every window in every language: all texts are translated and fit into their places.
     static void Interface(string dir, StringBuilder log, Action<string, object, object> expect)
     {
@@ -334,7 +373,7 @@ static class SelfTest
             Mouse("resize", new Point(800, 500), new Point(700 + rnd.Next(300), 380 + rnd.Next(250)), 4);
             for (int i = 0; i < 26; i++)
             {
-                var t = (Tool)rnd.Next(0, 11); d.Key(t == NitSnap.Tool.Picker ? Keys.I : Keys.D0 + ((int)t + 1) % 10); Check($"{t} on");
+                var t = (Tool)rnd.Next(0, 12); d.Key(t == NitSnap.Tool.Picker ? Keys.I : t == NitSnap.Tool.Emoji ? Keys.E : Keys.D0 + ((int)t + 1) % 10); Check($"{t} on");
                 if (t != NitSnap.Tool.Picker) Mouse(t.ToString(), new Point(rnd.Next(160, 700), rnd.Next(130, 380)), Any(), 4);
                 if (i % 3 == 2 && f.ShapeCount > 0) // choose something drawn, carry it, pull it, change it
                 {

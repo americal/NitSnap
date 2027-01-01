@@ -8,6 +8,15 @@ static class News
 {
     static readonly (string Version, Func<string>[] Lines)[] all =
     {
+        ("1.4.1", new Func<string>[]
+        {
+            () => L.T("Emoji for your screenshots, key E", "Эмодзи для снимков, клавиша E"),
+            () => L.T("Blur hides very large letters too", "Размытие скрывает и очень крупные буквы"),
+            () => L.T("The toolbar fits on small screens", "Панель инструментов помещается на маленьких экранах"),
+#if NET
+            () => L.T("Large screenshots are copied faster and take less memory", "Большие снимки копируются быстрее и занимают меньше памяти"),
+#endif
+        }),
         ("1.4.0", new Func<string>[]
         {
 #if NET

@@ -31,6 +31,8 @@ class Settings
     public int Thickness { get; set; } = 3;
     /// What the rectangle tool draws, a name from Figure.
     public string Figure { get; set; } = "Rect";
+    /// The emoji chosen last.
+    public string Emoji { get; set; } = "👍";
     public bool AutoUpdate { get; set; } = true;
     public DateTime UpdateChecked { get; set; }
     /// The version whose news the person has seen.
@@ -90,11 +92,13 @@ static class Program
         Application.SetCompatibleTextRenderingDefault(false);
         Settings = Settings.Load();
         L.Use(Settings.Language);
+#if TESTS
         if (args.Length > 2 && args[0] == "--docs") return Docs.Make(args[1], args[2]);
         if (args.Length > 1 && args[0] == "--bench") return Bench.Run(args[1], args.Contains("light"));
         if (args.Length > 1 && args[0] == "--smooth") return Bench.Smooth(args[1], args.Contains("light"));
         if (args.Length > 1 && args[0] == "--selftest") return SelfTest.Run(args[1], true);
         if (args.Length > 1 && args[0] == "--uitest") return SelfTest.Run(args[1], false, args.Length > 2 ? args[2] : "all");
+#endif
 
         if (args.Contains("--autostart")) Autostart.Set(true);
 
@@ -112,6 +116,11 @@ static class Program
         return 0;
     }
 }
+
+#if !TESTS
+/// Stands in for the tests, which are not in this build.
+static class SelfTest { public static bool Active => false; }
+#endif
 
 /// A shortcut in the Startup folder.
 static class Autostart

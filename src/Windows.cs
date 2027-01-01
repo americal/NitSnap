@@ -312,7 +312,7 @@ class HistoryWindow : Form
         bar.Controls.Add(Theme.Btn(L.T("Clear history", "Очистить историю"), false, () =>
         {
             if (Theme.Ask(this, L.T("Delete all screenshots from the history? Files you saved yourself will stay.", "Удалить все снимки из истории? Сохранённые вами файлы останутся."), L.T("History", "История"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-            foreach (var f in Output.History()) try { File.Delete(f); } catch (IOException) { }
+            foreach (var f in Output.History()) Delete(f);
             Reload();
         }));
         Controls.Add(list); Controls.Add(note); Controls.Add(bar); Theme.Scroll(list);
@@ -321,6 +321,8 @@ class HistoryWindow : Form
     }
     protected override bool ShowWithoutActivation => SelfTest.Active;
     protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Theme.Title(this); }
+
+    static void Delete(string f) { try { File.Delete(f); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Program.Log("history: " + ex.Message); } }
 
     int turn;
     /// Small pictures are made in the background: the window opens at once and stays responsive.
@@ -351,13 +353,19 @@ class HistoryWindow : Form
         foreach (var f in files)
         {
             var t = new Thumb { Caption = "" }; all.Add((f, t));
-            t.MouseClick += (_, e) => { if (e.Button != MouseButtons.Left) return; using var b = Output.Load(f); if (Output.Copy(this, b)) Close(); };
+            t.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) With(b => { using (b) if (Output.Copy(this, b)) Close(); }); };
+            void With(Action<Bitmap> act) // the file can be gone by now
+            {
+                Bitmap b; try { b = Output.Load(f); }
+                catch (Exception ex) { Program.Log("history: " + ex.Message); Theme.Ask(this, L.T("This screenshot is no longer in the history.", "Этого снимка больше нет в истории."), L.T("History", "История")); BeginInvoke(Reload); return; }
+                act(b);
+            }
             var m = Theme.Menu();
-            m.Items.Add(L.T("Copy", "Копировать"), null, (_, _) => { using var b = Output.Load(f); Output.Copy(this, b); });
-            m.Items.Add(L.T("Pin to screen", "Закрепить на экране"), null, (_, _) => { pin(Output.Load(f), new Point(Left + 40, Top + 40)); Close(); });
-            m.Items.Add(L.T("Save to file", "Сохранить в файл"), null, (_, _) => { using var b = Output.Load(f); Output.SaveAs(this, b); });
+            m.Items.Add(L.T("Copy", "Копировать"), null, (_, _) => With(b => { using (b) Output.Copy(this, b); }));
+            m.Items.Add(L.T("Pin to screen", "Закрепить на экране"), null, (_, _) => With(b => { pin(b, new Point(Left + 40, Top + 40)); Close(); }));
+            m.Items.Add(L.T("Save to file", "Сохранить в файл"), null, (_, _) => With(b => { using (b) Output.SaveAs(this, b); }));
             m.Items.Add(new ToolStripSeparator());
-            m.Items.Add(L.T("Delete from history", "Удалить из истории"), null, (_, _) => { File.Delete(f); BeginInvoke(Reload); });
+            m.Items.Add(L.T("Delete from history", "Удалить из истории"), null, (_, _) => { Delete(f); BeginInvoke(Reload); });
             t.ContextMenuStrip = m;
             list.Controls.Add(t);
         }
