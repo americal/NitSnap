@@ -1,0 +1,175 @@
+1 Tangkapan skrin
+2 Tidak dapat menyimpan:
+3 Papan klip sedang digunakan oleh program lain. Cuba lagi?
+4 Pilih, alih, ubah saiz
+5 Pensel
+6 Garisan
+7 Anak panah
+8 Segi empat tepat
+9 Pen penyerlah
+10 Teks
+11 Nombor langkah
+12 Kabur
+13 Pemadam
+14 Buat asal
+15 Buat semula
+16 Pemilih warna
+17 Salin teks daripada imej
+18 Sematkan pada skrin
+19 Tutup
+20 Simpan ke fail
+21 Salin dan tutup
+22 Disalin
+23 Papan klip sibuk, sila cuba lagi
+24 Membaca teks…
+25 Teks tidak dapat dibaca
+26 Tiada teks ditemui
+27 Taip di sini
+28 Seret untuk memilih kawasan
+29 seluruh skrin
+30 pemilih warna
+31 sejarah
+32 batal
+33 Salin
+34 Tiada kekunci
+35 Tangkap kawasan
+36 Tangkap skrin ini
+37 Tangkap semua skrin
+38 Tangkapan terkini
+39 Tetapan
+40 Buka folder tangkapan
+41 Folder tidak dapat dibuka
+42 Perihal NitSnap
+43 Keluar
+44 {0} telah digunakan
+45 Kekunci telah digunakan
+46 Program lain menggunakan {0}. Pilih kekunci lain dalam tetapan atau tutup program itu.
+47 Mod ringan dihidupkan
+48 Anda boleh mematikannya dalam tetapan.
+49 Adakah NitSnap perlahan di sini?
+50 Klik di sini untuk menghidupkan mod ringan: tanpa bayang, kurang kerja untuk komputer.
+51 Tangkapan skrin gagal
+52 Warna mungkin terlalu cerah
+53 Tangkapan HDR gagal, jadi tangkapan skrin biasa telah dibuat.
+54 Tidak disimpan ke folder
+55 Tangkapan skrin disimpan ke folder
+56 Klik di sini untuk menukar folder atau mematikannya.
+57 Tangkapan yang disemat
+58 Saiz asal
+59 Disimpan
+60 Semua skrin disalin
+61 Skrin disalin
+62 Klik untuk menunjukkan fail
+63 Klik untuk menyimpan
+64 Teks yang dicam
+65 Teks sudah disalin. Anda boleh menyuntingnya di sini.
+66 Papan klip sibuk, tekan Salin.
+67 Kosongkan sejarah
+68 Padam semua tangkapan daripada sejarah? Fail yang anda simpan sendiri akan kekal.
+69 Sejarah
+70 Tangkapan terkini anda akan muncul di sini.
+71 Klik tangkapan untuk menyalinnya. {0} yang terakhir disimpan.
+72 Padam daripada sejarah
+73 fail yang dimuat turun rosak
+74 pengecaman teks tidak menjawab dalam masa 30 saat
+75 Versi
+76 Pengarang:
+77 Perisian bebas di bawah GNU GPL versi 3, tanpa sebarang jaminan.\nPengecaman teks: Tesseract, Apache 2.0
+78 Buka di GitHub
+79 Tetapan NitSnap
+80 Perihal
+81 Umum
+82 Kekunci untuk kawasan
+83 Kekunci untuk skrin ini
+84 Kekunci untuk semua skrin
+85 Bahasa
+86 Sama seperti Windows
+87 Tema
+88 Gelap
+89 Cerah
+90 Mula bersama Windows
+91 Penyimpanan
+92 Simpan setiap tangkapan ke folder
+93 Folder
+94 Tukar…
+95 Folder tangkapan skrin
+96 Format fail
+97 Setiap hari mendapat subfolder sendiri. Fail kekal sehingga anda memadamnya sendiri. Jika folder disegerakkan dengan awan, fail turut ke sana.
+98 Simpan {0} tangkapan terakhir dalam sejarah
+99 Mod ringan
+100 Cadangkan jika lukisan perlahan
+101 Hidup
+102 Mati
+103 Untuk komputer perlahan: tanpa bayang, pelicinan lebih ringkas, sehingga 60 gambar sesaat.
+104 Salin teks daripada imej
+105 Tangkapan baharu tidak akan disimpan. Padam juga yang sudah ada dalam sejarah ({0})? Fail dalam folder akan kekal.
+106 Tidak lebih daripada {0} serentak: matikan satu dahulu.
+107 Sekurang-kurangnya satu bahasa mesti kekal hidup.
+108 terbina dalam
+109 Batal
+110 Buang
+111 Muat turun
+112 MB
+113 Hidupkan sehingga {0} bahasa. Kini:
+114 Pengecaman berfungsi di luar talian, hanya butang Muat turun menggunakan internet.
+115 Tidak dapat memuat turun:
+116 {0} telah dimuat turun. Untuk menggunakannya, matikan satu daripada tiga bahasa.
+117 Sistem tidak membenarkan tangkapan skrin
+118 NitSnap sedang berjalan. Sistem ini tidak membenarkan program mengambil kekunci sendiri, jadi lakukannya sekali:\n\nTetapan → Papan Kekunci → Pintasan Tersuai → tambah perintah\n\n    nitsnap --capture\n\ndan tekan Print Screen untuknya. Perintah untuk seluruh skrin dan semua skrin ialah nitsnap --screen dan nitsnap --all.
+119 NitSnap sedang berjalan, tetapi program lain menggunakan kekunci itu. Pilih kekunci lain dalam menu ikon, atau dalam tetapan sistem tetapkan kepada satu kekunci perintah\n\n    nitsnap --capture
+120 Bahasa pengecaman teks
+121 Bahasa datang daripada pakej sistem anda. Di Ubuntu, Debian dan Mint, contohnya, bahasa Ibrani ditambah dengan\n\n    sudo apt install tesseract-ocr-heb\n\nKod lain:
+122 Kemudian mulakan semula NitSnap dan pilih sehingga {0} bahasa dalam menu ini.
+123 macOS memerlukan kebenaran anda untuk tangkapan skrin.\n\nTetapan Sistem → Privasi & Keselamatan → Rakaman Skrin & Audio Sistem → hidupkan NitSnap, kemudian mulakan NitSnap semula.
+124 Tetapkan kekunci tangkapan skrin…
+125 Tambah bahasa…
+126 Mod ringan untuk komputer perlahan
+127 Sama seperti sistem
+128 Tukar folder…
+129 Simpan sejarah tangkapan
+130 Mula semasa log masuk
+131 Keluar dari NitSnap
+132 Anda boleh menukarnya dalam menu ikon.
+133 Untuk membaca teks, pasang pakej tesseract-ocr
+134 Tangkapan skrin:
+135 Hidupkan
+136 Bukan sekarang
+137 Lukisan perlahan pada komputer ini. Hidupkan mod ringan? Ia tanpa bayang dan mengurangkan kerja komputer.\n\nAnda boleh menukarnya pada bila-bila masa dalam menu ikon.
+138 Perisian bebas, GNU GPL versi 3, tanpa jaminan
+139 Klik "Kosongkan sejarah" sekali lagi untuk memadam tangkapan ini. Fail yang anda simpan sendiri akan kekal.
+140 Buang NitSnap?
+141 Tangkapan yang anda simpan ke fail akan kekal.
+142 Padam juga tetapan dan sejarah tangkapan
+143 Tangkapan yang sepadan dengan skrin anda, walaupun dalam HDR.\nTidak perlu hak pentadbir.
+144 Pintasan desktop
+145 Kemas kini
+146 Pasang
+147 Dibuang
+148 NitSnap tiada lagi pada PC ini.
+149 Sedia
+150 Tekan Print Screen untuk menangkap skrin.\nTetapan ada pada ikon berhampiran jam.
+151 Jalankan
+152 Kemas kini secara automatik
+153 Menyemak kemas kini…
+154 Anda mempunyai versi terbaharu
+155 Memuat turun versi {0}…
+156 Tidak dapat mengemas kini:
+157 NitSnap dikemas kini kepada {0}
+158 Apa yang baharu
+159 Sekali sehari NitSnap mencari versi yang lebih baharu di GitHub.
+160 Antara muka dalam 32 bahasa, pemasang bertanya bahasa yang anda mahu
+161 NitSnap mengemas kini sendiri dan menunjukkan apa yang baharu. Anda boleh mematikannya dalam tetapan.
+162 NitSnap {0} tersedia
+163 Klik untuk membuka halaman muat turun
+164 Semak kemas kini secara automatik
+165 Semak kemas kini
+166 NitSnap memberitahu anda apabila ada versi lebih baharu
+167 Dipasang:
+168 Terbaharu:
+169 Segi empat bucu bulat
+170 Elips
+171 Segi tiga
+172 Rombus
+173 Bintang
+174 Elips, segi tiga, bintang dan bentuk lain di sebelah segi empat tepat
+175 Tutup dahulu tangkapan skrin yang disematkan dan tetingkap NitSnap yang lain.

@@ -1,0 +1,175 @@
+1 Kuvakaappaus
+2 Tallennus epäonnistui:
+3 Toinen ohjelma käyttää leikepöytää. Yritetäänkö uudelleen?
+4 Valitse, siirrä, muuta kokoa
+5 Kynä
+6 Viiva
+7 Nuoli
+8 Suorakulmio
+9 Korostuskynä
+10 Teksti
+11 Vaiheen numero
+12 Sumennus
+13 Pyyhekumi
+14 Kumoa
+15 Tee uudelleen
+16 Väripipetti
+17 Kopioi teksti kuvasta
+18 Kiinnitä näytölle
+19 Sulje
+20 Tallenna tiedostoon
+21 Kopioi ja sulje
+22 Kopioitu
+23 Leikepöytä on varattu, yritä uudelleen
+24 Luetaan tekstiä…
+25 Tekstiä ei voitu lukea
+26 Tekstiä ei löytynyt
+27 Kirjoita tähän
+28 Valitse alue vetämällä
+29 koko näyttö
+30 väripipetti
+31 historia
+32 peruuta
+33 Kopioi
+34 Ei näppäintä
+35 Kaappaa alue
+36 Kaappaa tämä näyttö
+37 Kaappaa kaikki näytöt
+38 Viimeisimmät kuvakaappaukset
+39 Asetukset
+40 Avaa kuvakaappausten kansio
+41 Kansiota ei voi avata
+42 Tietoja NitSnapista
+43 Lopeta
+44 {0} on varattu
+45 Näppäin on varattu
+46 {0} on toisen ohjelman käytössä. Valitse asetuksista toinen näppäin tai sulje se ohjelma.
+47 Kevyt tila on päällä
+48 Voit poistaa sen käytöstä asetuksissa.
+49 Toimiiko NitSnap täällä hitaasti?
+50 Ota kevyt tila käyttöön napsauttamalla tästä: ei varjoja, vähemmän työtä tietokoneelle.
+51 Kuvakaappaus epäonnistui
+52 Värit voivat olla liian vaaleita
+53 HDR-kaappaus epäonnistui, joten otettiin tavallinen kuvakaappaus.
+54 Ei tallennettu kansioon
+55 Kuvakaappaukset tallennetaan kansioon
+56 Vaihda kansio tai poista tämä käytöstä napsauttamalla tästä.
+57 Kiinnitetty kuvakaappaus
+58 Alkuperäinen koko
+59 Tallennettu
+60 Kaikki näytöt kopioitu
+61 Näyttö kopioitu
+62 Näytä tiedosto napsauttamalla
+63 Tallenna napsauttamalla
+64 Tunnistettu teksti
+65 Teksti on jo kopioitu. Voit muokata sitä tässä.
+66 Leikepöytä on varattu, paina Kopioi.
+67 Tyhjennä historia
+68 Poistetaanko kaikki kuvakaappaukset historiasta? Itse tallentamasi tiedostot säilyvät.
+69 Historia
+70 Viimeisimmät kuvakaappauksesi näkyvät tässä.
+71 Kopioi kuvakaappaus napsauttamalla sitä. Viimeiset {0} säilytetään.
+72 Poista historiasta
+73 ladattu tiedosto on vioittunut
+74 tekstintunnistus ei vastannut 30 sekunnissa
+75 Versio
+76 Tekijä:
+77 Vapaa ohjelma, GNU GPL versio 3, ilman mitään takuuta.\nTekstintunnistus: Tesseract, Apache 2.0
+78 Avaa GitHubissa
+79 NitSnapin asetukset
+80 Tietoja
+81 Yleiset
+82 Alueen näppäin
+83 Tämän näytön näppäin
+84 Kaikkien näyttöjen näppäin
+85 Kieli
+86 Kuten Windows
+87 Teema
+88 Tumma
+89 Vaalea
+90 Käynnistä Windowsin mukana
+91 Tallennus
+92 Tallenna jokainen kuvakaappaus kansioon
+93 Kansio
+94 Vaihda…
+95 Kuvakaappausten kansio
+96 Tiedostomuoto
+97 Jokainen päivä saa oman alikansion. Tiedostot säilyvät, kunnes poistat ne itse. Jos kansio synkronoidaan pilveen, ne menevät myös sinne.
+98 Säilytä historiassa viimeiset {0} kuvakaappausta
+99 Kevyt tila
+100 Ehdota, jos piirto on hidasta
+101 Päällä
+102 Pois
+103 Hitaille tietokoneille: ei varjoja, yksinkertaisempi pehmennys, enintään 60 kuvaa sekunnissa.
+104 Tekstin kopiointi kuvasta
+105 Uusia kuvakaappauksia ei säilytetä. Poistetaanko myös historiassa jo olevat ({0})? Kansioissa olevat tiedostot säilyvät.
+106 Enintään {0} kerrallaan: poista ensin yksi käytöstä.
+107 Vähintään yhden kielen on oltava käytössä.
+108 sisältyy
+109 Peruuta
+110 Poista
+111 Lataa
+112 Mt
+113 Ota käyttöön enintään {0} kieltä. Nyt:
+114 Tunnistus toimii ilman verkkoa, vain Lataa-painike käyttää internetiä.
+115 Lataus epäonnistui:
+116 {0} on ladattu. Jos haluat käyttää sitä, poista käytöstä yksi kolmesta kielestä.
+117 Järjestelmä ei sallinut kuvakaappausta
+118 NitSnap on käynnissä. Tässä järjestelmässä ohjelmat eivät voi itse varata näppäintä, joten tee se kerran:\n\nAsetukset → Näppäimistö → Omat pikanäppäimet → lisää komento\n\n    nitsnap --capture\n\nja paina sille Print Screen. Koko näytön ja kaikkien näyttöjen komennot ovat nitsnap --screen ja nitsnap --all.
+119 NitSnap on käynnissä, mutta toinen ohjelma käyttää näppäintä. Valitse toinen kuvakkeen valikosta tai määritä järjestelmän asetuksissa näppäimelle komento\n\n    nitsnap --capture
+120 Tekstintunnistuksen kielet
+121 Kielet tulevat järjestelmän paketeista. Esimerkiksi Ubuntussa, Debianissa ja Mintissä heprea lisätään komennolla\n\n    sudo apt install tesseract-ocr-heb\n\nMuita koodeja:
+122 Käynnistä NitSnap sitten uudelleen ja valitse tästä valikosta enintään {0} kieltä.
+123 macOS tarvitsee luvan kuvakaappauksiin.\n\nJärjestelmäasetukset → Tietosuoja ja suojaus → Näytön ja järjestelmän äänen tallennus → ota NitSnap käyttöön ja käynnistä se uudelleen.
+124 Aseta kuvakaappausnäppäin…
+125 Lisää kieli…
+126 Kevyt tila hitaille tietokoneille
+127 Kuten järjestelmä
+128 Vaihda kansio…
+129 Säilytä kuvakaappaushistoria
+130 Käynnistä kirjautuessa
+131 Lopeta NitSnap
+132 Voit muuttaa tätä kuvakkeen valikossa.
+133 Tekstin lukemiseen tarvitaan paketti tesseract-ocr
+134 Kuvakaappaukset:
+135 Ota käyttöön
+136 Ei nyt
+137 Piirto on hidasta tällä tietokoneella. Otetaanko kevyt tila käyttöön? Siinä ei ole varjoja, ja tietokoneella on vähemmän työtä.\n\nVoit muuttaa tätä milloin tahansa kuvakkeen valikossa.
+138 Vapaa ohjelma, GNU GPL versio 3, ei takuuta
+139 Poista nämä kuvakaappaukset napsauttamalla ”Tyhjennä historia” vielä kerran. Itse tallentamasi tiedostot säilyvät.
+140 Poistetaanko NitSnap?
+141 Tiedostoihin tallentamasi kuvakaappaukset säilyvät.
+142 Poista myös asetukset ja historia
+143 Kuvakaappaukset vastaavat näyttöäsi, myös HDR:ssä.\nJärjestelmänvalvojan oikeuksia ei tarvita.
+144 Pikakuvake työpöydälle
+145 Päivitä
+146 Asenna
+147 Poistettu
+148 NitSnapia ei ole enää tällä tietokoneella.
+149 Valmis
+150 Ota kuvakaappaus painamalla Print Screen.\nAsetukset ovat kellon vieressä olevassa kuvakkeessa.
+151 Käynnistä
+152 Päivitä automaattisesti
+153 Etsitään päivityksiä…
+154 Sinulla on uusin versio
+155 Ladataan versiota {0}…
+156 Päivitys epäonnistui:
+157 NitSnap on päivitetty versioon {0}
+158 Uutta
+159 NitSnap etsii kerran päivässä uudempaa versiota GitHubista.
+160 Käyttöliittymä 32 kielellä, asennusohjelma kysyy minkä haluat
+161 NitSnap päivittyy itse ja näyttää, mitä uutta on. Voit poistaa tämän käytöstä asetuksissa.
+162 NitSnap {0} on saatavilla
+163 Avaa lataussivu napsauttamalla
+164 Etsi päivityksiä automaattisesti
+165 Etsi päivityksiä
+166 NitSnap kertoo, kun uudempi versio ilmestyy
+167 Asennettu:
+168 Uusin:
+169 Pyöristetty suorakulmio
+170 Ellipsi
+171 Kolmio
+172 Vinoneliö
+173 Tähti
+174 Ellipsi, kolmio, tähti ja muita muotoja suorakulmion rinnalla
+175 Sulje ensin kiinnitetyt kuvakaappaukset ja muut NitSnapin ikkunat.

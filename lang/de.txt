@@ -1,0 +1,175 @@
+1 Screenshot
+2 Speichern fehlgeschlagen:
+3 Die Zwischenablage wird von einem anderen Programm benutzt. Noch einmal versuchen?
+4 Auswählen, verschieben, Größe ändern
+5 Stift
+6 Linie
+7 Pfeil
+8 Rechteck
+9 Textmarker
+10 Text
+11 Schrittnummer
+12 Weichzeichnen
+13 Radierer
+14 Rückgängig
+15 Wiederholen
+16 Farbpipette
+17 Text aus Bild kopieren
+18 Am Bildschirm anheften
+19 Schließen
+20 In Datei speichern
+21 Kopieren und schließen
+22 Kopiert
+23 Die Zwischenablage ist belegt, bitte noch einmal versuchen
+24 Text wird gelesen…
+25 Der Text konnte nicht gelesen werden
+26 Kein Text gefunden
+27 Text eingeben
+28 Bereich mit der Maus aufziehen
+29 ganzer Monitor
+30 Farbpipette
+31 Verlauf
+32 abbrechen
+33 Kopieren
+34 Keine Taste
+35 Bereich aufnehmen
+36 Diesen Monitor aufnehmen
+37 Alle Monitore aufnehmen
+38 Letzte Screenshots
+39 Einstellungen
+40 Screenshot-Ordner öffnen
+41 Der Ordner lässt sich nicht öffnen
+42 Über NitSnap
+43 Beenden
+44 {0} ist belegt
+45 Die Taste ist belegt
+46 Ein anderes Programm benutzt {0}. Wählen Sie in den Einstellungen eine andere Taste oder schließen Sie das Programm.
+47 Der Leichtmodus ist an
+48 Sie können ihn in den Einstellungen ausschalten.
+49 Läuft NitSnap hier langsam?
+50 Klicken Sie hier, um den Leichtmodus einzuschalten: keine Schatten, weniger Arbeit für den Computer.
+51 Der Screenshot ist fehlgeschlagen
+52 Farben können zu hell sein
+53 Die HDR-Aufnahme ist fehlgeschlagen, daher wurde ein normaler Screenshot gemacht.
+54 Nicht im Ordner gespeichert
+55 Screenshots werden in einem Ordner gespeichert
+56 Klicken Sie hier, um den Ordner zu ändern oder dies auszuschalten.
+57 Angehefteter Screenshot
+58 Originalgröße
+59 Gespeichert
+60 Alle Monitore kopiert
+61 Monitor kopiert
+62 Klicken, um die Datei zu zeigen
+63 Klicken, um zu speichern
+64 Erkannter Text
+65 Der Text ist bereits kopiert. Sie können ihn hier bearbeiten.
+66 Die Zwischenablage ist belegt, klicken Sie auf „Kopieren“.
+67 Verlauf löschen
+68 Alle Screenshots aus dem Verlauf löschen? Dateien, die Sie selbst gespeichert haben, bleiben erhalten.
+69 Verlauf
+70 Hier erscheinen Ihre letzten Screenshots.
+71 Klicken Sie auf einen Screenshot, um ihn zu kopieren. Die letzten {0} werden aufbewahrt.
+72 Aus dem Verlauf löschen
+73 die heruntergeladene Datei ist beschädigt
+74 die Texterkennung hat 30 Sekunden lang nicht geantwortet
+75 Version
+76 Autor:
+77 Freie Software unter der GNU GPL Version 3, ohne jede Gewährleistung.\nTexterkennung: Tesseract, Apache 2.0
+78 Auf GitHub öffnen
+79 NitSnap-Einstellungen
+80 Info
+81 Allgemein
+82 Taste für Bereich
+83 Taste für diesen Monitor
+84 Taste für alle Monitore
+85 Sprache
+86 Wie Windows
+87 Design
+88 Dunkel
+89 Hell
+90 Mit Windows starten
+91 Speichern
+92 Jeden Screenshot im Ordner speichern
+93 Ordner
+94 Ändern…
+95 Ordner für Screenshots
+96 Dateiformat
+97 Jeder Tag bekommt einen eigenen Unterordner. Die Dateien bleiben, bis Sie sie selbst löschen. Wird der Ordner mit einer Cloud synchronisiert, landen sie auch dort.
+98 Die letzten {0} Screenshots im Verlauf behalten
+99 Leichtmodus
+100 Anbieten, wenn das Zeichnen langsam ist
+101 An
+102 Aus
+103 Für langsame Computer: keine Schatten, einfachere Glättung, bis zu 60 Bilder pro Sekunde.
+104 Text aus einem Bild kopieren
+105 Neue Screenshots werden nicht aufbewahrt. Auch die vorhandenen im Verlauf löschen ({0})? Dateien in Ordnern bleiben erhalten.
+106 Höchstens {0} gleichzeitig: Schalten Sie zuerst eine Sprache aus.
+107 Mindestens eine Sprache muss eingeschaltet bleiben.
+108 enthalten
+109 Abbrechen
+110 Entfernen
+111 Laden
+112 MB
+113 Bis zu {0} Sprachen einschalten. Jetzt:
+114 Die Erkennung läuft offline, nur die Schaltfläche „Laden“ nutzt das Internet.
+115 Herunterladen fehlgeschlagen:
+116 {0} ist heruntergeladen. Schalten Sie eine der drei Sprachen aus, um diese zu benutzen.
+117 Das System hat den Screenshot nicht erlaubt
+118 NitSnap läuft. Dieses System erlaubt Programmen nicht, selbst eine Taste zu belegen. Bitte tun Sie es einmal:\n\nEinstellungen → Tastatur → Eigene Tastenkombinationen → den Befehl hinzufügen\n\n    nitsnap --capture\n\nund dafür Print Screen drücken. Die Befehle für den ganzen Monitor und für alle Monitore sind nitsnap --screen und nitsnap --all.
+119 NitSnap läuft, aber ein anderes Programm benutzt die Taste. Wählen Sie im Symbolmenü eine andere Taste oder weisen Sie in den Systemeinstellungen einer Taste diesen Befehl zu:\n\n    nitsnap --capture
+120 Sprachen der Texterkennung
+121 Die Sprachen kommen aus den Paketen Ihres Systems. Unter Ubuntu, Debian und Mint fügen Sie zum Beispiel Hebräisch so hinzu:\n\n    sudo apt install tesseract-ocr-heb\n\nAndere Codes:
+122 Starten Sie danach NitSnap neu und wählen Sie in diesem Menü bis zu {0} Sprachen.
+123 macOS braucht Ihre Erlaubnis für Screenshots.\n\nSystemeinstellungen → Datenschutz & Sicherheit → Bildschirm- & Systemaudioaufnahme → NitSnap einschalten und danach NitSnap neu starten.
+124 Screenshot-Taste festlegen…
+125 Sprache hinzufügen…
+126 Leichtmodus für langsame Computer
+127 Wie das System
+128 Ordner ändern…
+129 Screenshot-Verlauf behalten
+130 Beim Anmelden starten
+131 NitSnap beenden
+132 Sie können das im Symbolmenü ändern.
+133 Installieren Sie zum Lesen von Text das Paket tesseract-ocr
+134 Screenshots:
+135 Einschalten
+136 Nicht jetzt
+137 Das Zeichnen ist auf diesem Computer langsam. Den Leichtmodus einschalten? Er hat keine Schatten und macht dem Computer weniger Arbeit.\n\nSie können das jederzeit im Symbolmenü ändern.
+138 Freie Software, GNU GPL Version 3, ohne Gewährleistung
+139 Klicken Sie noch einmal auf „Verlauf löschen“, um diese Screenshots zu löschen. Dateien, die Sie selbst gespeichert haben, bleiben erhalten.
+140 NitSnap entfernen?
+141 Screenshots, die Sie als Dateien gespeichert haben, bleiben.
+142 Auch Einstellungen und Verlauf löschen
+143 Screenshots, die Ihrem Bildschirm entsprechen, auch in HDR.\nKeine Administratorrechte nötig.
+144 Desktopverknüpfung
+145 Aktualisieren
+146 Installieren
+147 Entfernt
+148 NitSnap ist nicht mehr auf diesem PC.
+149 Fertig
+150 Drücken Sie Print Screen (Druck) für einen Screenshot.\nDie Einstellungen sind im Symbol neben der Uhr.
+151 Starten
+152 Automatisch aktualisieren
+153 Suche nach Updates…
+154 Sie haben die neueste Version
+155 Version {0} wird heruntergeladen…
+156 Aktualisierung fehlgeschlagen:
+157 NitSnap wurde auf {0} aktualisiert
+158 Was ist neu
+159 Einmal am Tag sucht NitSnap auf GitHub nach einer neueren Version.
+160 Oberfläche in 32 Sprachen, das Installationsprogramm fragt nach der gewünschten
+161 NitSnap aktualisiert sich selbst und zeigt, was neu ist. In den Einstellungen lässt sich das ausschalten.
+162 NitSnap {0} ist verfügbar
+163 Klicken, um die Download-Seite zu öffnen
+164 Automatisch nach Updates suchen
+165 Nach Updates suchen
+166 NitSnap sagt Bescheid, wenn es eine neuere Version gibt
+167 Installiert:
+168 Neueste:
+169 Abgerundetes Rechteck
+170 Ellipse
+171 Dreieck
+172 Raute
+173 Stern
+174 Ellipse, Dreieck, Stern und weitere Formen neben dem Rechteck
+175 Schließen Sie zuerst die angehefteten Screenshots und andere NitSnap-Fenster.

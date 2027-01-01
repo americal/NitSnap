@@ -1,0 +1,175 @@
+1 Snímek
+2 Nepodařilo se uložit:
+3 Schránku používá jiný program. Zkusit to znovu?
+4 Vybrat, přesunout, změnit velikost
+5 Tužka
+6 Čára
+7 Šipka
+8 Obdélník
+9 Zvýrazňovač
+10 Text
+11 Číslo kroku
+12 Rozmazání
+13 Guma
+14 Zpět
+15 Znovu
+16 Kapátko
+17 Kopírovat text z obrázku
+18 Připnout na obrazovku
+19 Zavřít
+20 Uložit do souboru
+21 Kopírovat a zavřít
+22 Zkopírováno
+23 Schránka je obsazená, zkuste to znovu
+24 Čtu text…
+25 Text se nepodařilo přečíst
+26 Nebyl nalezen žádný text
+27 Pište sem
+28 Tažením vyberte oblast
+29 celý monitor
+30 kapátko
+31 historie
+32 zrušit
+33 Kopírovat
+34 Bez klávesy
+35 Snímek oblasti
+36 Snímek tohoto monitoru
+37 Snímek všech monitorů
+38 Poslední snímky
+39 Nastavení
+40 Otevřít složku snímků
+41 Složku nelze otevřít
+42 O programu NitSnap
+43 Konec
+44 {0} je obsazená
+45 Klávesa je obsazená
+46 {0} používá jiný program. Vyberte v nastavení jinou klávesu nebo ten program zavřete.
+47 Odlehčený režim je zapnutý
+48 Můžete ho vypnout v nastavení.
+49 Běží tu NitSnap pomalu?
+50 Kliknutím sem zapnete odlehčený režim: bez stínů a s menší zátěží počítače.
+51 Snímek se nezdařil
+52 Barvy mohou být příliš světlé
+53 Snímek HDR se nezdařil, proto byl pořízen obyčejný snímek.
+54 Neuloženo do složky
+55 Snímky se ukládají do složky
+56 Kliknutím sem změníte složku nebo ukládání vypnete.
+57 Připnutý snímek
+58 Původní velikost
+59 Uloženo
+60 Všechny monitory zkopírovány
+61 Monitor zkopírován
+62 Kliknutím zobrazíte soubor
+63 Kliknutím uložíte
+64 Rozpoznaný text
+65 Text je už zkopírovaný. Tady ho můžete upravit.
+66 Schránka je obsazená, stiskněte Kopírovat.
+67 Vymazat historii
+68 Smazat všechny snímky z historie? Soubory, které jste uložili sami, zůstanou.
+69 Historie
+70 Tady se objeví vaše poslední snímky.
+71 Kliknutím snímek zkopírujete. Uchovává se posledních {0}.
+72 Smazat z historie
+73 stažený soubor je poškozený
+74 rozpoznávání textu neodpovědělo do 30 sekund
+75 Verze
+76 Autor:
+77 Svobodný software pod licencí GNU GPL verze 3, bez jakékoli záruky.\nRozpoznávání textu: Tesseract, Apache 2.0
+78 Otevřít na GitHubu
+79 Nastavení NitSnap
+80 O programu
+81 Obecné
+82 Klávesa pro oblast
+83 Klávesa pro monitor
+84 Klávesa pro všechny
+85 Jazyk
+86 Jako Windows
+87 Motiv
+88 Tmavý
+89 Světlý
+90 Spouštět s Windows
+91 Ukládání
+92 Ukládat každý snímek do složky
+93 Složka
+94 Změnit…
+95 Složka pro snímky
+96 Formát souboru
+97 Každý den má vlastní podsložku. Soubory zůstanou, dokud je sami nesmažete. Pokud se složka synchronizuje s cloudem, dostanou se i tam.
+98 Uchovávat v historii posledních {0} snímků
+99 Odlehčený režim
+100 Nabídnout, když je kreslení pomalé
+101 Zapnuto
+102 Vypnuto
+103 Pro pomalé počítače: bez stínů, jednodušší vyhlazování, až 60 snímků za sekundu.
+104 Kopírování textu z obrázku
+105 Nové snímky se nebudou uchovávat. Smazat i ty, které už v historii jsou ({0})? Soubory ve složkách zůstanou.
+106 Najednou nejvýše {0}: nejdřív jeden jazyk vypněte.
+107 Alespoň jeden jazyk musí zůstat zapnutý.
+108 vestavěný
+109 Zrušit
+110 Odebrat
+111 Stáhnout
+112 MB
+113 Zapněte až {0} jazyky. Nyní:
+114 Rozpoznávání funguje offline, internet používá jen tlačítko Stáhnout.
+115 Nepodařilo se stáhnout:
+116 Jazyk {0} je stažený. Chcete-li ho používat, vypněte jeden ze tří jazyků.
+117 Systém snímek nepovolil
+118 NitSnap běží. Tento systém nedovoluje programům, aby si klávesu přidělily samy, udělejte to proto jednou ručně:\n\nNastavení → Klávesnice → Vlastní zkratky → přidejte příkaz\n\n    nitsnap --capture\n\na stiskněte pro něj Print Screen. Příkazy pro celý monitor a pro všechny monitory jsou nitsnap --screen a nitsnap --all.
+119 NitSnap běží, ale klávesu používá jiný program. Vyberte jinou v nabídce ikony, nebo v nastavení systému přiřaďte klávese příkaz\n\n    nitsnap --capture
+120 Jazyky rozpoznávání textu
+121 Jazyky jsou v balíčcích vašeho systému. Například v Ubuntu, Debianu a Mintu se hebrejština přidá příkazem\n\n    sudo apt install tesseract-ocr-heb\n\nDalší kódy:
+122 Potom NitSnap restartujte a v této nabídce vyberte až {0} jazyky.
+123 macOS potřebuje vaše povolení k pořizování snímků.\n\nNastavení systému → Soukromí a zabezpečení → Nahrávání obrazovky a systémového zvuku → zapněte NitSnap a potom ho znovu spusťte.
+124 Nastavit klávesu pro snímek…
+125 Přidat jazyk…
+126 Odlehčený režim pro pomalé počítače
+127 Jako systém
+128 Změnit složku…
+129 Uchovávat historii snímků
+130 Spouštět při přihlášení
+131 Ukončit NitSnap
+132 Změnit to můžete v nabídce ikony.
+133 Pro čtení textu nainstalujte balíček tesseract-ocr
+134 Snímky:
+135 Zapnout
+136 Teď ne
+137 Kreslení je na tomto počítači pomalé. Zapnout odlehčený režim? Nemá stíny a méně zatěžuje počítač.\n\nKdykoli to můžete změnit v nabídce ikony.
+138 Svobodný software, GNU GPL verze 3, bez záruky
+139 Klikněte na „Vymazat historii“ ještě jednou a snímky se smažou. Soubory, které jste uložili sami, zůstanou.
+140 Odebrat NitSnap?
+141 Snímky, které jste uložili do souborů, zůstanou.
+142 Smazat také nastavení a historii snímků
+143 Snímky, které odpovídají obrazovce, i v HDR.\nPráva správce nejsou potřeba.
+144 Zástupce na ploše
+145 Aktualizovat
+146 Nainstalovat
+147 Odebráno
+148 NitSnap už v tomto počítači není.
+149 Hotovo
+150 Snímek pořídíte klávesou Print Screen.\nNastavení je v ikoně u hodin.
+151 Spustit
+152 Aktualizovat automaticky
+153 Hledám aktualizace…
+154 Máte nejnovější verzi
+155 Stahuji verzi {0}…
+156 Nepodařilo se aktualizovat:
+157 NitSnap byl aktualizován na verzi {0}
+158 Co je nového
+159 Jednou denně hledá NitSnap na GitHubu novější verzi.
+160 Rozhraní ve 32 jazycích, instalátor se zeptá, který chcete
+161 NitSnap se aktualizuje sám a ukáže, co je nového. Můžete to vypnout v nastavení.
+162 NitSnap {0} je k dispozici
+163 Kliknutím otevřete stránku ke stažení
+164 Automaticky hledat aktualizace
+165 Hledat aktualizace
+166 NitSnap oznámí, když vyjde novější verze
+167 Nainstalovaná:
+168 Nejnovější:
+169 Zaoblený obdélník
+170 Elipsa
+171 Trojúhelník
+172 Kosočtverec
+173 Hvězda
+174 Elipsa, trojúhelník, hvězda a další tvary vedle obdélníku
+175 Nejprve zavřete připnuté snímky a ostatní okna NitSnap.

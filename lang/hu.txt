@@ -1,0 +1,175 @@
+1 Képernyőkép
+2 Nem sikerült menteni:
+3 A vágólapot egy másik program használja. Megpróbálja újra?
+4 Kijelölés, mozgatás, átméretezés
+5 Ceruza
+6 Vonal
+7 Nyíl
+8 Téglalap
+9 Szövegkiemelő
+10 Szöveg
+11 Lépés száma
+12 Elmosás
+13 Radír
+14 Visszavonás
+15 Újra
+16 Színválasztó
+17 Szöveg másolása a képről
+18 Rögzítés a képernyőn
+19 Bezárás
+20 Mentés fájlba
+21 Másolás és bezárás
+22 Másolva
+23 A vágólap foglalt, próbálja újra
+24 Szöveg olvasása…
+25 Nem sikerült elolvasni a szöveget
+26 Nem található szöveg
+27 Írjon ide
+28 Húzással jelöljön ki egy területet
+29 teljes monitor
+30 színválasztó
+31 előzmények
+32 mégse
+33 Másolás
+34 Nincs billentyű
+35 Terület felvétele
+36 Ennek a monitornak a felvétele
+37 Minden monitor felvétele
+38 Legutóbbi képernyőképek
+39 Beállítások
+40 Képernyőképek mappájának megnyitása
+41 A mappa nem nyitható meg
+42 A NitSnap névjegye
+43 Kilépés
+44 {0} foglalt
+45 A billentyű foglalt
+46 Egy másik program használja ezt: {0}. Válasszon másik billentyűt a beállításokban, vagy zárja be azt a programot.
+47 A könnyített mód be van kapcsolva
+48 A beállításokban kikapcsolhatja.
+49 Lassú itt a NitSnap?
+50 Kattintson ide a könnyített mód bekapcsolásához: nincsenek árnyékok, kevesebb munka a számítógépnek.
+51 A képernyőkép nem sikerült
+52 A színek túl világosak lehetnek
+53 A HDR-felvétel nem sikerült, ezért hagyományos képernyőkép készült.
+54 Nincs mentve a mappába
+55 A képernyőképek egy mappába kerülnek
+56 Kattintson ide a mappa módosításához vagy a mentés kikapcsolásához.
+57 Rögzített képernyőkép
+58 Eredeti méret
+59 Mentve
+60 Minden monitor másolva
+61 A monitor másolva
+62 Kattintson a fájl megjelenítéséhez
+63 Kattintson a mentéshez
+64 Felismert szöveg
+65 A szöveg már a vágólapon van. Itt szerkesztheti.
+66 A vágólap foglalt, nyomja meg a Másolás gombot.
+67 Előzmények törlése
+68 Törli az összes képernyőképet az előzményekből? Az Ön által mentett fájlok megmaradnak.
+69 Előzmények
+70 Itt jelennek meg a legutóbbi képernyőképei.
+71 Kattintson egy képernyőképre a másolásához. Az utolsó {0} marad meg.
+72 Törlés az előzményekből
+73 a letöltött fájl sérült
+74 a szövegfelismerés 30 másodpercen belül nem válaszolt
+75 Verzió:
+76 Szerző:
+77 Szabad szoftver a GNU GPL 3-as verziója alatt, mindenféle garancia nélkül.\nSzövegfelismerés: Tesseract, Apache 2.0
+78 Megnyitás a GitHubon
+79 NitSnap beállításai
+80 Névjegy
+81 Általános
+82 Billentyű területhez
+83 Billentyű a monitorhoz
+84 Billentyű mindegyikhez
+85 Nyelv
+86 Mint a Windows
+87 Téma
+88 Sötét
+89 Világos
+90 Indítás a Windows-zal
+91 Mentés
+92 Minden képernyőkép mentése a mappába
+93 Mappa
+94 Módosítás…
+95 Mappa a képernyőképeknek
+96 Fájlformátum
+97 Minden nap saját almappát kap. A fájlok megmaradnak, amíg Ön nem törli őket. Ha a mappa felhővel szinkronizál, oda is felkerülnek.
+98 Az utolsó {0} képernyőkép megőrzése az előzményekben
+99 Könnyített mód
+100 Felajánlás, ha lassú a rajzolás
+101 Be
+102 Ki
+103 Lassú számítógépekhez: nincsenek árnyékok, egyszerűbb simítás, legfeljebb 60 kép másodpercenként.
+104 Szöveg másolása képről
+105 Az új képernyőképek nem maradnak meg. Törli az előzményekben lévőket is ({0})? A mappákban lévő fájlok megmaradnak.
+106 Egyszerre legfeljebb {0}: előbb kapcsoljon ki egyet.
+107 Legalább egy nyelvnek bekapcsolva kell maradnia.
+108 beépített
+109 Mégse
+110 Eltávolítás
+111 Letöltés
+112 MB
+113 Legfeljebb {0} nyelvet kapcsoljon be. Most:
+114 A felismerés internet nélkül működik, csak a Letöltés gomb használ internetet.
+115 Nem sikerült letölteni:
+116 Letöltve: {0}. A használatához kapcsolja ki a három nyelv egyikét.
+117 A rendszer nem engedélyezte a képernyőképet
+118 A NitSnap fut. Ez a rendszer nem engedi, hogy a programok maguk foglaljanak le egy billentyűt, ezért tegye meg egyszer Ön:\n\nBeállítások → Billentyűzet → Egyéni gyorsbillentyűk → adja hozzá a parancsot\n\n    nitsnap --capture\n\nés nyomja meg hozzá a Print Screen billentyűt. A teljes monitor és az összes monitor parancsa: nitsnap --screen és nitsnap --all.
+119 A NitSnap fut, de a billentyűt egy másik program használja. Válasszon másikat az ikon menüjében, vagy rendelje hozzá a rendszerbeállításokban egy billentyűhöz ezt a parancsot:\n\n    nitsnap --capture
+120 A szövegfelismerés nyelvei
+121 A nyelvek a rendszer csomagjaiból származnak. Ubuntu, Debian és Mint alatt például a héber így adható hozzá:\n\n    sudo apt install tesseract-ocr-heb\n\nTovábbi kódok:
+122 Ezután indítsa újra a NitSnapot, és válasszon ebben a menüben legfeljebb {0} nyelvet.
+123 A macOS-nek az Ön engedélye kell a képernyőképekhez.\n\nRendszerbeállítások → Adatvédelem és biztonság → Képernyő- és rendszerhangfelvétel → kapcsolja be a NitSnapot, majd indítsa el újra.
+124 Képernyőkép billentyűjének beállítása…
+125 Nyelv hozzáadása…
+126 Könnyített mód lassú számítógépekhez
+127 Mint a rendszer
+128 Mappa módosítása…
+129 Képernyőképek előzményeinek megőrzése
+130 Indítás bejelentkezéskor
+131 Kilépés a NitSnapból
+132 Ezt az ikon menüjében módosíthatja.
+133 Szöveg olvasásához telepítse a tesseract-ocr csomagot
+134 Képernyőképek:
+135 Bekapcsolás
+136 Most nem
+137 Ezen a számítógépen lassú a rajzolás. Bekapcsolja a könnyített módot? Nincsenek benne árnyékok, és kevesebb munkát ad a számítógépnek.\n\nEzt az ikon menüjében bármikor módosíthatja.
+138 Szabad szoftver, GNU GPL 3-as verzió, garancia nélkül
+139 Kattintson még egyszer az „Előzmények törlése” gombra a képernyőképek törléséhez. Az Ön által mentett fájlok megmaradnak.
+140 Eltávolítja a NitSnapot?
+141 A fájlba mentett képernyőképek megmaradnak.
+142 A beállítások és az előzmények törlése is
+143 A képernyővel egyező képek, HDR-ben is.\nNincs szükség rendszergazdai jogokra.
+144 Parancsikon az asztalon
+145 Frissítés
+146 Telepítés
+147 Eltávolítva
+148 A NitSnap már nincs ezen a számítógépen.
+149 Kész
+150 Képernyőképhez nyomja meg a Print Screen billentyűt.\nA beállítások az óra melletti ikonban vannak.
+151 Indítás
+152 Automatikus frissítés
+153 Frissítések keresése…
+154 A legújabb verziót használja
+155 A(z) {0} verzió letöltése…
+156 Nem sikerült frissíteni:
+157 A NitSnap frissült: {0}
+158 Újdonságok
+159 A NitSnap naponta egyszer újabb verziót keres a GitHubon.
+160 Felület 32 nyelven, a telepítő megkérdezi, melyiket szeretné
+161 A NitSnap magától frissül, és megmutatja az újdonságokat. Ezt a beállításokban kikapcsolhatja.
+162 Elérhető a NitSnap {0}
+163 Kattintson a letöltési oldal megnyitásához
+164 Frissítések automatikus keresése
+165 Frissítések keresése
+166 A NitSnap szól, ha újabb verzió jelenik meg
+167 Telepített:
+168 Legújabb:
+169 Lekerekített téglalap
+170 Ellipszis
+171 Háromszög
+172 Rombusz
+173 Csillag
+174 Ellipszis, háromszög, csillag és más alakzatok a téglalap mellett
+175 Először zárja be a rögzített képernyőképeket és a NitSnap többi ablakát.

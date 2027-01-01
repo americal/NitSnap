@@ -1,0 +1,175 @@
+1 Schermafbeelding
+2 Opslaan is mislukt:
+3 Het klembord wordt gebruikt door een ander programma. Opnieuw proberen?
+4 Selecteren, verplaatsen, formaat wijzigen
+5 Potlood
+6 Lijn
+7 Pijl
+8 Rechthoek
+9 Markeerstift
+10 Tekst
+11 Stapnummer
+12 Vervagen
+13 Gum
+14 Ongedaan maken
+15 Opnieuw
+16 Kleurpipet
+17 Tekst uit afbeelding kopiëren
+18 Vastzetten op het scherm
+19 Sluiten
+20 Opslaan in bestand
+21 Kopiëren en sluiten
+22 Gekopieerd
+23 Het klembord is bezet, probeer het opnieuw
+24 Tekst wordt gelezen…
+25 De tekst kon niet worden gelezen
+26 Geen tekst gevonden
+27 Typ hier
+28 Sleep om een gebied te selecteren
+29 hele monitor
+30 kleurpipet
+31 geschiedenis
+32 annuleren
+33 Kopiëren
+34 Geen toets
+35 Gebied vastleggen
+36 Deze monitor vastleggen
+37 Alle monitoren vastleggen
+38 Recente schermafbeeldingen
+39 Instellingen
+40 Map met schermafbeeldingen openen
+41 De map kan niet worden geopend
+42 Over NitSnap
+43 Afsluiten
+44 {0} is bezet
+45 De toets is bezet
+46 Een ander programma gebruikt {0}. Kies een andere toets in de instellingen of sluit dat programma.
+47 De lichte modus staat aan
+48 U kunt dit uitzetten in de instellingen.
+49 Is NitSnap hier traag?
+50 Klik hier om de lichte modus aan te zetten: geen schaduwen, minder werk voor de computer.
+51 De schermafbeelding is mislukt
+52 Kleuren kunnen te licht zijn
+53 De HDR-opname is mislukt, daarom is een gewone schermafbeelding gemaakt.
+54 Niet opgeslagen in de map
+55 Schermafbeeldingen worden in een map opgeslagen
+56 Klik hier om de map te wijzigen of dit uit te zetten.
+57 Vastgezette schermafbeelding
+58 Oorspronkelijk formaat
+59 Opgeslagen
+60 Alle monitoren zijn gekopieerd
+61 De monitor is gekopieerd
+62 Klik om het bestand te tonen
+63 Klik om op te slaan
+64 Herkende tekst
+65 De tekst is al gekopieerd. U kunt hem hier bewerken.
+66 Het klembord is bezet, klik op Kopiëren.
+67 Geschiedenis wissen
+68 Alle schermafbeeldingen uit de geschiedenis verwijderen? Bestanden die u zelf hebt opgeslagen, blijven bestaan.
+69 Geschiedenis
+70 Hier verschijnen uw recente schermafbeeldingen.
+71 Klik op een schermafbeelding om die te kopiëren. De laatste {0} worden bewaard.
+72 Verwijderen uit geschiedenis
+73 het gedownloade bestand is beschadigd
+74 de tekstherkenning antwoordde niet binnen 30 seconden
+75 Versie
+76 Auteur:
+77 Vrije software onder de GNU GPL versie 3, zonder enige garantie.\nTekstherkenning: Tesseract, Apache 2.0
+78 Openen op GitHub
+79 NitSnap-instellingen
+80 Info
+81 Algemeen
+82 Toets voor een gebied
+83 Toets voor deze monitor
+84 Toets voor alle monitoren
+85 Taal
+86 Zoals Windows
+87 Thema
+88 Donker
+89 Licht
+90 Starten met Windows
+91 Opslaan
+92 Elke schermafbeelding in de map opslaan
+93 Map
+94 Wijzigen…
+95 Map voor schermafbeeldingen
+96 Bestandsformaat
+97 Elke dag krijgt een eigen submap. De bestanden blijven staan tot u ze zelf verwijdert. Als de map met een cloud wordt gesynchroniseerd, komen ze ook daar.
+98 De laatste {0} schermafbeeldingen in de geschiedenis bewaren
+99 Lichte modus
+100 Voorstellen als het tekenen traag is
+101 Aan
+102 Uit
+103 Voor trage computers: geen schaduwen, eenvoudigere vloeiing, tot 60 beelden per seconde.
+104 Tekst uit een afbeelding kopiëren
+105 Nieuwe schermafbeeldingen worden niet bewaard. Ook de bestaande in de geschiedenis verwijderen ({0})? Bestanden in mappen blijven staan.
+106 Niet meer dan {0} tegelijk: zet er eerst een uit.
+107 Er moet minstens één taal aan blijven.
+108 ingebouwd
+109 Annuleren
+110 Verwijderen
+111 Downloaden
+112 MB
+113 Zet maximaal {0} talen aan. Nu:
+114 De herkenning werkt offline, alleen de knop Downloaden gebruikt internet.
+115 Downloaden is mislukt:
+116 {0} is gedownload. Zet een van de drie talen uit om deze te gebruiken.
+117 Het systeem stond de schermafbeelding niet toe
+118 NitSnap is actief. Op dit systeem kunnen programma's niet zelf een toets in gebruik nemen, dus doe het één keer zelf:\n\nInstellingen → Toetsenbord → Aangepaste sneltoetsen → voeg de opdracht toe\n\n    nitsnap --capture\n\nen druk er Print Screen voor in. De opdrachten voor de hele monitor en voor alle monitoren zijn nitsnap --screen en nitsnap --all.
+119 NitSnap is actief, maar een ander programma gebruikt de toets. Kies een andere toets in het pictogrammenu, of wijs in de systeeminstellingen aan een toets deze opdracht toe:\n\n    nitsnap --capture
+120 Talen voor tekstherkenning
+121 De talen komen uit de pakketten van uw systeem. Op Ubuntu, Debian en Mint voegt u bijvoorbeeld Hebreeuws toe met\n\n    sudo apt install tesseract-ocr-heb\n\nAndere codes:
+122 Start daarna NitSnap opnieuw en kies maximaal {0} talen in dit menu.
+123 macOS heeft uw toestemming nodig voor schermafbeeldingen.\n\nSysteeminstellingen → Privacy en beveiliging → Scherm- en systeemaudio-opname → zet NitSnap aan en start het opnieuw.
+124 Toets voor schermafbeelding instellen…
+125 Taal toevoegen…
+126 Lichte modus voor trage computers
+127 Zoals het systeem
+128 Map wijzigen…
+129 Geschiedenis bewaren
+130 Starten bij inloggen
+131 Stop NitSnap
+132 U kunt dit wijzigen in het pictogrammenu.
+133 Installeer het pakket tesseract-ocr om tekst te lezen
+134 Schermafbeeldingen:
+135 Aanzetten
+136 Niet nu
+137 Het tekenen is traag op deze computer. De lichte modus aanzetten? Die heeft geen schaduwen en geeft de computer minder werk.\n\nU kunt dit altijd wijzigen in het pictogrammenu.
+138 Vrije software, GNU GPL versie 3, zonder garantie
+139 Klik nogmaals op ‘Geschiedenis wissen’ om deze schermafbeeldingen te verwijderen. Bestanden die u zelf hebt opgeslagen, blijven bestaan.
+140 NitSnap verwijderen?
+141 Schermafbeeldingen die u in bestanden hebt opgeslagen, blijven.
+142 Ook instellingen en geschiedenis verwijderen
+143 Schermafbeeldingen zoals op uw scherm, ook in HDR.\nGeen beheerdersrechten nodig.
+144 Snelkoppeling op het bureaublad
+145 Bijwerken
+146 Installeren
+147 Verwijderd
+148 NitSnap staat niet meer op deze pc.
+149 Klaar
+150 Druk op Print Screen voor een schermafbeelding.\nDe instellingen zitten in het pictogram bij de klok.
+151 Starten
+152 Automatisch bijwerken
+153 Zoeken naar updates…
+154 U hebt de nieuwste versie
+155 Versie {0} wordt gedownload…
+156 Bijwerken is mislukt:
+157 NitSnap is bijgewerkt naar {0}
+158 Wat is er nieuw
+159 Eén keer per dag zoekt NitSnap op GitHub naar een nieuwere versie.
+160 Interface in 32 talen, het installatieprogramma vraagt welke u wilt
+161 NitSnap werkt zichzelf bij en laat zien wat er nieuw is. U kunt dit uitzetten in de instellingen.
+162 NitSnap {0} is beschikbaar
+163 Klik om de downloadpagina te openen
+164 Automatisch naar updates zoeken
+165 Naar updates zoeken
+166 NitSnap meldt het als er een nieuwere versie is
+167 Geïnstalleerd:
+168 Nieuwste:
+169 Afgeronde rechthoek
+170 Ellips
+171 Driehoek
+172 Ruit
+173 Ster
+174 Ellips, driehoek, ster en andere vormen naast de rechthoek
+175 Sluit eerst de vastgezette schermafbeeldingen en andere NitSnap-vensters.

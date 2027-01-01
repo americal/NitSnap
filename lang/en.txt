@@ -1,0 +1,175 @@
+1 Screenshot
+2 Could not save:
+3 The clipboard is used by another program. Try again?
+4 Select, move, resize
+5 Pencil
+6 Line
+7 Arrow
+8 Rectangle
+9 Marker
+10 Text
+11 Step number
+12 Blur
+13 Eraser
+14 Undo
+15 Redo
+16 Color picker
+17 Copy text from image
+18 Pin to screen
+19 Close
+20 Save to file
+21 Copy and close
+22 Copied
+23 The clipboard is busy, please try again
+24 Reading the text…
+25 Could not read the text
+26 No text found
+27 Type here
+28 Drag to select an area
+29 whole monitor
+30 color picker
+31 history
+32 cancel
+33 Copy
+34 No key
+35 Capture an area
+36 Capture this monitor
+37 Capture all monitors
+38 Recent screenshots
+39 Settings
+40 Open screenshots folder
+41 The folder cannot be opened
+42 About NitSnap
+43 Exit
+44 {0} is taken
+45 The key is taken
+46 Another program uses {0}. Pick another key in the settings or close that program.
+47 Light mode is on
+48 You can turn it off in the settings.
+49 Is NitSnap slow here?
+50 Click here to turn on the light mode: no shadows, less work for the computer.
+51 The screenshot failed
+52 Colors may be too bright
+53 HDR capture failed, so an ordinary screenshot was taken.
+54 Not saved to the folder
+55 Screenshots are saved to a folder
+56 Click here to change the folder or turn this off.
+57 Pinned screenshot
+58 Original size
+59 Saved
+60 All monitors are copied
+61 The monitor is copied
+62 Click to show the file
+63 Click to save to a file
+64 Recognized text
+65 The text is already copied. You can edit it here.
+66 The clipboard is busy, press Copy.
+67 Clear history
+68 Delete all screenshots from the history? Files you saved yourself will stay.
+69 History
+70 Your recent screenshots will appear here.
+71 Click a screenshot to copy it. The last {0} are kept.
+72 Delete from history
+73 the downloaded file is damaged
+74 text recognition did not answer in 30 seconds
+75 Version
+76 Author:
+77 Free software under the GNU GPL version 3, without any warranty.\nText recognition: Tesseract, Apache 2.0
+78 Open on GitHub
+79 NitSnap settings
+80 About
+81 General
+82 Key for an area
+83 Key for this monitor
+84 Key for all monitors
+85 Language
+86 Same as Windows
+87 Theme
+88 Dark
+89 Light
+90 Start with Windows
+91 Saving
+92 Save every screenshot to the folder
+93 Folder
+94 Change…
+95 Folder for screenshots
+96 File format
+97 Each day gets its own subfolder. These files stay until you delete them yourself. If the folder is synchronized with a cloud, they go there too.
+98 Keep the last {0} screenshots in the history
+99 Light mode
+100 Offer it if drawing is slow
+101 On
+102 Off
+103 For slow computers: no shadows, simpler smoothing, up to 60 pictures a second.
+104 Copy text from an image
+105 New screenshots will not be kept. Also delete those already in the history ({0})? Files in folders will stay.
+106 No more than {0} at once: turn one off first.
+107 At least one language must stay on.
+108 built in
+109 Cancel
+110 Remove
+111 Download
+112 MB
+113 Turn on up to {0} languages. Now:
+114 Recognition works offline, only the Download button uses the internet.
+115 Could not download:
+116 {0} is downloaded. To use it, turn off one of the three languages.
+117 The desktop did not allow the screenshot
+118 NitSnap is running. This desktop does not let programs take a key by themselves, so please do it once:\n\nSettings → Keyboard → Custom Shortcuts → add the command\n\n    nitsnap --capture\n\nand press Print Screen for it. The commands for the whole monitor and for all monitors are nitsnap --screen and nitsnap --all.
+119 NitSnap is running, but another program uses the key. Pick another key in the icon menu, or assign the command\n\n    nitsnap --capture\n\nto a key in the system settings.
+120 Text recognition languages
+121 Languages come from your system's packages. On Ubuntu, Debian and Mint, for example, Hebrew is added with\n\n    sudo apt install tesseract-ocr-heb\n\nOther codes:
+122 Then restart NitSnap and choose up to {0} languages in this menu.
+123 macOS needs your permission for screenshots.\n\nSystem Settings → Privacy & Security → Screen & System Audio Recording → turn on NitSnap, then start NitSnap again.
+124 Set the screenshot key…
+125 Add a language…
+126 Light mode for slow computers
+127 Same as the system
+128 Change the folder…
+129 Keep screenshot history
+130 Start at login
+131 Quit NitSnap
+132 You can change this in the icon menu.
+133 To read text, install the tesseract-ocr package
+134 Screenshots:
+135 Turn on
+136 Not now
+137 Drawing is slow on this computer. Turn on the light mode? It has no shadows and gives the computer less work.\n\nYou can change it any time in the icon menu.
+138 Free software, GNU GPL version 3, no warranty
+139 Click "Clear history" once more to delete these screenshots. Files you saved yourself will stay.
+140 Remove NitSnap?
+141 Screenshots you saved to files will stay.
+142 Also delete settings and the screenshot history
+143 Screenshots that match your screen, even in HDR.\nNo administrator rights needed.
+144 Desktop shortcut
+145 Update
+146 Install
+147 Removed
+148 NitSnap is no longer on this PC.
+149 Ready
+150 Press Print Screen to take a screenshot.\nThe icon near the clock has the settings.
+151 Run
+152 Update automatically
+153 Checking for updates…
+154 You have the newest version
+155 Downloading version {0}…
+156 Could not update:
+157 NitSnap is updated to {0}
+158 What is new
+159 Once a day NitSnap looks for a newer version on GitHub.
+160 Interface in 32 languages, the installer asks which one you want
+161 NitSnap updates itself and shows what is new. You can turn this off in the settings.
+162 NitSnap {0} is available
+163 Click to open the download page
+164 Check for updates automatically
+165 Check for updates
+166 NitSnap tells you when a newer version is out
+167 Installed:
+168 Newest:
+169 Rounded rectangle
+170 Ellipse
+171 Triangle
+172 Diamond
+173 Star
+174 Ellipse, triangle, star and other shapes next to the rectangle
+175 First close the pinned screenshots and other NitSnap windows.

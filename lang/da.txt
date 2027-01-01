@@ -1,0 +1,175 @@
+1 Skærmbillede
+2 Kunne ikke gemme:
+3 Udklipsholderen bruges af et andet program. Prøv igen?
+4 Vælg, flyt, skift størrelse
+5 Blyant
+6 Linje
+7 Pil
+8 Rektangel
+9 Overstregningstusch
+10 Tekst
+11 Trinnummer
+12 Sløring
+13 Viskelæder
+14 Fortryd
+15 Gentag
+16 Farvepipette
+17 Kopiér tekst fra billedet
+18 Fastgør på skærmen
+19 Luk
+20 Gem som fil
+21 Kopiér og luk
+22 Kopieret
+23 Udklipsholderen er optaget, prøv igen
+24 Læser teksten…
+25 Teksten kunne ikke læses
+26 Ingen tekst fundet
+27 Skriv her
+28 Træk for at vælge et område
+29 hele skærmen
+30 farvepipette
+31 historik
+32 annuller
+33 Kopiér
+34 Ingen tast
+35 Tag billede af et område
+36 Tag billede af denne skærm
+37 Tag billede af alle skærme
+38 Seneste skærmbilleder
+39 Indstillinger
+40 Åbn mappen med skærmbilleder
+41 Mappen kan ikke åbnes
+42 Om NitSnap
+43 Afslut
+44 {0} er optaget
+45 Tasten er optaget
+46 Et andet program bruger {0}. Vælg en anden tast i indstillingerne, eller luk det program.
+47 Let tilstand er slået til
+48 Du kan slå den fra i indstillingerne.
+49 Er NitSnap langsom her?
+50 Klik her for at slå let tilstand til: ingen skygger, mindre arbejde for computeren.
+51 Skærmbilledet mislykkedes
+52 Farverne kan være for lyse
+53 HDR-optagelsen mislykkedes, så der blev taget et almindeligt skærmbillede.
+54 Ikke gemt i mappen
+55 Skærmbilleder gemmes i en mappe
+56 Klik her for at skifte mappe eller slå dette fra.
+57 Fastgjort skærmbillede
+58 Oprindelig størrelse
+59 Gemt
+60 Alle skærme er kopieret
+61 Skærmen er kopieret
+62 Klik for at vise filen
+63 Klik for at gemme
+64 Genkendt tekst
+65 Teksten er allerede kopieret. Du kan rette den her.
+66 Udklipsholderen er optaget, tryk på Kopiér.
+67 Ryd historik
+68 Slet alle skærmbilleder fra historikken? Filer, du selv har gemt, bliver liggende.
+69 Historik
+70 Her vises dine seneste skærmbilleder.
+71 Klik på et skærmbillede for at kopiere det. De seneste {0} gemmes.
+72 Slet fra historikken
+73 den hentede fil er beskadiget
+74 tekstgenkendelsen svarede ikke inden for 30 sekunder
+75 Version
+76 Ophavsperson:
+77 Fri software under GNU GPL version 3, uden nogen garanti.\nTekstgenkendelse: Tesseract, Apache 2.0
+78 Åbn på GitHub
+79 Indstillinger for NitSnap
+80 Om
+81 Generelt
+82 Tast til et område
+83 Tast til denne skærm
+84 Tast til alle skærme
+85 Sprog
+86 Som Windows
+87 Tema
+88 Mørkt
+89 Lyst
+90 Start med Windows
+91 Lagring
+92 Gem hvert skærmbillede i mappen
+93 Mappe
+94 Skift…
+95 Mappe til skærmbilleder
+96 Filformat
+97 Hver dag får sin egen undermappe. Filerne bliver liggende, til du selv sletter dem. Hvis mappen synkroniseres med en sky, kommer de også derop.
+98 Behold de seneste {0} skærmbilleder i historikken
+99 Let tilstand
+100 Foreslå den, hvis tegningen er langsom
+101 Til
+102 Fra
+103 Til langsomme computere: ingen skygger, enklere udjævning, op til 60 billeder i sekundet.
+104 Kopiér tekst fra et billede
+105 Nye skærmbilleder gemmes ikke i historikken. Slet også dem, der allerede er der ({0})? Filer i mapper bliver liggende.
+106 Højst {0} ad gangen: slå et fra først.
+107 Mindst ét sprog skal være slået til.
+108 indbygget
+109 Annuller
+110 Fjern
+111 Hent
+112 MB
+113 Slå op til {0} sprog til. Nu:
+114 Genkendelsen virker offline, kun knappen Hent bruger internettet.
+115 Kunne ikke hente:
+116 {0} er hentet. Slå et af de tre sprog fra for at bruge det.
+117 Systemet tillod ikke skærmbilledet
+118 NitSnap kører. Dette system lader ikke programmer selv tage en tast, så gør det én gang:\n\nIndstillinger → Tastatur → Brugerdefinerede genveje → tilføj kommandoen\n\n    nitsnap --capture\n\nog tryk på Print Screen til den. Kommandoerne til hele skærmen og til alle skærme er nitsnap --screen og nitsnap --all.
+119 NitSnap kører, men et andet program bruger tasten. Vælg en anden i ikonets menu, eller tildel en tast i systemindstillingerne kommandoen\n\n    nitsnap --capture
+120 Sprog til tekstgenkendelse
+121 Sprogene kommer fra systemets pakker. I for eksempel Ubuntu, Debian og Mint tilføjes hebraisk med\n\n    sudo apt install tesseract-ocr-heb\n\nAndre koder:
+122 Genstart derefter NitSnap, og vælg op til {0} sprog i denne menu.
+123 macOS skal have din tilladelse til skærmbilleder.\n\nSystemindstillinger → Anonymitet og sikkerhed → Optagelse af skærm og systemlyd → slå NitSnap til, og start det igen.
+124 Vælg tast til skærmbilleder…
+125 Tilføj et sprog…
+126 Let tilstand til langsomme computere
+127 Som systemet
+128 Skift mappe…
+129 Behold historik over skærmbilleder
+130 Start ved login
+131 Afslut NitSnap
+132 Du kan ændre dette i ikonets menu.
+133 Installer pakken tesseract-ocr for at læse tekst
+134 Skærmbilleder:
+135 Slå til
+136 Ikke nu
+137 Tegningen er langsom på denne computer. Slå let tilstand til? Den har ingen skygger og giver computeren mindre arbejde.\n\nDu kan altid ændre det i ikonets menu.
+138 Fri software, GNU GPL version 3, uden garanti
+139 Klik på "Ryd historik" en gang til for at slette disse skærmbilleder. Filer, du selv har gemt, bliver liggende.
+140 Fjern NitSnap?
+141 Skærmbilleder, du har gemt som filer, bliver liggende.
+142 Slet også indstillinger og historik
+143 Skærmbilleder, der ligner din skærm, også i HDR.\nDer kræves ikke administratorrettigheder.
+144 Genvej på skrivebordet
+145 Opdater
+146 Installer
+147 Fjernet
+148 NitSnap er ikke længere på denne pc.
+149 Klar
+150 Tryk på Print Screen for at tage et skærmbillede.\nIndstillingerne er i ikonet ved uret.
+151 Start
+152 Opdater automatisk
+153 Søger efter opdateringer…
+154 Du har den nyeste version
+155 Henter version {0}…
+156 Kunne ikke opdatere:
+157 NitSnap er opdateret til {0}
+158 Nyheder
+159 Én gang om dagen søger NitSnap efter en nyere version på GitHub.
+160 Brugerflade på 32 sprog, installationsprogrammet spørger hvilket
+161 NitSnap opdaterer sig selv og viser nyhederne. Du kan slå det fra i indstillingerne.
+162 NitSnap {0} er klar til hentning
+163 Klik for at åbne siden med filerne
+164 Søg automatisk efter opdateringer
+165 Søg efter opdateringer
+166 NitSnap siger til, når der er en nyere version
+167 Installeret:
+168 Nyeste:
+169 Afrundet rektangel
+170 Ellipse
+171 Trekant
+172 Rombe
+173 Stjerne
+174 Ellipse, trekant, stjerne og andre former ved siden af rektanglet
+175 Luk først de fastgjorte skærmbilleder og andre NitSnap-vinduer.

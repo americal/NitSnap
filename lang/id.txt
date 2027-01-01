@@ -1,0 +1,175 @@
+1 Tangkapan layar
+2 Gagal menyimpan:
+3 Papan klip sedang dipakai program lain. Coba lagi?
+4 Pilih, geser, ubah ukuran
+5 Pensil
+6 Garis
+7 Panah
+8 Persegi panjang
+9 Stabilo
+10 Teks
+11 Nomor langkah
+12 Buramkan
+13 Penghapus
+14 Urungkan
+15 Ulangi
+16 Pipet warna
+17 Salin teks dari gambar
+18 Sematkan di layar
+19 Tutup
+20 Simpan ke file
+21 Salin dan tutup
+22 Disalin
+23 Papan klip sedang sibuk, silakan coba lagi
+24 Membaca teks…
+25 Teks tidak dapat dibaca
+26 Teks tidak ditemukan
+27 Ketik di sini
+28 Seret untuk memilih area
+29 seluruh layar
+30 pipet warna
+31 riwayat
+32 batal
+33 Salin
+34 Tanpa tombol
+35 Tangkap area
+36 Tangkap layar ini
+37 Tangkap semua layar
+38 Tangkapan terbaru
+39 Pengaturan
+40 Buka folder tangkapan
+41 Folder tidak dapat dibuka
+42 Tentang NitSnap
+43 Keluar
+44 {0} sudah dipakai
+45 Tombol sudah dipakai
+46 Program lain memakai {0}. Pilih tombol lain di pengaturan atau tutup program itu.
+47 Mode ringan aktif
+48 Anda dapat mematikannya di pengaturan.
+49 NitSnap lambat di sini?
+50 Klik di sini untuk mengaktifkan mode ringan: tanpa bayangan, kerja komputer lebih sedikit.
+51 Tangkapan layar gagal
+52 Warna mungkin terlalu terang
+53 Tangkapan HDR gagal, jadi dibuat tangkapan layar biasa.
+54 Tidak disimpan ke folder
+55 Tangkapan layar disimpan ke folder
+56 Klik di sini untuk mengganti folder atau mematikannya.
+57 Tangkapan yang disematkan
+58 Ukuran asli
+59 Disimpan
+60 Semua layar disalin
+61 Layar disalin
+62 Klik untuk menampilkan file
+63 Klik untuk menyimpan
+64 Teks yang dikenali
+65 Teks sudah disalin. Anda dapat mengeditnya di sini.
+66 Papan klip sedang sibuk, tekan Salin.
+67 Hapus riwayat
+68 Hapus semua tangkapan dari riwayat? File yang Anda simpan sendiri tetap ada.
+69 Riwayat
+70 Tangkapan terbaru Anda akan muncul di sini.
+71 Klik tangkapan untuk menyalinnya. {0} yang terakhir disimpan.
+72 Hapus dari riwayat
+73 file yang diunduh rusak
+74 pengenalan teks tidak menjawab dalam 30 detik
+75 Versi
+76 Pembuat:
+77 Perangkat lunak bebas berlisensi GNU GPL versi 3, tanpa jaminan apa pun.\nPengenalan teks: Tesseract, Apache 2.0
+78 Buka di GitHub
+79 Pengaturan NitSnap
+80 Tentang
+81 Umum
+82 Tombol untuk area
+83 Tombol untuk layar ini
+84 Tombol untuk semua layar
+85 Bahasa
+86 Sama seperti Windows
+87 Tema
+88 Gelap
+89 Terang
+90 Mulai bersama Windows
+91 Penyimpanan
+92 Simpan setiap tangkapan ke folder
+93 Folder
+94 Ubah…
+95 Folder tangkapan layar
+96 Format file
+97 Setiap hari mendapat subfoldernya sendiri. File tetap ada sampai Anda menghapusnya. Jika folder disinkronkan dengan cloud, file juga masuk ke sana.
+98 Simpan {0} tangkapan terakhir di riwayat
+99 Mode ringan
+100 Tawarkan jika menggambar lambat
+101 Aktif
+102 Nonaktif
+103 Untuk komputer lambat: tanpa bayangan, penghalusan lebih sederhana, hingga 60 gambar per detik.
+104 Salin teks dari gambar
+105 Tangkapan baru tidak akan disimpan. Hapus juga yang sudah ada di riwayat ({0})? File di folder tetap ada.
+106 Paling banyak {0} sekaligus: matikan satu dulu.
+107 Setidaknya satu bahasa harus tetap aktif.
+108 bawaan
+109 Batal
+110 Hapus
+111 Unduh
+112 MB
+113 Aktifkan hingga {0} bahasa. Sekarang:
+114 Pengenalan bekerja offline, hanya tombol Unduh yang memakai internet.
+115 Gagal mengunduh:
+116 {0} sudah diunduh. Untuk memakainya, matikan salah satu dari tiga bahasa.
+117 Sistem tidak mengizinkan tangkapan layar
+118 NitSnap sedang berjalan. Sistem ini tidak mengizinkan program memakai tombol sendiri, jadi lakukan sekali saja:\n\nPengaturan → Papan Ketik → Pintasan Khusus → tambahkan perintah\n\n    nitsnap --capture\n\ndan tekan Print Screen untuknya. Perintah untuk seluruh layar dan semua layar adalah nitsnap --screen dan nitsnap --all.
+119 NitSnap sedang berjalan, tetapi program lain memakai tombolnya. Pilih tombol lain di menu ikon, atau di pengaturan sistem tetapkan untuk sebuah tombol perintah\n\n    nitsnap --capture
+120 Bahasa pengenalan teks
+121 Bahasa berasal dari paket sistem Anda. Di Ubuntu, Debian dan Mint, misalnya, bahasa Ibrani ditambahkan dengan\n\n    sudo apt install tesseract-ocr-heb\n\nKode lain:
+122 Lalu mulai ulang NitSnap dan pilih hingga {0} bahasa di menu ini.
+123 macOS memerlukan izin Anda untuk tangkapan layar.\n\nPengaturan Sistem → Privasi & Keamanan → Perekaman Layar & Audio Sistem → aktifkan NitSnap, lalu mulai lagi NitSnap.
+124 Atur tombol tangkapan layar…
+125 Tambah bahasa…
+126 Mode ringan untuk komputer lambat
+127 Sama seperti sistem
+128 Ganti folder…
+129 Simpan riwayat tangkapan
+130 Mulai saat masuk
+131 Keluar dari NitSnap
+132 Anda dapat mengubahnya di menu ikon.
+133 Untuk membaca teks, instal paket tesseract-ocr
+134 Tangkapan layar:
+135 Aktifkan
+136 Jangan sekarang
+137 Menggambar lambat di komputer ini. Aktifkan mode ringan? Mode ini tanpa bayangan dan mengurangi kerja komputer.\n\nAnda dapat mengubahnya kapan saja di menu ikon.
+138 Perangkat lunak bebas, GNU GPL versi 3, tanpa jaminan
+139 Klik "Hapus riwayat" sekali lagi untuk menghapus tangkapan ini. File yang Anda simpan sendiri tetap ada.
+140 Hapus NitSnap?
+141 Tangkapan yang Anda simpan ke file tetap ada.
+142 Hapus juga pengaturan dan riwayat tangkapan
+143 Tangkapan yang sama dengan layar Anda, bahkan di HDR.\nTidak perlu hak administrator.
+144 Pintasan di desktop
+145 Perbarui
+146 Instal
+147 Dihapus
+148 NitSnap tidak ada lagi di PC ini.
+149 Siap
+150 Tekan Print Screen untuk menangkap layar.\nPengaturan ada di ikon dekat jam.
+151 Jalankan
+152 Perbarui otomatis
+153 Memeriksa pembaruan…
+154 Anda sudah memakai versi terbaru
+155 Mengunduh versi {0}…
+156 Gagal memperbarui:
+157 NitSnap diperbarui ke {0}
+158 Yang baru
+159 Sekali sehari NitSnap mencari versi yang lebih baru di GitHub.
+160 Antarmuka dalam 32 bahasa, penginstal menanyakan bahasa yang Anda inginkan
+161 NitSnap memperbarui diri dan menampilkan yang baru. Anda dapat mematikannya di pengaturan.
+162 NitSnap {0} tersedia
+163 Klik untuk membuka halaman unduhan
+164 Periksa pembaruan otomatis
+165 Periksa pembaruan
+166 NitSnap memberi tahu saat ada versi yang lebih baru
+167 Terpasang:
+168 Terbaru:
+169 Persegi panjang membulat
+170 Elips
+171 Segitiga
+172 Belah ketupat
+173 Bintang
+174 Elips, segitiga, bintang dan bentuk lain di samping persegi panjang
+175 Tutup dulu tangkapan layar yang disematkan dan jendela NitSnap lainnya.

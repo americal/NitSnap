@@ -1,0 +1,175 @@
+1 Schermata
+2 Impossibile salvare:
+3 Gli appunti sono usati da un altro programma. Riprovare?
+4 Seleziona, sposta, ridimensiona
+5 Matita
+6 Linea
+7 Freccia
+8 Rettangolo
+9 Evidenziatore
+10 Testo
+11 Numero del passo
+12 Sfocatura
+13 Gomma
+14 Annulla
+15 Ripeti
+16 Contagocce
+17 Copia il testo dall'immagine
+18 Fissa sullo schermo
+19 Chiudi
+20 Salva in un file
+21 Copia e chiudi
+22 Copiato
+23 Gli appunti sono occupati, riprova
+24 Lettura del testo…
+25 Impossibile leggere il testo
+26 Nessun testo trovato
+27 Scrivi qui
+28 Trascina per selezionare un'area
+29 tutto il monitor
+30 contagocce
+31 cronologia
+32 annulla
+33 Copia
+34 Nessun tasto
+35 Cattura un'area
+36 Cattura questo monitor
+37 Cattura tutti i monitor
+38 Schermate recenti
+39 Impostazioni
+40 Apri la cartella delle schermate
+41 Impossibile aprire la cartella
+42 Informazioni su NitSnap
+43 Esci
+44 {0} è occupato
+45 Il tasto è occupato
+46 Un altro programma usa {0}. Scegli un altro tasto nelle impostazioni o chiudi quel programma.
+47 La modalità leggera è attiva
+48 Puoi disattivarla nelle impostazioni.
+49 NitSnap è lento qui?
+50 Fai clic qui per attivare la modalità leggera: niente ombre e meno lavoro per il computer.
+51 La schermata non è riuscita
+52 I colori possono essere troppo chiari
+53 La cattura HDR non è riuscita, quindi è stata fatta una schermata normale.
+54 Non salvata nella cartella
+55 Le schermate vengono salvate in una cartella
+56 Fai clic qui per cambiare la cartella o disattivare il salvataggio.
+57 Schermata fissata
+58 Dimensione originale
+59 Salvata
+60 Tutti i monitor sono copiati
+61 Il monitor è copiato
+62 Fai clic per mostrare il file
+63 Fai clic per salvare
+64 Testo riconosciuto
+65 Il testo è già copiato. Puoi modificarlo qui.
+66 Gli appunti sono occupati, premi Copia.
+67 Cancella cronologia
+68 Eliminare tutte le schermate dalla cronologia? I file salvati da te resteranno.
+69 Cronologia
+70 Qui appariranno le tue schermate recenti.
+71 Fai clic su una schermata per copiarla. Si conservano le ultime {0}.
+72 Elimina dalla cronologia
+73 il file scaricato è danneggiato
+74 il riconoscimento del testo non ha risposto entro 30 secondi
+75 Versione
+76 Autore:
+77 Software libero con licenza GNU GPL versione 3, senza alcuna garanzia.\nRiconoscimento del testo: Tesseract, Apache 2.0
+78 Apri su GitHub
+79 Impostazioni di NitSnap
+80 Informazioni
+81 Generale
+82 Tasto per un'area
+83 Tasto per questo monitor
+84 Tasto per tutti i monitor
+85 Lingua
+86 Come Windows
+87 Tema
+88 Scuro
+89 Chiaro
+90 Avvia con Windows
+91 Salvataggio
+92 Salva ogni schermata nella cartella
+93 Cartella
+94 Cambia…
+95 Cartella per le schermate
+96 Formato dei file
+97 Ogni giorno ha la sua sottocartella. I file restano finché non li elimini tu. Se la cartella è sincronizzata con un cloud, finiscono anche lì.
+98 Conserva le ultime {0} schermate nella cronologia
+99 Modalità leggera
+100 Proponila se il disegno è lento
+101 Attiva
+102 Disattivata
+103 Per computer lenti: niente ombre, smussatura più semplice, fino a 60 immagini al secondo.
+104 Copia il testo da un'immagine
+105 Le nuove schermate non saranno conservate. Eliminare anche quelle già nella cronologia ({0})? I file nelle cartelle resteranno.
+106 Non più di {0} alla volta: prima disattivane una.
+107 Almeno una lingua deve restare attiva.
+108 inclusa
+109 Annulla
+110 Rimuovi
+111 Scarica
+112 MB
+113 Attiva fino a {0} lingue. Ora:
+114 Il riconoscimento funziona offline, solo il pulsante Scarica usa internet.
+115 Impossibile scaricare:
+116 {0} è stato scaricato. Per usarlo, disattiva una delle tre lingue.
+117 Il sistema non ha permesso la schermata
+118 NitSnap è in esecuzione. Questo sistema non permette ai programmi di occupare un tasto da soli, quindi fallo tu una volta:\n\nImpostazioni → Tastiera → Scorciatoie personalizzate → aggiungi il comando\n\n    nitsnap --capture\n\ne premi Print Screen per assegnarlo. I comandi per tutto il monitor e per tutti i monitor sono nitsnap --screen e nitsnap --all.
+119 NitSnap è in esecuzione, ma un altro programma usa il tasto. Scegline un altro nel menu dell'icona, oppure assegna a un tasto, nelle impostazioni di sistema, il comando\n\n    nitsnap --capture
+120 Lingue del riconoscimento del testo
+121 Le lingue arrivano dai pacchetti del sistema. Su Ubuntu, Debian e Mint, per esempio, l'ebraico si aggiunge con\n\n    sudo apt install tesseract-ocr-heb\n\nAltri codici:
+122 Poi riavvia NitSnap e scegli fino a {0} lingue in questo menu.
+123 macOS ha bisogno del tuo permesso per le schermate.\n\nImpostazioni di Sistema → Privacy e sicurezza → Registrazione schermo e audio di sistema → attiva NitSnap, poi riavvialo.
+124 Imposta il tasto per le schermate…
+125 Aggiungi una lingua…
+126 Modalità leggera per computer lenti
+127 Come il sistema
+128 Cambia la cartella…
+129 Conserva la cronologia delle schermate
+130 Avvia all'accesso
+131 Esci da NitSnap
+132 Puoi cambiarlo nel menu dell'icona.
+133 Per leggere il testo installa il pacchetto tesseract-ocr
+134 Schermate:
+135 Attiva
+136 Non ora
+137 Il disegno è lento su questo computer. Attivare la modalità leggera? Non ha ombre e dà meno lavoro al computer.\n\nPuoi cambiarla in qualsiasi momento nel menu dell'icona.
+138 Software libero, GNU GPL versione 3, senza garanzia
+139 Fai di nuovo clic su "Cancella cronologia" per eliminare queste schermate. I file salvati da te resteranno.
+140 Rimuovere NitSnap?
+141 Le schermate che hai salvato in file resteranno.
+142 Elimina anche impostazioni e cronologia
+143 Schermate uguali al tuo schermo, anche in HDR.\nNon servono diritti di amministratore.
+144 Collegamento sul desktop
+145 Aggiorna
+146 Installa
+147 Rimosso
+148 NitSnap non è più su questo PC.
+149 Pronto
+150 Premi Print Screen (Stamp) per fare una schermata.\nLe impostazioni sono nell'icona vicino all'orologio.
+151 Avvia
+152 Aggiorna automaticamente
+153 Ricerca di aggiornamenti…
+154 Hai la versione più recente
+155 Scaricamento della versione {0}…
+156 Impossibile aggiornare:
+157 NitSnap è stato aggiornato alla versione {0}
+158 Novità
+159 Una volta al giorno NitSnap cerca una versione più recente su GitHub.
+160 Interfaccia in 32 lingue, il programma di installazione chiede quale vuoi
+161 NitSnap si aggiorna da solo e mostra le novità. Puoi disattivarlo nelle impostazioni.
+162 NitSnap {0} è disponibile
+163 Fai clic per aprire la pagina di download
+164 Cerca aggiornamenti automaticamente
+165 Cerca aggiornamenti
+166 NitSnap ti avvisa quando esce una versione più recente
+167 Installata:
+168 Più recente:
+169 Rettangolo arrotondato
+170 Ellisse
+171 Triangolo
+172 Rombo
+173 Stella
+174 Ellisse, triangolo, stella e altre forme accanto al rettangolo
+175 Chiudi prima gli screenshot fissati e le altre finestre di NitSnap.

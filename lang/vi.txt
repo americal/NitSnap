@@ -1,0 +1,175 @@
+1 Ảnh chụp màn hình
+2 Không lưu được:
+3 Bộ nhớ tạm đang được chương trình khác sử dụng. Thử lại?
+4 Chọn, di chuyển, đổi kích thước
+5 Bút chì
+6 Đường thẳng
+7 Mũi tên
+8 Hình chữ nhật
+9 Bút dạ quang
+10 Văn bản
+11 Số thứ tự
+12 Làm mờ
+13 Tẩy
+14 Hoàn tác
+15 Làm lại
+16 Lấy màu
+17 Sao chép văn bản từ ảnh
+18 Ghim lên màn hình
+19 Đóng
+20 Lưu vào tệp
+21 Sao chép và đóng
+22 Đã sao chép
+23 Bộ nhớ tạm đang bận, vui lòng thử lại
+24 Đang đọc văn bản…
+25 Không đọc được văn bản
+26 Không tìm thấy văn bản
+27 Nhập vào đây
+28 Kéo để chọn vùng
+29 cả màn hình
+30 lấy màu
+31 lịch sử
+32 hủy
+33 Sao chép
+34 Không dùng phím
+35 Chụp một vùng
+36 Chụp màn hình này
+37 Chụp tất cả màn hình
+38 Ảnh chụp gần đây
+39 Cài đặt
+40 Mở thư mục ảnh chụp
+41 Không mở được thư mục
+42 Giới thiệu NitSnap
+43 Thoát
+44 {0} đã bị dùng
+45 Phím đã bị dùng
+46 Chương trình khác đang dùng {0}. Hãy chọn phím khác trong phần cài đặt hoặc đóng chương trình đó.
+47 Chế độ nhẹ đang bật
+48 Bạn có thể tắt trong phần cài đặt.
+49 NitSnap chạy chậm ở đây?
+50 Nhấp vào đây để bật chế độ nhẹ: không có bóng, máy tính làm việc ít hơn.
+51 Chụp màn hình không thành công
+52 Màu có thể quá sáng
+53 Không chụp được HDR nên đã chụp ảnh thông thường.
+54 Chưa lưu vào thư mục
+55 Ảnh chụp được lưu vào thư mục
+56 Nhấp vào đây để đổi thư mục hoặc tắt tính năng này.
+57 Ảnh chụp đã ghim
+58 Kích thước gốc
+59 Đã lưu
+60 Đã sao chép tất cả màn hình
+61 Đã sao chép màn hình
+62 Nhấp để hiện tệp
+63 Nhấp để lưu vào tệp
+64 Văn bản đã nhận dạng
+65 Văn bản đã được sao chép. Bạn có thể sửa tại đây.
+66 Bộ nhớ tạm đang bận, hãy nhấn Sao chép.
+67 Xóa lịch sử
+68 Xóa tất cả ảnh chụp khỏi lịch sử? Các tệp bạn tự lưu vẫn còn.
+69 Lịch sử
+70 Ảnh chụp gần đây sẽ xuất hiện ở đây.
+71 Nhấp vào ảnh để sao chép. {0} ảnh gần nhất được giữ lại.
+72 Xóa khỏi lịch sử
+73 tệp tải về bị hỏng
+74 nhận dạng văn bản không phản hồi trong 30 giây
+75 Phiên bản
+76 Tác giả:
+77 Phần mềm tự do theo GNU GPL phiên bản 3, không có bất kỳ bảo đảm nào.\nNhận dạng văn bản: Tesseract, Apache 2.0
+78 Mở trên GitHub
+79 Cài đặt NitSnap
+80 Giới thiệu
+81 Chung
+82 Phím chụp một vùng
+83 Phím chụp màn hình này
+84 Phím chụp tất cả
+85 Ngôn ngữ
+86 Giống Windows
+87 Giao diện
+88 Tối
+89 Sáng
+90 Khởi động cùng Windows
+91 Lưu ảnh
+92 Lưu mọi ảnh chụp vào thư mục
+93 Thư mục
+94 Thay đổi…
+95 Thư mục ảnh chụp
+96 Định dạng tệp
+97 Mỗi ngày có một thư mục con riêng. Các tệp vẫn còn cho đến khi bạn tự xóa. Nếu thư mục được đồng bộ với đám mây, chúng cũng lên đó.
+98 Giữ {0} ảnh chụp gần nhất trong lịch sử
+99 Chế độ nhẹ
+100 Đề nghị khi vẽ chậm
+101 Bật
+102 Tắt
+103 Dành cho máy chậm: không có bóng, làm mịn đơn giản hơn, tối đa 60 hình mỗi giây.
+104 Sao chép văn bản từ ảnh
+105 Ảnh chụp mới sẽ không được giữ. Xóa cả những ảnh đã có trong lịch sử ({0})? Các tệp trong thư mục vẫn còn.
+106 Không quá {0} cùng lúc: hãy tắt bớt một ngôn ngữ trước.
+107 Phải bật ít nhất một ngôn ngữ.
+108 có sẵn
+109 Hủy
+110 Gỡ bỏ
+111 Tải về
+112 MB
+113 Bật tối đa {0} ngôn ngữ. Hiện tại:
+114 Nhận dạng hoạt động ngoại tuyến, chỉ nút Tải về dùng internet.
+115 Không tải về được:
+116 Đã tải về {0}. Để sử dụng, hãy tắt một trong ba ngôn ngữ.
+117 Hệ thống không cho phép chụp màn hình
+118 NitSnap đang chạy. Hệ thống này không cho phép chương trình tự chiếm phím, vì vậy hãy làm một lần:\n\nCài đặt → Bàn phím → Phím tắt tùy chỉnh → thêm lệnh\n\n    nitsnap --capture\n\nvà nhấn Print Screen cho lệnh đó. Lệnh chụp cả màn hình và tất cả màn hình là nitsnap --screen và nitsnap --all.
+119 NitSnap đang chạy nhưng chương trình khác đang dùng phím đó. Hãy chọn phím khác trong menu của biểu tượng, hoặc gán cho một phím trong cài đặt hệ thống lệnh\n\n    nitsnap --capture
+120 Ngôn ngữ nhận dạng văn bản
+121 Các ngôn ngữ nằm trong gói của hệ thống. Ví dụ trên Ubuntu, Debian và Mint, tiếng Do Thái được thêm bằng\n\n    sudo apt install tesseract-ocr-heb\n\nCác mã khác:
+122 Sau đó khởi động lại NitSnap và chọn tối đa {0} ngôn ngữ trong menu này.
+123 macOS cần bạn cho phép chụp màn hình.\n\nCài đặt hệ thống → Quyền riêng tư & Bảo mật → Ghi màn hình & âm thanh hệ thống → bật NitSnap rồi khởi động lại NitSnap.
+124 Đặt phím chụp màn hình…
+125 Thêm ngôn ngữ…
+126 Chế độ nhẹ cho máy chậm
+127 Giống hệ thống
+128 Đổi thư mục…
+129 Giữ lịch sử ảnh chụp
+130 Mở khi đăng nhập
+131 Thoát NitSnap
+132 Bạn có thể thay đổi trong menu của biểu tượng.
+133 Để đọc văn bản, hãy cài gói tesseract-ocr
+134 Ảnh chụp:
+135 Bật
+136 Để sau
+137 Vẽ trên máy này bị chậm. Bật chế độ nhẹ? Chế độ này không có bóng và máy tính làm việc ít hơn.\n\nBạn có thể thay đổi bất cứ lúc nào trong menu của biểu tượng.
+138 Phần mềm tự do, GNU GPL phiên bản 3, không bảo đảm
+139 Nhấp vào “Xóa lịch sử” lần nữa để xóa các ảnh này. Các tệp bạn tự lưu vẫn còn.
+140 Gỡ bỏ NitSnap?
+141 Ảnh chụp bạn đã lưu vào tệp vẫn còn.
+142 Xóa cả cài đặt và lịch sử ảnh chụp
+143 Ảnh chụp đúng như màn hình của bạn, kể cả HDR.\nKhông cần quyền quản trị.
+144 Lối tắt trên màn hình nền
+145 Cập nhật
+146 Cài đặt
+147 Đã gỡ bỏ
+148 NitSnap không còn trên máy tính này.
+149 Xong
+150 Nhấn Print Screen để chụp màn hình.\nPhần cài đặt nằm ở biểu tượng cạnh đồng hồ.
+151 Chạy
+152 Tự động cập nhật
+153 Đang kiểm tra cập nhật…
+154 Bạn đang dùng phiên bản mới nhất
+155 Đang tải phiên bản {0}…
+156 Không cập nhật được:
+157 NitSnap đã được cập nhật lên {0}
+158 Có gì mới
+159 Mỗi ngày một lần NitSnap tìm phiên bản mới hơn trên GitHub.
+160 Giao diện bằng 32 ngôn ngữ, trình cài đặt sẽ hỏi bạn muốn dùng ngôn ngữ nào
+161 NitSnap tự cập nhật và cho biết có gì mới. Bạn có thể tắt trong phần cài đặt.
+162 Đã có NitSnap {0}
+163 Nhấp để mở trang tải về
+164 Tự động kiểm tra cập nhật
+165 Kiểm tra cập nhật
+166 NitSnap báo cho bạn khi có phiên bản mới hơn
+167 Đã cài:
+168 Mới nhất:
+169 Hình chữ nhật bo góc
+170 Hình elip
+171 Hình tam giác
+172 Hình thoi
+173 Ngôi sao
+174 Hình elip, tam giác, ngôi sao và các hình khác bên cạnh hình chữ nhật
+175 Trước tiên hãy đóng các ảnh chụp đã ghim và các cửa sổ NitSnap khác.

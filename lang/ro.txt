@@ -1,0 +1,175 @@
+1 Captură
+2 Nu s-a putut salva:
+3 Clipboardul este folosit de alt program. Încercați din nou?
+4 Selectare, mutare, redimensionare
+5 Creion
+6 Linie
+7 Săgeată
+8 Dreptunghi
+9 Evidențiator
+10 Text
+11 Numărul pasului
+12 Estompare
+13 Radieră
+14 Anulare
+15 Refacere
+16 Pipetă
+17 Copiază textul din imagine
+18 Fixează pe ecran
+19 Închide
+20 Salvează în fișier
+21 Copiază și închide
+22 Copiat
+23 Clipboardul este ocupat, încercați din nou
+24 Se citește textul…
+25 Textul nu a putut fi citit
+26 Nu s-a găsit text
+27 Scrieți aici
+28 Trageți pentru a selecta o zonă
+29 tot monitorul
+30 pipetă
+31 istoric
+32 renunță
+33 Copiază
+34 Fără tastă
+35 Capturează o zonă
+36 Capturează acest monitor
+37 Capturează toate monitoarele
+38 Capturi recente
+39 Setări
+40 Deschide dosarul capturilor
+41 Dosarul nu poate fi deschis
+42 Despre NitSnap
+43 Ieșire
+44 {0} este ocupată
+45 Tasta este ocupată
+46 Alt program folosește {0}. Alegeți altă tastă în setări sau închideți acel program.
+47 Modul ușor este pornit
+48 Îl puteți opri din setări.
+49 NitSnap merge încet aici?
+50 Faceți clic aici pentru a porni modul ușor: fără umbre, mai puțină muncă pentru computer.
+51 Captura nu a reușit
+52 Culorile pot fi prea deschise
+53 Captura HDR nu a reușit, așa că s-a făcut o captură obișnuită.
+54 Nu s-a salvat în dosar
+55 Capturile se salvează într-un dosar
+56 Faceți clic aici pentru a schimba dosarul sau a opri salvarea.
+57 Captură fixată
+58 Dimensiunea originală
+59 Salvat
+60 Toate monitoarele au fost copiate
+61 Monitorul a fost copiat
+62 Clic pentru a arăta fișierul
+63 Clic pentru a salva
+64 Text recunoscut
+65 Textul este deja copiat. Îl puteți modifica aici.
+66 Clipboardul este ocupat, apăsați Copiază.
+67 Golește istoricul
+68 Ștergeți toate capturile din istoric? Fișierele salvate de dumneavoastră rămân.
+69 Istoric
+70 Aici vor apărea capturile recente.
+71 Faceți clic pe o captură pentru a o copia. Se păstrează ultimele {0}.
+72 Șterge din istoric
+73 fișierul descărcat este deteriorat
+74 recunoașterea textului nu a răspuns în 30 de secunde
+75 Versiunea
+76 Autor:
+77 Software liber sub licența GNU GPL versiunea 3, fără nicio garanție.\nRecunoașterea textului: Tesseract, Apache 2.0
+78 Deschide pe GitHub
+79 Setări NitSnap
+80 Despre
+81 General
+82 Tastă pentru o zonă
+83 Tastă pentru monitor
+84 Tastă pentru toate
+85 Limbă
+86 Ca în Windows
+87 Temă
+88 Întunecată
+89 Luminoasă
+90 Pornește odată cu Windows
+91 Salvare
+92 Salvează fiecare captură în dosar
+93 Dosar
+94 Schimbă…
+95 Dosar pentru capturi
+96 Formatul fișierului
+97 Fiecare zi are propriul subdosar. Fișierele rămân până le ștergeți dumneavoastră. Dacă dosarul este sincronizat cu un cloud, ajung și acolo.
+98 Păstrează ultimele {0} capturi în istoric
+99 Mod ușor
+100 Propune-l dacă desenarea este lentă
+101 Pornit
+102 Oprit
+103 Pentru computere lente: fără umbre, netezire mai simplă, până la 60 de imagini pe secundă.
+104 Copierea textului din imagine
+105 Capturile noi nu se vor păstra. Ștergeți și cele aflate deja în istoric ({0})? Fișierele din dosare rămân.
+106 Cel mult {0} deodată: opriți mai întâi una.
+107 Cel puțin o limbă trebuie să rămână pornită.
+108 inclusă
+109 Renunță
+110 Elimină
+111 Descarcă
+112 MB
+113 Porniți până la {0} limbi. Acum:
+114 Recunoașterea merge fără internet, numai butonul Descarcă îl folosește.
+115 Nu s-a putut descărca:
+116 {0} s-a descărcat. Pentru a folosi limba, opriți una dintre cele trei.
+117 Sistemul nu a permis captura
+118 NitSnap rulează. Acest sistem nu lasă programele să ocupe singure o tastă, așa că faceți acest lucru o singură dată:\n\nSetări → Tastatură → Scurtături personalizate → adăugați comanda\n\n    nitsnap --capture\n\nși apăsați Print Screen pentru ea. Comenzile pentru tot monitorul și pentru toate monitoarele sunt nitsnap --screen și nitsnap --all.
+119 NitSnap rulează, dar alt program folosește tasta. Alegeți alta în meniul pictogramei sau atribuiți unei taste, în setările sistemului, comanda\n\n    nitsnap --capture
+120 Limbi pentru recunoașterea textului
+121 Limbile vin din pachetele sistemului. În Ubuntu, Debian și Mint, de exemplu, ebraica se adaugă cu\n\n    sudo apt install tesseract-ocr-heb\n\nAlte coduri:
+122 Apoi reporniți NitSnap și alegeți până la {0} limbi în acest meniu.
+123 macOS are nevoie de permisiunea dumneavoastră pentru capturi.\n\nConfigurări sistem → Intimitate și securitate → Înregistrare ecran și audio sistem → activați NitSnap, apoi porniți-l din nou.
+124 Alege tasta pentru capturi…
+125 Adaugă o limbă…
+126 Mod ușor pentru computere lente
+127 Ca în sistem
+128 Schimbă dosarul…
+129 Păstrează istoricul capturilor
+130 Pornește la autentificare
+131 Închide NitSnap
+132 Puteți schimba asta în meniul pictogramei.
+133 Pentru a citi text, instalați pachetul tesseract-ocr
+134 Capturi:
+135 Pornește
+136 Nu acum
+137 Desenarea este lentă pe acest computer. Porniți modul ușor? Nu are umbre și îi dă computerului mai puțină muncă.\n\nPuteți schimba asta oricând în meniul pictogramei.
+138 Software liber, GNU GPL versiunea 3, fără garanție
+139 Faceți clic încă o dată pe „Golește istoricul” pentru a șterge aceste capturi. Fișierele salvate de dumneavoastră rămân.
+140 Eliminați NitSnap?
+141 Capturile salvate în fișiere rămân.
+142 Șterge și setările și istoricul capturilor
+143 Capturi identice cu ecranul, chiar și în HDR.\nNu sunt necesare drepturi de administrator.
+144 Scurtătură pe desktop
+145 Actualizează
+146 Instalează
+147 Eliminat
+148 NitSnap nu mai este pe acest PC.
+149 Gata
+150 Apăsați Print Screen pentru o captură.\nSetările sunt în pictograma de lângă ceas.
+151 Pornește
+152 Actualizează automat
+153 Se caută actualizări…
+154 Aveți cea mai nouă versiune
+155 Se descarcă versiunea {0}…
+156 Actualizarea nu a reușit:
+157 NitSnap a fost actualizat la {0}
+158 Noutăți
+159 O dată pe zi NitSnap caută o versiune mai nouă pe GitHub.
+160 Interfață în 32 de limbi, iar programul de instalare întreabă pe care o doriți
+161 NitSnap se actualizează singur și arată ce este nou. Puteți opri asta din setări.
+162 Este disponibil NitSnap {0}
+163 Clic pentru a deschide pagina de descărcare
+164 Caută actualizări automat
+165 Caută actualizări
+166 NitSnap vă anunță când apare o versiune mai nouă
+167 Instalată:
+168 Cea mai nouă:
+169 Dreptunghi rotunjit
+170 Elipsă
+171 Triunghi
+172 Romb
+173 Stea
+174 Elipsă, triunghi, stea și alte forme lângă dreptunghi
+175 Închideți mai întâi capturile fixate și celelalte ferestre NitSnap.

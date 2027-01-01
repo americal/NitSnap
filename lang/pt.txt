@@ -1,0 +1,175 @@
+1 Captura
+2 Não foi possível salvar:
+3 A área de transferência está sendo usada por outro programa. Tentar de novo?
+4 Selecionar, mover, redimensionar
+5 Lápis
+6 Linha
+7 Seta
+8 Retângulo
+9 Marca-texto
+10 Texto
+11 Número da etapa
+12 Desfocar
+13 Borracha
+14 Desfazer
+15 Refazer
+16 Conta-gotas
+17 Copiar texto da imagem
+18 Fixar na tela
+19 Fechar
+20 Salvar em arquivo
+21 Copiar e fechar
+22 Copiado
+23 A área de transferência está ocupada, tente de novo
+24 Lendo o texto…
+25 Não foi possível ler o texto
+26 Nenhum texto encontrado
+27 Digite aqui
+28 Arraste para selecionar uma área
+29 monitor inteiro
+30 conta-gotas
+31 histórico
+32 cancelar
+33 Copiar
+34 Sem tecla
+35 Capturar uma área
+36 Capturar este monitor
+37 Capturar todos os monitores
+38 Capturas recentes
+39 Configurações
+40 Abrir a pasta de capturas
+41 Não é possível abrir a pasta
+42 Sobre o NitSnap
+43 Sair
+44 {0} está ocupada
+45 A tecla está ocupada
+46 Outro programa usa {0}. Escolha outra tecla nas configurações ou feche esse programa.
+47 O modo leve está ativado
+48 Você pode desativá-lo nas configurações.
+49 O NitSnap está lento aqui?
+50 Clique aqui para ativar o modo leve: sem sombras e com menos trabalho para o computador.
+51 A captura falhou
+52 As cores podem ficar claras demais
+53 A captura HDR falhou, então foi feita uma captura comum.
+54 Não foi salvo na pasta
+55 As capturas são salvas em uma pasta
+56 Clique aqui para mudar a pasta ou desativar isso.
+57 Captura fixada
+58 Tamanho original
+59 Salvo
+60 Todos os monitores copiados
+61 Monitor copiado
+62 Clique para mostrar o arquivo
+63 Clique para salvar
+64 Texto reconhecido
+65 O texto já foi copiado. Você pode editá-lo aqui.
+66 A área de transferência está ocupada, clique em Copiar.
+67 Limpar histórico
+68 Excluir todas as capturas do histórico? Os arquivos que você salvou serão mantidos.
+69 Histórico
+70 Suas capturas recentes aparecerão aqui.
+71 Clique em uma captura para copiá-la. As últimas {0} são mantidas.
+72 Excluir do histórico
+73 o arquivo baixado está danificado
+74 o reconhecimento de texto não respondeu em 30 segundos
+75 Versão
+76 Autor:
+77 Software livre sob a GNU GPL versão 3, sem nenhuma garantia.\nReconhecimento de texto: Tesseract, Apache 2.0
+78 Abrir no GitHub
+79 Configurações do NitSnap
+80 Sobre
+81 Geral
+82 Tecla para uma área
+83 Tecla para este monitor
+84 Tecla para todos
+85 Idioma
+86 Igual ao Windows
+87 Tema
+88 Escuro
+89 Claro
+90 Iniciar com o Windows
+91 Salvamento
+92 Salvar cada captura na pasta
+93 Pasta
+94 Mudar…
+95 Pasta para as capturas
+96 Formato do arquivo
+97 Cada dia tem sua própria subpasta. Os arquivos ficam até que você mesmo os exclua. Se a pasta for sincronizada com uma nuvem, eles também irão para lá.
+98 Manter as últimas {0} capturas no histórico
+99 Modo leve
+100 Oferecer se o desenho estiver lento
+101 Ativado
+102 Desativado
+103 Para computadores lentos: sem sombras, suavização mais simples, até 60 imagens por segundo.
+104 Copiar texto de uma imagem
+105 As novas capturas não serão mantidas. Excluir também as que já estão no histórico ({0})? Os arquivos nas pastas serão mantidos.
+106 No máximo {0} ao mesmo tempo: desative um primeiro.
+107 Pelo menos um idioma deve ficar ativado.
+108 incluído
+109 Cancelar
+110 Remover
+111 Baixar
+112 MB
+113 Ative até {0} idiomas. Agora:
+114 O reconhecimento funciona offline; só o botão Baixar usa a internet.
+115 Não foi possível baixar:
+116 {0} foi baixado. Para usá-lo, desative um dos três idiomas.
+117 O sistema não permitiu a captura
+118 O NitSnap está em execução. Este sistema não deixa os programas ocuparem uma tecla sozinhos, então faça isso uma vez:\n\nConfigurações → Teclado → Atalhos personalizados → adicione o comando\n\n    nitsnap --capture\n\ne pressione Print Screen para ele. Os comandos para o monitor inteiro e para todos os monitores são nitsnap --screen e nitsnap --all.
+119 O NitSnap está em execução, mas outro programa usa a tecla. Escolha outra no menu do ícone ou atribua a uma tecla, nas configurações do sistema, o comando\n\n    nitsnap --capture
+120 Idiomas do reconhecimento de texto
+121 Os idiomas vêm dos pacotes do seu sistema. No Ubuntu, Debian e Mint, por exemplo, o hebraico é adicionado com\n\n    sudo apt install tesseract-ocr-heb\n\nOutros códigos:
+122 Depois reinicie o NitSnap e escolha até {0} idiomas neste menu.
+123 O macOS precisa da sua permissão para fazer capturas.\n\nAjustes do Sistema → Privacidade e Segurança → Gravação de Tela e Áudio do Sistema → ative o NitSnap e abra-o de novo.
+124 Definir a tecla de captura…
+125 Adicionar um idioma…
+126 Modo leve para computadores lentos
+127 Igual ao sistema
+128 Mudar a pasta…
+129 Manter o histórico de capturas
+130 Abrir ao iniciar a sessão
+131 Encerrar o NitSnap
+132 Você pode mudar isso no menu do ícone.
+133 Para ler texto, instale o pacote tesseract-ocr
+134 Capturas:
+135 Ativar
+136 Agora não
+137 O desenho está lento neste computador. Ativar o modo leve? Ele não tem sombras e dá menos trabalho ao computador.\n\nVocê pode mudar isso a qualquer momento no menu do ícone.
+138 Software livre, GNU GPL versão 3, sem garantia
+139 Clique em “Limpar histórico” mais uma vez para excluir estas capturas. Os arquivos que você salvou serão mantidos.
+140 Remover o NitSnap?
+141 As capturas que você salvou em arquivos serão mantidas.
+142 Excluir também as configurações e o histórico
+143 Capturas iguais à sua tela, mesmo em HDR.\nNão precisa de direitos de administrador.
+144 Atalho na área de trabalho
+145 Atualizar
+146 Instalar
+147 Removido
+148 O NitSnap não está mais neste PC.
+149 Pronto
+150 Pressione Print Screen para fazer uma captura.\nAs configurações estão no ícone perto do relógio.
+151 Iniciar
+152 Atualizar automaticamente
+153 Procurando atualizações…
+154 Você tem a versão mais recente
+155 Baixando a versão {0}…
+156 Não foi possível atualizar:
+157 O NitSnap foi atualizado para {0}
+158 Novidades
+159 Uma vez por dia o NitSnap procura uma versão mais recente no GitHub.
+160 Interface em 32 idiomas; o instalador pergunta qual você quer
+161 O NitSnap se atualiza sozinho e mostra as novidades. Você pode desativar isso nas configurações.
+162 O NitSnap {0} está disponível
+163 Clique para abrir a página de download
+164 Procurar atualizações automaticamente
+165 Procurar atualizações
+166 O NitSnap avisa quando sai uma versão mais recente
+167 Instalada:
+168 Mais recente:
+169 Retângulo arredondado
+170 Elipse
+171 Triângulo
+172 Losango
+173 Estrela
+174 Elipse, triângulo, estrela e outras formas ao lado do retângulo
+175 Feche primeiro as capturas fixadas e as outras janelas do NitSnap.

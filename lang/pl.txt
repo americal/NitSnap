@@ -1,0 +1,175 @@
+1 Zrzut ekranu
+2 Nie udało się zapisać:
+3 Schowek jest używany przez inny program. Spróbować ponownie?
+4 Zaznacz, przesuń, zmień rozmiar
+5 Ołówek
+6 Linia
+7 Strzałka
+8 Prostokąt
+9 Zakreślacz
+10 Tekst
+11 Numer kroku
+12 Rozmycie
+13 Gumka
+14 Cofnij
+15 Ponów
+16 Pobieranie koloru
+17 Kopiuj tekst z obrazu
+18 Przypnij do ekranu
+19 Zamknij
+20 Zapisz do pliku
+21 Kopiuj i zamknij
+22 Skopiowano
+23 Schowek jest zajęty, spróbuj ponownie
+24 Odczytywanie tekstu…
+25 Nie udało się odczytać tekstu
+26 Nie znaleziono tekstu
+27 Wpisz tekst
+28 Przeciągnij, aby zaznaczyć obszar
+29 cały monitor
+30 kolor
+31 historia
+32 anuluj
+33 Kopiuj
+34 Bez klawisza
+35 Zrzut obszaru
+36 Zrzut tego monitora
+37 Zrzut wszystkich monitorów
+38 Ostatnie zrzuty
+39 Ustawienia
+40 Otwórz folder zrzutów
+41 Nie można otworzyć folderu
+42 O programie NitSnap
+43 Zakończ
+44 {0} jest zajęty
+45 Klawisz jest zajęty
+46 Inny program używa {0}. Wybierz inny klawisz w ustawieniach albo zamknij tamten program.
+47 Tryb lekki jest włączony
+48 Można go wyłączyć w ustawieniach.
+49 NitSnap działa tu wolno?
+50 Kliknij tutaj, aby włączyć tryb lekki: bez cieni, mniej pracy dla komputera.
+51 Zrzut się nie udał
+52 Kolory mogą być zbyt jasne
+53 Nie udało się przechwycić HDR, więc wykonano zwykły zrzut.
+54 Nie zapisano w folderze
+55 Zrzuty są zapisywane w folderze
+56 Kliknij tutaj, aby zmienić folder lub to wyłączyć.
+57 Przypięty zrzut
+58 Oryginalny rozmiar
+59 Zapisano
+60 Skopiowano wszystkie monitory
+61 Skopiowano monitor
+62 Kliknij, aby pokazać plik
+63 Kliknij, aby zapisać
+64 Rozpoznany tekst
+65 Tekst jest już skopiowany. Tutaj można go poprawić.
+66 Schowek jest zajęty, naciśnij Kopiuj.
+67 Wyczyść historię
+68 Usunąć wszystkie zrzuty z historii? Pliki zapisane samodzielnie pozostaną.
+69 Historia
+70 Tutaj pojawią się ostatnie zrzuty.
+71 Kliknij zrzut, aby go skopiować. Przechowywanych jest ostatnich {0}.
+72 Usuń z historii
+73 pobrany plik jest uszkodzony
+74 rozpoznawanie tekstu nie odpowiedziało przez 30 sekund
+75 Wersja
+76 Autor:
+77 Wolne oprogramowanie na licencji GNU GPL w wersji 3, bez żadnej gwarancji.\nRozpoznawanie tekstu: Tesseract, Apache 2.0
+78 Otwórz na GitHubie
+79 Ustawienia NitSnap
+80 O programie
+81 Ogólne
+82 Klawisz dla obszaru
+83 Klawisz dla monitora
+84 Klawisz dla wszystkich
+85 Język
+86 Jak w Windows
+87 Motyw
+88 Ciemny
+89 Jasny
+90 Uruchamiaj razem z Windows
+91 Zapisywanie
+92 Zapisuj każdy zrzut w folderze
+93 Folder
+94 Zmień…
+95 Folder na zrzuty
+96 Format pliku
+97 Każdy dzień ma własny podfolder. Pliki pozostają, dopóki sami ich nie usuniesz. Jeśli folder jest synchronizowany z chmurą, trafią także tam.
+98 Przechowuj w historii ostatnie zrzuty ({0})
+99 Tryb lekki
+100 Zaproponuj, gdy rysowanie jest wolne
+101 Włączony
+102 Wyłączony
+103 Dla wolnych komputerów: bez cieni, prostsze wygładzanie, do 60 obrazów na sekundę.
+104 Kopiowanie tekstu z obrazu
+105 Nowe zrzuty nie będą przechowywane. Usunąć też te, które już są w historii ({0})? Pliki w folderach pozostaną.
+106 Nie więcej niż {0} naraz: najpierw wyłącz jeden język.
+107 Co najmniej jeden język musi pozostać włączony.
+108 wbudowany
+109 Anuluj
+110 Usuń
+111 Pobierz
+112 MB
+113 Włącz maksymalnie {0} języki. Teraz:
+114 Rozpoznawanie działa bez internetu, korzysta z niego tylko przycisk Pobierz.
+115 Nie udało się pobrać:
+116 Pobrano język {0}. Aby go używać, wyłącz jeden z trzech języków.
+117 System nie zezwolił na zrzut
+118 NitSnap działa. Ten system nie pozwala programom samodzielnie zajmować klawisza, więc zrób to raz:\n\nUstawienia → Klawiatura → Własne skróty → dodaj polecenie\n\n    nitsnap --capture\n\ni naciśnij dla niego Print Screen. Polecenia dla całego monitora i dla wszystkich monitorów to nitsnap --screen i nitsnap --all.
+119 NitSnap działa, ale klawisza używa inny program. Wybierz inny w menu ikony albo w ustawieniach systemu przypisz do klawisza polecenie\n\n    nitsnap --capture
+120 Języki rozpoznawania tekstu
+121 Języki pochodzą z pakietów systemu. Na przykład w Ubuntu, Debianie i Mincie hebrajski dodaje się poleceniem\n\n    sudo apt install tesseract-ocr-heb\n\nInne kody:
+122 Potem uruchom NitSnap ponownie i wybierz w tym menu maksymalnie {0} języki.
+123 macOS potrzebuje Twojej zgody na zrzuty ekranu.\n\nUstawienia systemowe → Prywatność i ochrona → Nagrywanie ekranu i dźwięku systemowego → włącz NitSnap, a potem uruchom go ponownie.
+124 Ustaw klawisz zrzutu…
+125 Dodaj język…
+126 Tryb lekki dla wolnych komputerów
+127 Jak w systemie
+128 Zmień folder…
+129 Przechowuj historię zrzutów
+130 Uruchamiaj przy logowaniu
+131 Zakończ NitSnap
+132 Można to zmienić w menu ikony.
+133 Aby odczytywać tekst, zainstaluj pakiet tesseract-ocr
+134 Zrzuty:
+135 Włącz
+136 Nie teraz
+137 Rysowanie na tym komputerze jest wolne. Włączyć tryb lekki? Nie ma w nim cieni, a komputer ma mniej pracy.\n\nMożna to zmienić w każdej chwili w menu ikony.
+138 Wolne oprogramowanie, GNU GPL wersja 3, bez gwarancji
+139 Kliknij „Wyczyść historię” jeszcze raz, aby usunąć te zrzuty. Pliki zapisane samodzielnie pozostaną.
+140 Usunąć NitSnap?
+141 Zrzuty zapisane w plikach pozostaną.
+142 Usuń także ustawienia i historię zrzutów
+143 Zrzuty zgodne z tym, co widać na ekranie, nawet w HDR.\nUprawnienia administratora nie są potrzebne.
+144 Skrót na pulpicie
+145 Aktualizuj
+146 Zainstaluj
+147 Usunięto
+148 NitSnap nie ma już na tym komputerze.
+149 Gotowe
+150 Naciśnij Print Screen, aby zrobić zrzut ekranu.\nUstawienia są w ikonie obok zegara.
+151 Uruchom
+152 Aktualizuj automatycznie
+153 Szukanie aktualizacji…
+154 Masz najnowszą wersję
+155 Pobieranie wersji {0}…
+156 Nie udało się zaktualizować:
+157 NitSnap zaktualizowano do wersji {0}
+158 Co nowego
+159 Raz dziennie NitSnap szuka nowszej wersji na GitHubie.
+160 Interfejs w 32 językach, instalator pyta, którego użyć
+161 NitSnap sam się aktualizuje i pokazuje, co nowego. Można to wyłączyć w ustawieniach.
+162 Dostępny jest NitSnap {0}
+163 Kliknij, aby otworzyć stronę pobierania
+164 Automatycznie szukaj aktualizacji
+165 Szukaj aktualizacji
+166 NitSnap informuje, gdy pojawi się nowsza wersja
+167 Zainstalowana:
+168 Najnowsza:
+169 Zaokrąglony prostokąt
+170 Elipsa
+171 Trójkąt
+172 Romb
+173 Gwiazda
+174 Elipsa, trójkąt, gwiazda i inne kształty obok prostokąta
+175 Najpierw zamknij przypięte zrzuty i inne okna NitSnap.

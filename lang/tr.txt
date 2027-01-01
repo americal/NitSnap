@@ -1,0 +1,175 @@
+1 Ekran görüntüsü
+2 Kaydedilemedi:
+3 Pano başka bir program tarafından kullanılıyor. Yeniden denensin mi?
+4 Seç, taşı, boyutlandır
+5 Kalem
+6 Çizgi
+7 Ok
+8 Dikdörtgen
+9 Fosforlu kalem
+10 Metin
+11 Adım numarası
+12 Bulanıklaştır
+13 Silgi
+14 Geri al
+15 Yinele
+16 Renk seçici
+17 Görüntüdeki metni kopyala
+18 Ekrana sabitle
+19 Kapat
+20 Dosyaya kaydet
+21 Kopyala ve kapat
+22 Kopyalandı
+23 Pano meşgul, lütfen yeniden deneyin
+24 Metin okunuyor…
+25 Metin okunamadı
+26 Metin bulunamadı
+27 Buraya yazın
+28 Alan seçmek için sürükleyin
+29 tüm ekran
+30 renk seçici
+31 geçmiş
+32 iptal
+33 Kopyala
+34 Tuş yok
+35 Alan görüntüsü al
+36 Bu ekranın görüntüsünü al
+37 Tüm ekranların görüntüsünü al
+38 Son ekran görüntüleri
+39 Ayarlar
+40 Ekran görüntüleri klasörünü aç
+41 Klasör açılamıyor
+42 NitSnap hakkında
+43 Çıkış
+44 {0} kullanımda
+45 Tuş kullanımda
+46 {0} tuşunu başka bir program kullanıyor. Ayarlardan başka bir tuş seçin veya o programı kapatın.
+47 Hafif mod açık
+48 Ayarlardan kapatabilirsiniz.
+49 NitSnap burada yavaş mı?
+50 Hafif modu açmak için buraya tıklayın: gölge yok, bilgisayara daha az iş.
+51 Ekran görüntüsü alınamadı
+52 Renkler fazla parlak olabilir
+53 HDR görüntüsü alınamadı, bu yüzden normal bir ekran görüntüsü alındı.
+54 Klasöre kaydedilmedi
+55 Ekran görüntüleri bir klasöre kaydediliyor
+56 Klasörü değiştirmek veya bunu kapatmak için buraya tıklayın.
+57 Sabitlenmiş görüntü
+58 Özgün boyut
+59 Kaydedildi
+60 Tüm ekranlar kopyalandı
+61 Ekran kopyalandı
+62 Dosyayı göstermek için tıklayın
+63 Kaydetmek için tıklayın
+64 Tanınan metin
+65 Metin zaten kopyalandı. Burada düzenleyebilirsiniz.
+66 Pano meşgul, Kopyala düğmesine basın.
+67 Geçmişi temizle
+68 Geçmişteki tüm ekran görüntüleri silinsin mi? Kendi kaydettiğiniz dosyalar kalır.
+69 Geçmiş
+70 Son ekran görüntüleriniz burada görünecek.
+71 Kopyalamak için bir görüntüye tıklayın. Son {0} görüntü saklanır.
+72 Geçmişten sil
+73 indirilen dosya bozuk
+74 metin tanıma 30 saniye içinde yanıt vermedi
+75 Sürüm
+76 Yazar:
+77 GNU GPL sürüm 3 lisanslı özgür yazılım, hiçbir garanti verilmez.\nMetin tanıma: Tesseract, Apache 2.0
+78 GitHub'da aç
+79 NitSnap ayarları
+80 Hakkında
+81 Genel
+82 Alan için tuş
+83 Bu ekran için tuş
+84 Tüm ekranlar için tuş
+85 Dil
+86 Windows ile aynı
+87 Tema
+88 Koyu
+89 Açık
+90 Windows ile başlat
+91 Kaydetme
+92 Her ekran görüntüsünü klasöre kaydet
+93 Klasör
+94 Değiştir…
+95 Ekran görüntüleri klasörü
+96 Dosya biçimi
+97 Her gün için ayrı bir alt klasör açılır. Dosyalar siz silene kadar kalır. Klasör bir bulutla eşitleniyorsa oraya da giderler.
+98 Geçmişte son {0} ekran görüntüsünü sakla
+99 Hafif mod
+100 Çizim yavaşsa öner
+101 Açık
+102 Kapalı
+103 Yavaş bilgisayarlar için: gölge yok, daha basit yumuşatma, saniyede en çok 60 görüntü.
+104 Görüntüden metin kopyalama
+105 Yeni ekran görüntüleri saklanmayacak. Geçmişte olanlar da silinsin mi ({0})? Klasörlerdeki dosyalar kalır.
+106 Aynı anda en çok {0} dil: önce birini kapatın.
+107 En az bir dil açık kalmalıdır.
+108 yerleşik
+109 İptal
+110 Kaldır
+111 İndir
+112 MB
+113 En çok {0} dil açın. Şu an:
+114 Tanıma çevrimdışı çalışır, yalnızca İndir düğmesi interneti kullanır.
+115 İndirilemedi:
+116 {0} indirildi. Kullanmak için üç dilden birini kapatın.
+117 Sistem ekran görüntüsüne izin vermedi
+118 NitSnap çalışıyor. Bu sistem programların kendi başına tuş almasına izin vermiyor, bu yüzden bunu bir kez siz yapın:\n\nAyarlar → Klavye → Özel Kısayollar → şu komutu ekleyin\n\n    nitsnap --capture\n\nve bunun için Print Screen tuşuna basın. Tüm ekran ve tüm ekranlar için komutlar nitsnap --screen ve nitsnap --all.
+119 NitSnap çalışıyor, ancak tuşu başka bir program kullanıyor. Simge menüsünden başka bir tuş seçin veya sistem ayarlarında bir tuşa şu komutu atayın:\n\n    nitsnap --capture
+120 Metin tanıma dilleri
+121 Diller sisteminizin paketlerinden gelir. Örneğin Ubuntu, Debian ve Mint'te İbranice şöyle eklenir:\n\n    sudo apt install tesseract-ocr-heb\n\nDiğer kodlar:
+122 Sonra NitSnap'i yeniden başlatın ve bu menüden en çok {0} dil seçin.
+123 macOS, ekran görüntüleri için izninizi istiyor.\n\nSistem Ayarları → Gizlilik ve Güvenlik → Ekran ve Sistem Sesi Kaydı → NitSnap'i açın, sonra yeniden başlatın.
+124 Ekran görüntüsü tuşunu ayarla…
+125 Dil ekle…
+126 Yavaş bilgisayarlar için hafif mod
+127 Sistemle aynı
+128 Klasörü değiştir…
+129 Ekran görüntüsü geçmişini sakla
+130 Oturum açılınca başlat
+131 NitSnap'ten çık
+132 Bunu simge menüsünden değiştirebilirsiniz.
+133 Metin okumak için tesseract-ocr paketini kurun
+134 Ekran görüntüleri:
+135 Aç
+136 Şimdi değil
+137 Bu bilgisayarda çizim yavaş. Hafif mod açılsın mı? Gölgesi yoktur ve bilgisayara daha az iş çıkarır.\n\nBunu istediğiniz zaman simge menüsünden değiştirebilirsiniz.
+138 Özgür yazılım, GNU GPL sürüm 3, garanti yok
+139 Bu görüntüleri silmek için "Geçmişi temizle" düğmesine bir kez daha tıklayın. Kendi kaydettiğiniz dosyalar kalır.
+140 NitSnap kaldırılsın mı?
+141 Dosyalara kaydettiğiniz görüntüler kalır.
+142 Ayarları ve geçmişi de sil
+143 HDR'de bile ekranınızla aynı görüntüler.\nYönetici hakları gerekmez.
+144 Masaüstü kısayolu
+145 Güncelle
+146 Kur
+147 Kaldırıldı
+148 NitSnap artık bu bilgisayarda değil.
+149 Hazır
+150 Ekran görüntüsü için Print Screen tuşuna basın.\nAyarlar saatin yanındaki simgededir.
+151 Çalıştır
+152 Otomatik güncelle
+153 Güncellemeler denetleniyor…
+154 En yeni sürümü kullanıyorsunuz
+155 {0} sürümü indiriliyor…
+156 Güncellenemedi:
+157 NitSnap {0} sürümüne güncellendi
+158 Yenilikler
+159 NitSnap günde bir kez GitHub'da yeni sürüm arar.
+160 32 dilde arayüz, kurulum programı hangisini istediğinizi sorar
+161 NitSnap kendini günceller ve yenilikleri gösterir. Bunu ayarlardan kapatabilirsiniz.
+162 NitSnap {0} çıktı
+163 İndirme sayfasını açmak için tıklayın
+164 Güncellemeleri otomatik denetle
+165 Güncellemeleri denetle
+166 NitSnap yeni bir sürüm çıkınca haber verir
+167 Yüklü:
+168 En yeni:
+169 Yuvarlatılmış dikdörtgen
+170 Elips
+171 Üçgen
+172 Eşkenar dörtgen
+173 Yıldız
+174 Dikdörtgenin yanında elips, üçgen, yıldız ve başka şekiller
+175 Önce sabitlenen ekran görüntülerini ve diğer NitSnap pencerelerini kapatın.
