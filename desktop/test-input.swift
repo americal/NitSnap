@@ -30,7 +30,7 @@ case "windows": // sizes of the windows of NitSnap
         if let d = w[kCGWindowBounds as String] as? [String: Double] { print("\(Int(d["Width"] ?? 0))x\(Int(d["Height"] ?? 0))") }
     }
 case "cursor": // what the system tells about the mouse cursor
-    let c = NSCursor.currentSystem; print("visible \(CGCursorIsVisible()), size \(c?.image.size ?? .zero), hot spot \(c?.hotSpot ?? .zero), at \(CGEvent(source: nil)?.location ?? .zero)")
+    let c = NSCursor.currentSystem; print("cursor: size \(c?.image.size ?? .zero), hot spot \(c?.hotSpot ?? .zero), at \(CGEvent(source: nil)?.location ?? .zero)")
 case "diff": // how many pixels of two pictures differ inside and outside a square around a point
     func load(_ f: String) -> (Int, Int, [UInt8]) {
         let i = NSBitmapImageRep(data: try! Data(contentsOf: URL(fileURLWithPath: f)))!.cgImage!; var p = [UInt8](repeating: 0, count: i.width * i.height * 4)
