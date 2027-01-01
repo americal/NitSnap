@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Drawing.Drawing2D;
 
-using System.IO.Compression;
+
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Web.Script.Serialization;
@@ -14,11 +14,11 @@ namespace NitSnapSetup;
 
 /// NitSnapSetup.exe            window with options
 /// NitSnapSetup.exe /silent    install without questions (keeps the current autostart choice, on for a first install)
-/// Uninstall.exe [/silent]     the same file, copied next to the program under another name
+/// Uninstall.exe [/silent]     the same program without the files to install, see the folder "uninstall"
 static class Setup
 {
     public const string App = "NitSnap", Author = "Michael Shapar";
-    static readonly string[] Files = { "NitSnap.exe", "NitSnap.exe.config", "tesseract.exe", @"tessdata\rus.traineddata", @"tessdata\eng.traineddata", @"tessdata\heb.traineddata", "GPL-3.0.txt", "Licenses.txt" };
+    static readonly string[] Files = { "Uninstall.exe", "NitSnap.exe", "NitSnap.exe.config", "tesseract.exe", @"tessdata\rus.traineddata", @"tessdata\eng.traineddata", @"tessdata\heb.traineddata", "GPL-3.0.txt", "Licenses.txt" };
     static readonly string[] Old = { "NitSnap.Ocr.exe" }; // from older versions
     static string Local => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
     public static readonly string Dir = Path.Combine(Local, "Programs", App);
@@ -29,16 +29,18 @@ static class Setup
 
     // ---------- the settings of the program ----------
     static string SettingsFile => Path.Combine(Data, "settings.json");
+    /// null if the file cannot be read right now.
     static Dictionary<string, object> ReadSettings()
     {
-        try { return new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(SettingsFile)) ?? new(); } catch (Exception) { return new(); }
+        if (!File.Exists(SettingsFile)) return new();
+        try { return new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(SettingsFile)) ?? new(); } catch (Exception ex) { return ex is IOException or UnauthorizedAccessException ? null : new(); }
     }
     /// The language chosen before, or "auto".
-    public static string Language => ReadSettings().TryGetValue("Language", out var l) && l is string s && L.All.Any(x => x.Id == s) ? s : "auto";
+    public static string Language => ReadSettings() is { } all && all.TryGetValue("Language", out var l) && l is string s && L.All.Any(x => x.Id == s) ? s : "auto";
     /// Changes only the language, everything else in the settings stays.
     static void SaveLanguage(string id)
     {
-        bool first = !File.Exists(SettingsFile); var all = ReadSettings(); if (!first && Language == id) return;
+        bool first = !File.Exists(SettingsFile); var all = ReadSettings(); if (all == null || !first && Language == id) return; // better the old language than lost settings
         all["Language"] = id; if (first) all["SeenVersion"] = Application.ProductVersion; // nothing is new for somebody who starts today
         Directory.CreateDirectory(Data); var part = SettingsFile + ".new"; File.WriteAllText(part, new JavaScriptSerializer().Serialize(all)); if (first) File.Move(part, SettingsFile); else File.Replace(part, SettingsFile, null);
     }
@@ -76,19 +78,13 @@ static class Setup
     public static void Install(bool autostart, bool desktop, string language)
     {
         StopRunning();
-        using var pack = new ZipArchive(Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip"));
-        foreach (var name in Files)
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(Dir, name)));
-            using var from = pack.Entries.FirstOrDefault(e => e.FullName.Replace('/', '\\') == name)?.Open() ?? throw new InvalidOperationException("The installer is damaged: " + name);
-            using var to = File.Create(Path.Combine(Dir, name + ".new"));
-            from.CopyTo(to);
-        }
+        foreach (var name in Files) Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(Dir, name)));
+        Unpack();
         // First everything is unpacked, then it is put in place: a full disk cannot leave half a program.
         foreach (var name in Files) Patiently(() => { var to = Path.Combine(Dir, name); if (File.Exists(to)) File.Replace(to + ".new", to, null); else File.Move(to + ".new", to); });
         if (language != null) SaveLanguage(language);
         foreach (var name in Old) File.Delete(Path.Combine(Dir, name));
-        File.Copy(Application.ExecutablePath, Uninstaller, true);
+
 
         Shortcut(Lnk(Environment.SpecialFolder.Programs), true);
         Shortcut(Lnk(Environment.SpecialFolder.Startup), autostart);
@@ -105,6 +101,31 @@ static class Setup
         k.SetValue("EstimatedSize", (int)(new DirectoryInfo(Dir).GetFiles("*", SearchOption.AllDirectories).Sum(f => f.Length) / 1024), RegistryValueKind.DWord);
         k.SetValue("NoModify", 1, RegistryValueKind.DWord);
         k.SetValue("NoRepair", 1, RegistryValueKind.DWord);
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct Packed { public IntPtr Name; public int Size, Error; public short Date, Time, Attributes; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string To; }
+    delegate uint Step(IntPtr context, uint what, IntPtr a, IntPtr b);
+    [DllImport("setupapi.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool SetupIterateCabinetW(string cab, uint zero, Step step, IntPtr context);
+
+    /// Unpacks every file under its name with ".new" at the end.
+    static void Unpack()
+    {
+        var cab = Path.Combine(Dir, "payload.new"); var left = new HashSet<string>(Files);
+        try
+        {
+            using (var from = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.cab") ?? throw new InvalidOperationException("The installer is damaged")) using (var to = File.Create(cab)) from.CopyTo(to);
+            Step step = (_, what, a, b) =>
+            {
+                if (what == 0x13) return 0; // a file is ready
+                if (what != 0x11) return 2; // this is not about a file in the cabinet
+                var f = Marshal.PtrToStructure<Packed>(a); var name = Marshal.PtrToStringUni(f.Name); if (!left.Remove(name)) return 2; // only files from the list
+                f.To = Path.Combine(Dir, name + ".new"); Marshal.StructureToPtr(f, a, false); return 1;
+            };
+            if (!SetupIterateCabinetW(cab, 0, step, IntPtr.Zero)) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+            if (left.Count > 0) throw new InvalidOperationException("The installer is damaged: " + left.First());
+        }
+        finally { Patiently(() => File.Delete(cab)); }
     }
 
     /// A virus scanner can hold a new file for a moment.
@@ -151,7 +172,7 @@ static class Setup
     {
         StopRunning();
         foreach (var f in new[] { Environment.SpecialFolder.Programs, Environment.SpecialFolder.Startup, Environment.SpecialFolder.DesktopDirectory }) Shortcut(Lnk(f), false);
-        foreach (var f in Files.Concat(Old).Concat(Files.Select(f => f + ".new"))) if (File.Exists(Path.Combine(Dir, f))) File.Delete(Path.Combine(Dir, f));
+        foreach (var f in Files.Concat(Old).Concat(Files.Select(f => f + ".new"))) if (f != "Uninstall.exe" && File.Exists(Path.Combine(Dir, f))) File.Delete(Path.Combine(Dir, f));
         var langs = Path.Combine(Dir, "tessdata"); if (Directory.Exists(langs) && !Directory.EnumerateFileSystemEntries(langs).Any()) Directory.Delete(langs);
         if (data && Directory.Exists(Data)) Directory.Delete(Data, true);
         Registry.CurrentUser.DeleteSubKeyTree(RegKey, false);

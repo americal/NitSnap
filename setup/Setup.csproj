@@ -10,7 +10,7 @@
     <RootNamespace>NitSnapSetup</RootNamespace>
     <ApplicationManifest>..\src\app.manifest</ApplicationManifest>
     <ApplicationIcon>..\assets\nitsnap.ico</ApplicationIcon>
-    <Version>1.4.0</Version>
+    <Version>1.4.1</Version>
     <Product>NitSnap</Product>
     <AssemblyTitle>NitSnap Setup</AssemblyTitle>
     <Company>Michael Shapar</Company>
@@ -22,12 +22,13 @@
   <ItemGroup>
     <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.IO.Compression" />
+
     <Reference Include="System.Web.Extensions" />
     <EmbeddedResource Include="obj\lang.zip" LogicalName="lang.zip" />
     <Compile Include="..\src\Lang.cs" />
-    <Payload Include="..\out\NitSnap.exe;..\out\NitSnap.exe.config;..\out\tesseract.exe;..\out\Licenses.txt" />
+    <Payload Include="..\out\NitSnap.exe;..\out\NitSnap.exe.config;..\out\tesseract.exe;..\out\Licenses.txt;..\out\uninstall\Uninstall.exe" />
     <Language Include="..\out\tessdata\rus.traineddata;..\out\tessdata\eng.traineddata;..\out\tessdata\heb.traineddata" />
-    <EmbeddedResource Include="obj\payload.zip" LogicalName="payload.zip" />
+    <EmbeddedResource Include="obj\payload.cab" LogicalName="payload.cab" />
     <EmbeddedResource Include="..\assets\logo.png" LogicalName="logo.png" />
     <Using Include="System" />
     <Using Include="System.Collections.Generic" />
@@ -37,13 +38,24 @@
     <Using Include="System.Threading" />
     <Using Include="System.Windows.Forms" />
   </ItemGroup>
-  <!-- Everything that is installed is packed into one compressed file inside the installer. -->
+  <!-- Everything that is installed is packed into one cabinet file inside the installer: Windows can make and read these by itself, and they are smaller than ZIP. -->
   <Target Name="PackFiles" BeforeTargets="PrepareForBuild">
     <RemoveDir Directories="obj\payload" />
     <Copy SourceFiles="@(Payload)" DestinationFolder="obj\payload" />
     <Copy SourceFiles="..\LICENSE" DestinationFiles="obj\payload\GPL-3.0.txt" />
     <Copy SourceFiles="@(Language)" DestinationFolder="obj\payload\tessdata" />
-    <ZipDirectory SourceDirectory="obj\payload" DestinationFile="obj\payload.zip" Overwrite="true" />
+    <ItemGroup>
+      <Cab Include=".Set CabinetNameTemplate=payload.cab" /><Cab Include=".Set DiskDirectoryTemplate=obj" />
+      <Cab Include=".Set MaxDiskSize=0" /><Cab Include=".Set FolderSizeThreshold=0" /><Cab Include=".Set FolderFileCountThreshold=0" /><Cab Include=".Set CabinetFileCountThreshold=0" />
+      <Cab Include=".Set CompressionType=LZX" /><Cab Include=".Set CompressionMemory=21" />
+      <Cab Include=".Set RptFileName=nul" /><Cab Include=".Set InfFileName=nul" />
+      <!-- The two programs have the same icon: next to each other they are packed better. -->
+      <Packed Include="obj\payload\Uninstall.exe" /><Packed Include="obj\payload\NitSnap.exe" />
+      <Packed Include="obj\payload\**\*.*" Exclude="obj\payload\Uninstall.exe;obj\payload\NitSnap.exe" />
+      <Cab Include="&quot;%(Packed.Identity)&quot; &quot;%(Packed.RecursiveDir)%(Packed.Filename)%(Packed.Extension)&quot;" />
+    </ItemGroup>
+    <WriteLinesToFile File="obj\payload.ddf" Lines="@(Cab)" Overwrite="true" />
+    <Exec Command="&quot;$(SystemRoot)\System32\makecab.exe&quot; /V0 /F obj\payload.ddf" StandardOutputImportance="low" />
   </Target>
   <!-- The translations go into the program as one small file. -->
   <Target Name="PackLanguages" BeforeTargets="PrepareForBuild">
