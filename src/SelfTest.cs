@@ -183,6 +183,19 @@ static class SelfTest
             d3.Click(f3.Center(Figure.Diamond)); Expect("a chosen figure can become another", f3.At(3).Kind, Figure.Diamond); using (var s = d3.Snap()) s.Save(Path.Combine(dir, "figures.png"), ImageFormat.Png);
             d3.Key(Keys.Escape); Expect("afterwards the person's thickness is back", (f3.Now.Thickness, f3.Now.Kind), (mine.Thickness, Figure.Diamond)); f3.Close();
         }
+        // The mouse cursor in the picture: an arrow in two sizes, a text cursor that inverts, and one over the edge.
+        foreach (var (name, cursor, size) in new[] { ("arrow", Cursors.Arrow, 32), ("large arrow", Cursors.Arrow, 64), ("text cursor", Cursors.IBeam, 48) })
+        {
+            using var shot = new Bitmap(300, 200, PixelFormat.Format32bppPArgb); using (var g = Graphics.FromImage(shot)) g.Clear(Color.SteelBlue);
+            using (var p = new Pointer(cursor.Handle, new Point(-1850, 120), size))
+            {
+                p.Draw(shot, new Point(-2000, 0)); var b = p.Bounds; b.Offset(2000, 0); int inside = 0, outside = 0, clear = 0;
+                for (int y = 0; y < 200; y++) for (int x = 0; x < 300; x++) { var c = shot.GetPixel(x, y); if (c.A != 255) clear++; if (c.ToArgb() != Color.SteelBlue.ToArgb()) { if (b.Contains(x, y)) inside++; else outside++; } }
+                Expect($"{name}, {size}: drawn in its place, nothing else changed, nothing transparent", (inside > size, outside, clear, b.Width, b.Contains(150, 120)), (true, 0, 0, size, true));
+                using (var edge = new Pointer(cursor.Handle, new Point(298, 198), size)) edge.Draw(shot, Point.Empty); using (var off = new Pointer(cursor.Handle, new Point(900, 900), size)) off.Draw(shot, Point.Empty);
+            }
+            shot.Save(Path.Combine(dir, $"cursor-{name.Replace(' ', '-')}.png"), ImageFormat.Png);
+        }
         // The same in the light theme.
         Theme.Dark = false;
         using (var f2 = new Overlay(new Rectangle(-9000, -9000, W, H), again))

@@ -183,6 +183,7 @@ class SettingsWindow : ThemedForm
         {
             st.Theme = id; st.Save(); if (Theme.Update() && tray != null) BeginInvoke(new Action(tray.Restyle));
         }); y += 40;
+        Turn(L.T("Show the mouse cursor in screenshots", "Показывать курсор мыши на снимках"), 24, y, 516, st.ShowCursor, s => { st.ShowCursor = s.Checked; st.Save(); }); y += 36;
         Turn(L.T("Start with Windows", "Запускать вместе с Windows"), 24, y, 516, Autostart.On, s => { try { Autostart.Set(s.Checked); } catch (Exception ex) { Program.Log("autostart: " + ex.Message); } s.Checked = Autostart.On; }); y += 50;
 
         Head("NitSnap", y); y += 36;

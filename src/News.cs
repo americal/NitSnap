@@ -13,9 +13,11 @@ static class News
 #if NET
             () => L.T("Language", "Язык") + $": Deutsch, Español, Français, 日本語, 한국어… ({L.All.Length})",
             () => L.T("NitSnap tells you when a newer version is out", "NitSnap сообщит, когда выйдет новая версия"),
+            () => L.T("Show the mouse cursor in screenshots", "Показывать курсор мыши на снимках"),
 #else
             () => L.T("Interface in 32 languages, the installer asks which one you want", "Интерфейс на 32 языках, установщик спросит, какой нужен"),
             () => L.T("NitSnap updates itself and shows what is new. You can turn this off in the settings.", "NitSnap сам обновляется и показывает, что нового. Это можно отключить в настройках."),
+            () => L.T("Show the mouse cursor in screenshots", "Показывать курсор мыши на снимках") + " (" + L.T("Settings", "Настройки") + ")",
 #endif
             () => L.T("Ellipse, triangle, star and other shapes next to the rectangle", "Эллипс, треугольник, звезда и другие фигуры рядом с прямоугольником"),
         }),

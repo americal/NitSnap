@@ -20,6 +20,8 @@ class Settings
     public bool AutoSave { get; set; } = true;
     public string Folder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "NitSnap");
     public string Format { get; set; } = "png";
+    /// The mouse cursor is in the screenshots.
+    public bool ShowCursor { get; set; }
     /// The first automatic file was announced.
     public bool AutoTold { get; set; }
     /// What "Save to file" used last, "" for the folder and the format above.
@@ -296,7 +298,7 @@ class Tray : NativeWindow, IDisposable
         try
         {
             var screen = Screen.FromPoint(Cursor.Position);
-            var shot = Capture.Take(screen);
+            using var pointer = ReadPointer(); var shot = Capture.Take(screen); AddPointer(pointer, shot, screen.Bounds.Location);
             CheckHdr();
             using var f = new Overlay(screen.Bounds, shot);
             f.ShowDialog();
@@ -314,6 +316,9 @@ class Tray : NativeWindow, IDisposable
         catch (Exception ex) { Failed(ex); }
         finally { busy = false; }
     }
+    /// A screenshot without the cursor is better than none, so problems with it only go to the log.
+    static Pointer ReadPointer() { if (Program.Settings.ShowCursor) try { return Pointer.Read(); } catch (Exception ex) { Program.Log("cursor: " + ex.Message); } return null; }
+    static void AddPointer(Pointer p, Bitmap shot, Point corner) { try { p?.Draw(shot, corner); } catch (Exception ex) { Program.Log("cursor: " + ex.Message); } }
     void Failed(Exception ex) { Program.Log(ex.ToString()); icon.ShowBalloonTip(5000, L.T("The screenshot failed", "Снимок не получился"), ex.Message, ToolTipIcon.Error); }
     void CheckHdr()
     {
@@ -339,7 +344,8 @@ class Tray : NativeWindow, IDisposable
         try
         {
             toast?.Close(); var screen = Screen.FromPoint(Cursor.Position);
-            shot = all ? Capture.TakeAll() : Capture.Take(screen); CheckHdr();
+            using (var pointer = ReadPointer()) { shot = all ? Capture.TakeAll() : Capture.Take(screen); AddPointer(pointer, shot, all ? SystemInformation.VirtualScreen.Location : screen.Bounds.Location); }
+            CheckHdr();
             var png = await Task.Run(() => Output.Png(shot)); // seconds of work on a large desktop must not stop the program
             var (copied, file) = Output.Finish(shot, true, png); Saved(file);
             if (copied || file != null) { toast = new Toast(shot, screen, copied, file, all); toast.Show(); shot = null; }
