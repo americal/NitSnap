@@ -70,7 +70,7 @@ class AboutWindow : ThemedForm
     }
 }
 
-class SettingsWindow : ThemedForm
+class SettingsWindow : KeyForm
 {
     /// A drop-down list in the colors of the theme.
     class Drop : ComboBox
@@ -117,12 +117,11 @@ class SettingsWindow : ThemedForm
         public int Room => Width - (int)(18f * DeviceDpi / 96 * 1.9f) - 10;
     }
 
-    readonly Tray tray; readonly Panel page; readonly Dictionary<string, (CancellationTokenSource Stop, int Percent)> loading = new();
+    readonly Panel page; readonly Dictionary<string, (CancellationTokenSource Stop, int Percent)> loading = new();
     readonly List<Action> refresh = new(); Label note; readonly ToolTip tip = new();
 
-    public SettingsWindow(Tray tray) : base(L.T("NitSnap settings", "Настройки NitSnap"))
+    public SettingsWindow(Tray tray) : base(tray, L.T("NitSnap settings", "Настройки NitSnap"))
     {
-        this.tray = tray;
         int height = Math.Min(690, Screen.FromPoint(Cursor.Position).WorkingArea.Height * 96 / DeviceDpi - 60);
         ClientSize = new Size(S(600), S(height));
         page = new Panel { Bounds = new Rectangle(0, 0, ClientSize.Width, S(height - 38)), AutoScroll = true }; Controls.Add(page); Theme.Scroll(page);
@@ -163,16 +162,12 @@ class SettingsWindow : ThemedForm
     {
         page.SuspendLayout();
         foreach (Control c in page.Controls.Cast<Control>().ToArray()) c.Dispose();
-        refresh.Clear();
+        refresh.Clear(); rows.Clear();
         var st = Program.Settings; int y = 16;
         Head(L.T("General", "Основное"), y); y += 38;
-        Line(L.T("Key for an area", "Снимок области"), y); Pick(y, Tray.Choices, st.Hotkey, id => { st.Hotkey = id; st.Save(); tray?.Register(1); }); y += 40;
-        // The same key cannot do two things: choosing it for one takes it from the other.
-        Drop one = null, all = null; var keys = Tray.MoreChoices; int Index(string id) => Math.Max(0, Array.FindIndex(keys, k => k.Id == id));
-        Line(L.T("Key for this monitor", "Снимок всего экрана"), y);
-        one = Pick(y, keys, st.ScreenHotkey, id => { var was = st.ScreenHotkey; if (id == was) return; st.ScreenHotkey = id; if (id != "" && st.AllHotkey == id) { st.AllHotkey = was; all.SelectedIndex = Index(was); } st.Save(); tray?.Register(2); }); y += 40;
-        Line(L.T("Key for all monitors", "Снимок всех экранов"), y);
-        all = Pick(y, keys, st.AllHotkey, id => { var was = st.AllHotkey; if (id == was) return; st.AllHotkey = id; if (id != "" && st.ScreenHotkey == id) { st.ScreenHotkey = was; one.SelectedIndex = Index(was); } st.Save(); tray?.Register(3); }); y += 40;
+        foreach (var id in new[] { "area", "monitor", "monitors" }) { KeyRow(page, id, 24, y, 210, 266); y += 40; }
+        Line(L.T("Keys in the screenshot window", "Клавиши в окне снимка"), y); Btn(page, L.T("Change…", "Изменить…"), false, 240, y, 266, 30, () => { using var k = new KeysWindow(tray); k.ShowDialog(this); }); y += 34;
+        said = Txt(page, Help, 24, y, 516, 38, F(9), Theme.Muted); y += 46;
         Line(L.T("Language", "Язык программы"), y);
         var langs = Pick(y, new[] { ("auto", L.T("Same as Windows", "Как в Windows")) }.Concat(L.All).ToArray(), st.Language, id =>
         {

@@ -11,7 +11,7 @@
     <RootNamespace>NitSnap</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>..\assets\nitsnap.ico</ApplicationIcon>
-    <Version>1.5.0</Version>
+    <Version>1.5.1</Version>
     <Product>NitSnap</Product>
     <AssemblyTitle>NitSnap</AssemblyTitle>
     <Company>Michael Shapar</Company>

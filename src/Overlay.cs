@@ -56,20 +56,20 @@ class Overlay : Form
         Text = L.T("Screenshot", "Скриншот"); KeyPreview = true;
         SetStyle(ControlStyles.Opaque | ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint, true);
 
-        void T(Tool t, string key, string hint, string glyph = null) => items.Add(new Btn { Id = "tool", Tool = t, Key = key, Hint = hint, Glyph = glyph });
-        void A(string id, string key, string hint, string glyph) => items.Add(new Btn { Id = id, Key = key, Hint = hint, Glyph = glyph });
+        void T(Tool t, string id, string hint, string glyph = null) => items.Add(new Btn { Id = "tool", Tool = t, Key = Keymap.Short(id), Hint = hint, Glyph = glyph });
+        void A(string id, string hint, string glyph) => items.Add(new Btn { Id = id, Key = id == "close" ? "Esc" : Keymap.Short(id), Hint = hint, Glyph = glyph });
         void Sep() => items.Add(new Btn { Id = "|" });
-        T(Tool.None, "1", L.T("Select, move, resize", "Выбрать, двигать, менять размер")); T(Tool.Pencil, "2", L.T("Pencil", "Карандаш"), "\uE70F"); T(Tool.Line, "3", L.T("Line", "Линия")); T(Tool.Arrow, "4", L.T("Arrow", "Стрелка"));
-        T(Tool.Rect, "5", Figures.Name(kind)); T(Tool.Marker, "6", L.T("Marker", "Маркер"), "\uE7E6"); T(Tool.Text, "7", L.T("Text", "Текст")); T(Tool.Step, "8", L.T("Step number", "Номер шага")); T(Tool.Emoji, "E", L.T("Emoji", "Эмодзи")); T(Tool.Blur, "9", L.T("Blur", "Размытие")); T(Tool.Spotlight, "S", L.T("Spotlight", "Прожектор")); T(Tool.Eraser, "0", L.T("Eraser", "Ластик"), "\uE75C");
+        T(Tool.None, "pointer", L.T("Select, move, resize", "Выбрать, двигать, менять размер")); T(Tool.Pencil, "pencil", L.T("Pencil", "Карандаш"), "\uE70F"); T(Tool.Line, "line", L.T("Line", "Линия")); T(Tool.Arrow, "arrow", L.T("Arrow", "Стрелка"));
+        T(Tool.Rect, "rect", Figures.Name(kind)); T(Tool.Marker, "marker", L.T("Marker", "Маркер"), "\uE7E6"); T(Tool.Text, "text", L.T("Text", "Текст")); T(Tool.Step, "step", L.T("Step number", "Номер шага")); T(Tool.Emoji, "emoji", L.T("Emoji", "Эмодзи")); T(Tool.Blur, "blur", L.T("Blur", "Размытие")); T(Tool.Spotlight, "spotlight", L.T("Spotlight", "Прожектор")); T(Tool.Eraser, "eraser", L.T("Eraser", "Ластик"), "\uE75C");
         Sep();
-        A("undo", "Ctrl+Z", L.T("Undo", "Отменить"), "\uE7A7"); A("redo", "Ctrl+Y", L.T("Redo", "Вернуть"), "\uE7A6");
+        A("undo", L.T("Undo", "Отменить"), "\uE7A7"); A("redo", L.T("Redo", "Вернуть"), "\uE7A6");
         Sep();
-        T(Tool.Picker, "I", L.T("Color picker", "Пипетка: код цвета"), "\uEF3C"); A("ocr", "Ctrl+T", L.T("Copy text or QR code", "Прочитать текст или QR-код"), null); A("pin", "Ctrl+P", L.T("Pin to screen", "Закрепить на экране"), "\uE718");
+        T(Tool.Picker, "picker", L.T("Color picker", "Пипетка: код цвета"), "\uEF3C"); A("ocr", L.T("Copy text or QR code", "Прочитать текст или QR-код"), null); A("pin", L.T("Pin to screen", "Закрепить на экране"), "\uE718");
         Sep();
-        A("close", "Esc", L.T("Close", "Закрыть"), "\uE711"); A("save", "Ctrl+S", L.T("Save to file", "Сохранить в файл"), "\uE74E"); A("copy", "Ctrl+C", L.T("Copy and close", "Скопировать и закрыть"), "\uE8C8");
-        foreach (var f in Figures.All) kinds.Add(new Btn { Id = "kind", Kind = f, Key = "5", Hint = Figures.Name(f) });
+        A("close", L.T("Close", "Закрыть"), "\uE711"); A("save", L.T("Save to file", "Сохранить в файл"), "\uE74E"); A("copy", L.T("Copy and close", "Скопировать и закрыть"), "\uE8C8");
+        foreach (var f in Figures.All) kinds.Add(new Btn { Id = "kind", Kind = f, Key = Keymap.Short("rect"), Hint = Figures.Name(f) });
         foreach (var s in Emoji.All) emojis.Add(new Btn { Id = "emoji", Glyph = s });
-        foreach (var f in new[] { Figure.Round, Figure.Ellipse }) beams.Add(new Btn { Id = "beam", Kind = f, Key = "S", Hint = Figures.Name(f) });
+        foreach (var f in new[] { Figure.Round, Figure.Ellipse }) beams.Add(new Btn { Id = "beam", Kind = f, Key = Keymap.Short("spotlight"), Hint = Figures.Name(f) });
 
         statusOff.Tick += (_, _) => { statusOff.Stop(); status = null; Touch(); };
         blink.Tick += (_, _) => { if (Typing) { caretOn = !caretOn; Touch(); } };
@@ -478,45 +478,46 @@ class Overlay : Form
     {
         e.Handled = true;
         if (busy && e.KeyCode != Keys.Escape) { e.SuppressKeyPress = true; return; }
-        if (e.Control && !e.Alt)
-        {
-            e.SuppressKeyPress = true;
-            switch (e.KeyCode) // key codes do not depend on the keyboard layout
-            {
-                case Keys.C: case Keys.Insert: CopyAndClose(); break;
-                case Keys.S: SaveAs(); break;
-                case Keys.T: Recognize(); break;
-                case Keys.P: Pin(); break;
-                case Keys.Z when e.Shift: Redo(); break;
-                case Keys.Z: Undo(); break;
-                case Keys.Y: Redo(); break;
-                case Keys.A: if (shapes.Count == 0 && current == null && mode == Mode.Idle) { sel = ClientRectangle; barShift = Size.Empty; Aim(); DoLayout(); Touch(); } break;
-                case Keys.V when Typing && Clipboard.ContainsText():
-                    current.Text += Clipboard.GetText().Replace("\r\n", "\n"); Touch(); break;
-            }
-        }
-        else if (e.KeyCode == Keys.Escape)
+        bool ctrl = e.Control && !e.Alt; if (ctrl) e.SuppressKeyPress = true;
+        if (e.KeyCode == Keys.Escape && !ctrl)
         {
             e.SuppressKeyPress = true;
             if (Typing) { current = null; blink.Stop(); Touch(); } else if (pick != null && mode == Mode.Idle) { Pick(null); Touch(); } else Close();
         }
-        else if (Typing) return;
-        else if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; CopyAndClose(); }
-        else if (e.KeyCode == Keys.I && mode == Mode.Idle) { e.SuppressKeyPress = true; SetTool(tool == Tool.Picker ? Tool.None : Tool.Picker); }
-        else if (e.KeyCode == Keys.E && HasSel && mode == Mode.Idle) { e.SuppressKeyPress = true; SetTool(tool == Tool.Emoji ? Tool.None : Tool.Emoji); }
-        else if (e.KeyCode == Keys.S && HasSel && mode == Mode.Idle) { e.SuppressKeyPress = true; if (tool == Tool.Spotlight) SetBeam(beam == Figure.Round ? Figure.Ellipse : Figure.Round); else SetTool(Tool.Spotlight); } // the same key again: the other form
-        else if (e.KeyCode == Keys.R && mode == Mode.Idle) { e.SuppressKeyPress = true; Repeat(); }
-        else if (e.KeyCode == Keys.H && !HasSel && mode == Mode.Idle) { e.SuppressKeyPress = true; OpenHistory = true; Close(); }
+        else if (ctrl && e.KeyCode == Keys.V) { if (Typing && Clipboard.ContainsText()) { current.Text += Clipboard.GetText().Replace("\r\n", "\n"); Touch(); } }
+        else if (Typing && !ctrl && e.KeyCode is < Keys.F1 or > Keys.F24) return; // letters go into the text, also those with Alt
+        else if (e.KeyCode == Keys.Enter && !ctrl) { e.SuppressKeyPress = true; CopyAndClose(); }
+        else if (Command(e.KeyData) is { } id) { e.SuppressKeyPress = true; Run(id); }
         else if (pick != null && mode == Mode.Idle && e.KeyCode is Keys.Delete or Keys.Back) { e.SuppressKeyPress = true; if (pick != null) { Remember(); shapes = shapes.Where(s => s != pick).ToList(); Pick(null); over = null; Touch(); } }
         else if (pick != null && mode == Mode.Idle && e.KeyCode is >= Keys.Left and <= Keys.Down)
         {
             int step = e.Shift ? 10 : 1, x = e.KeyCode == Keys.Left ? -step : e.KeyCode == Keys.Right ? step : 0, y = e.KeyCode == Keys.Up ? -step : e.KeyCode == Keys.Down ? step : 0;
             e.SuppressKeyPress = true; Edit().Carry(pick.Clone(), x, y); over = null; Touch();
         }
-        else if (HasSel && mode == Mode.Idle)
+    }
+    /// The command for a key. Key codes do not depend on the keyboard layout.
+    static string Command(Keys k) => Keymap.Find(WinKeys.Combo(k));
+    static Tool ToolOf(string id) => id switch { "pointer" => Tool.None, "pencil" => Tool.Pencil, "line" => Tool.Line, "arrow" => Tool.Arrow, "rect" => Tool.Rect, "marker" => Tool.Marker, "text" => Tool.Text, "step" => Tool.Step, "emoji" => Tool.Emoji, "blur" => Tool.Blur, "spotlight" => Tool.Spotlight, "eraser" => Tool.Eraser, _ => Tool.Picker };
+    void Run(string id)
+    {
+        bool idle = mode == Mode.Idle;
+        switch (id)
         {
-            int n = e.KeyCode is >= Keys.D0 and <= Keys.D9 ? e.KeyCode - Keys.D0 : e.KeyCode is >= Keys.NumPad0 and <= Keys.NumPad9 ? e.KeyCode - Keys.NumPad0 : -1;
-            if (n >= 0) { e.SuppressKeyPress = true; var t = items.First(i => i.Key == n.ToString()).Tool; if (tool == Tool.Rect && t == Tool.Rect) SetKind(Figures.Next(kind)); else SetTool(t); } // the same key again: the next figure
+            case "copy": CopyAndClose(); break;
+            case "save": SaveAs(); break;
+            case "ocr": Recognize(); break;
+            case "pin": Pin(); break;
+            case "undo": Undo(); break;
+            case "redo": Redo(); break;
+            case "all": if (shapes.Count == 0 && current == null && idle) { sel = ClientRectangle; barShift = Size.Empty; Aim(); DoLayout(); Touch(); } break;
+            case "last": Repeat(); break;
+            case "history": if (!HasSel && idle) { OpenHistory = true; Close(); } break;
+            case "picker": if (idle) SetTool(tool == Tool.Picker ? Tool.None : Tool.Picker); break;
+            default:
+                if (!HasSel || !idle) break;
+                var t = ToolOf(id); // the same key again: the next figure, the other form of the spotlight, no emoji
+                if (tool != t || t is not (Tool.Rect or Tool.Spotlight or Tool.Emoji)) SetTool(t); else if (t == Tool.Rect) SetKind(Figures.Next(kind)); else if (t == Tool.Spotlight) SetBeam(beam == Figure.Round ? Figure.Ellipse : Figure.Round); else SetTool(Tool.None);
+                break;
         }
     }
 
@@ -661,7 +662,7 @@ class Overlay : Form
     }
 
     // ---------- drawing ----------
-    static readonly string IconFont = HasFont("Segoe Fluent Icons") ? "Segoe Fluent Icons" : "Segoe MDL2 Assets";
+    internal static readonly string IconFont = HasFont("Segoe Fluent Icons") ? "Segoe Fluent Icons" : "Segoe MDL2 Assets";
     static readonly string latin = HasFont("Segoe UI Variable Text") ? "Segoe UI Variable Text" : "Segoe UI"; static string UiFont => L.Font == "Segoe UI" ? latin : L.Font;
     static bool HasFont(string n) { using var f = new Font(n, 10); return f.Name == n; }
 
@@ -900,8 +901,10 @@ class Overlay : Form
             if (Need("size")) Pill(g, Chip(out _), false, false, ($"{hot.Width} × {hot.Height}", false));
             if (Need("hint"))
             {
-                var keys = new List<(string, bool)> { (windows.Count > 0 ? L.T("Drag to select an area or click a window", "Выделите область или щёлкните окно") : L.T("Drag to select an area", "Выделите область мышкой"), false), ("Ctrl+A", true), (L.T("whole monitor", "весь монитор"), false), ("I", true), (L.T("color picker", "пипетка"), false), ("H", true), (L.T("history", "история"), false) };
-                if (!Last.IsEmpty) keys.AddRange(new[] { ("R", true), (L.T("last area", "прошлая область"), false) }); keys.AddRange(new[] { ("Esc", true), (L.T("cancel", "отмена"), false) });
+                var keys = new List<(string, bool)> { (windows.Count > 0 ? L.T("Drag to select an area or click a window", "Выделите область или щёлкните окно") : L.T("Drag to select an area", "Выделите область мышкой"), false) };
+                void Tip(string key, string what) { if (key != "") { keys.Add((key, true)); keys.Add((what, false)); } }
+                Tip(Keymap.Short("all"), L.T("whole monitor", "весь монитор")); Tip(Keymap.Short("picker"), L.T("color picker", "пипетка")); Tip(Keymap.Short("history"), L.T("history", "история"));
+                if (!Last.IsEmpty) Tip(Keymap.Short("last"), L.T("last area", "прошлая область")); Tip("Esc", L.T("cancel", "отмена"));
                 Pill(g, new Point(ClientSize.Width / 2, S(28)), true, false, 17, keys.ToArray());
                 if (status != null) Pill(g, new Point(ClientSize.Width / 2, S(90)), true, false, (status, false));
             }
@@ -944,7 +947,7 @@ class Overlay : Form
         {
             int y = TipY(out bool up);
             if (status != null) Pill(g, new Point(bar.X + bar.Width / 2, y), true, up, (status, false));
-            else Pill(g, new Point(hover.R.X + hover.R.Width / 2, y), true, up, (hover.Hint, false), (hover.Key, true));
+            else Pill(g, new Point(hover.R.X + hover.R.Width / 2, y), true, up, new[] { (hover.Hint, false), (hover.Key, true) }.Where(p => p.Item1 != "").ToArray());
         }
         if (Need("loupe")) Loupe(g);
     }

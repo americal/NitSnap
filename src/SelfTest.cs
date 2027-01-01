@@ -263,7 +263,7 @@ static class SelfTest
         }
 
         Program.Settings = new Settings(); Languages.UserDir = Path.Combine(dir, "tessdata");
-        Interface(dir, log, Expect);
+        Interface(dir, log, Expect); Keys_(dir, Expect);
         foreach (var lang in new[] { "en", "ru" })
         {
             L.Use(lang);
@@ -281,6 +281,57 @@ static class SelfTest
         Colors(dir, Expect);
         Text(dir, log, Expect);
         return ok;
+    }
+
+    /// Keys of the person's own: choosing, changing places, the way back, and what the screenshot window does with them.
+    static void Keys_(string dir, Action<string, object, object> expect)
+    {
+        var was = Program.Settings; L.Use("en"); void Fresh() => Program.Settings = new Settings();
+        string Set(string id, string key) => Keymap.Set(id, key, out var say) + (say == null ? "" : ": " + say);
+        Fresh(); expect("every default is allowed and there is none twice", (Keymap.All.All(c => Set(c.Id, c.Default) == "True"), Keymap.All.Select(c => c.Default).Distinct().Count(), Program.Settings.Keys.Count), (true, Keymap.All.Length, 0));
+        expect("a new key", (Set("pencil", "B"), Keymap.Find("B"), Keymap.Find("2")), ("True", "pencil", (string)null));
+        expect("a key in use changes places", (Set("arrow", "B"), Keymap.Of("arrow"), Keymap.Of("pencil")), ("True: B belonged to “Pencil”, which now has: 4", "B", "4"));
+        expect("back to the default", (Set("arrow", "4"), Keymap.Of("arrow"), Keymap.Of("pencil"), Keymap.Changed("arrow")), ("True: 4 belonged to “Pencil”, which now has: B", "4", "B", false));
+        expect("no key", (Set("history", ""), Keymap.Of("history"), Keymap.Find("H")), ("True", "", (string)null));
+        foreach (var k in new[] { "Esc", "Enter", "Delete", "Left", "Shift+Up", "Ctrl+V", "Alt+F4", "PrintScreen", "Shift+Ctrl+X", "Ctrl+", "", "Q+W", "Ctrl+Nothing" }) if (k != "") expect($"{k} is refused in the window", Keymap.Set("save", k, out _), false);
+        foreach (var (k, ok) in new[] { ("F9", true), ("Shift+Pause", true), ("Ctrl+Alt+S", true), ("Ctrl+Shift+4", true), ("Ctrl+C", false), ("A", false), ("Shift+A", false), ("Alt+Tab", false), ("Ctrl+Left", false) }) expect($"{k} everywhere", Keymap.Set("area", k, out _), ok);
+        expect("a key that works everywhere is not for the window", (Set("area", "F9"), Keymap.Set("save", "F9", out _)), ("True", false)); expect("two keys for screenshots change places", (Set("monitor", "F9").StartsWith("True: "), Program.Settings.Hotkey, Program.Settings.ScreenHotkey), (true, "Ctrl+PrintScreen", "F9"));
+        expect("digits at the side", (Keymap.Find("Num5"), Set("undo", "Num5"), Keymap.Find("Num5"), Keymap.Find("5"), Keymap.Find("NumPlus")), ("rect", "True", "undo", "rect", (string)null)); expect("Shift does not disturb", Keymap.Find("Shift+R"), "last");
+        var json = new System.Web.Script.Serialization.JavaScriptSerializer(); var kept = json.Deserialize<Settings>(json.Serialize(Program.Settings)); Program.Settings = kept; expect("they are kept in the file", (Keymap.Of("pencil"), Keymap.Of("history"), Keymap.Of("monitor")), ("B", "", "F9"));
+        Program.Settings = json.Deserialize<Settings>("{\"Hotkey\":\"Pause\",\"ScreenHotkey\":\"\",\"AllHotkey\":\"Shift+ScrollLock\"}"); expect("the settings of older versions", (Keymap.Of("area"), Keymap.Of("monitor"), Keymap.Of("monitors"), Keymap.Of("copy")), ("Pause", "", "Shift+ScrollLock", "Ctrl+C"));
+        Program.Settings = json.Deserialize<Settings>("{\"Hotkey\":\"Bad+Key\",\"AllHotkey\":null,\"Keys\":{\"save\":\"Esc\",\"copy\":null,\"what\":\"Q\"}}"); expect("damaged settings", (Keymap.Of("area"), Keymap.Of("monitors"), Keymap.Of("save"), Keymap.Of("copy"), Keymap.Find("Q")), ("PrintScreen", "Ctrl+Shift+PrintScreen", "Ctrl+S", "Ctrl+C", (string)null));
+        Program.Settings.Keys = null; expect("no list at all", (Keymap.Of("save"), Set("save", "Q"), Keymap.Find("Q")), ("Ctrl+S", "True", "save"));
+        foreach (var c in Keymap.All) { var (mod, key) = WinKeys.Parse(c.Default); var back = WinKeys.Combo(key | ((mod & 1) != 0 ? Keys.Alt : 0) | ((mod & 2) != 0 ? Keys.Control : 0) | ((mod & 4) != 0 ? Keys.Shift : 0)); if (back != c.Default) expect("the name of a Windows key", back, c.Default); }
+
+        Fresh(); Set("blur", "Alt+B"); Set("rect", "Q"); Set("copy", "F2"); Set("all", "Ctrl+Shift+M"); Set("history", ""); Set("redo", "Ctrl+Shift+Z"); Set("picker", "Ctrl+Alt+Shift+PageDown"); Program.Settings.LastArea = new[] { 100, 100, 300, 200 };
+        using (var f = new Overlay(new Rectangle(-9000, -9000, 1200, 700), Page(1200, 700)))
+        {
+            var d = new Driver(f); Save(d, dir, "own-keys-start"); d.Key(Keys.H); expect("a key that was taken away does nothing", (f.Visible, f.OpenHistory), (true, false)); d.Key(Keys.Control | Keys.Shift | Keys.M); expect("the whole monitor with an own key", f.Area, new Rectangle(0, 0, 1200, 700));
+            d.Key(Keys.Q); d.Drag(300, 200, 400, 300); d.Key(Keys.Q); expect("the key again: the next figure", f.Own.Kind == Figure.Rect, false); d.Key(Keys.Alt | Keys.B); d.Drag(500, 200, 700, 300); expect("figure and blur", (f.ShapeCount, f.At(1).Tool), (2, Tool.Blur));
+            d.Key(Keys.Control | Keys.Z); expect("undo", f.ShapeCount, 1); d.Key(Keys.Control | Keys.Shift | Keys.Z); expect("redo with an own key", f.ShapeCount, 2); d.Key(Keys.D5); d.Key(Keys.Control | Keys.C); expect("the old keys are free", (f.Visible, f.ShapeCount), (true, 2));
+            d.Key(Keys.D7); d.Click(new Point(300, 500)); d.Key(Keys.Q); d.Type("q"); d.Key(Keys.Alt | Keys.B); d.Move(f.Center("copy")); Save(d, dir, "own-keys"); expect("it is painted right", f.Stale(), 0); d.Key(Keys.F2); expect("copy with F2, letters went into the text", (f.Visible, f.CopyImage != null, f.ShapeCount, f.ShapeCount > 2 ? f.At(2).Text : ""), (false, true, 3, "q")); f.CopyImage?.Dispose();
+        }
+
+        Fresh(); using (var w = new KeysWindow(null) { StartPosition = FormStartPosition.Manual, Location = new Point(-9000, -9000) })
+        {
+            w.Show(); Driver.Pump(100); var (box, back) = w.Boxes["pencil"]; expect("the button for the default is hidden", back.Visible, false); box.Hear(); expect("it waits", (box.Hears, box.Text), (true, "Press the keys…")); box.Press(Keys.Escape); expect("Esc changes nothing", (box.Hears, box.Text, w.Visible), (false, "2", true));
+            box.Hear(); box.Press(Keys.Enter); expect("after a wrong key it waits on", (box.Hears, Keymap.Of("pencil")), (true, "2")); box.Press(Keys.Control | Keys.P); expect("Ctrl+P and the other row", (box.Hears, box.Text, w.Boxes["pin"].Box.Text, back.Visible, w.Boxes["pin"].Reset.Visible), (false, "Ctrl + P", "2", true, true));
+            w.Boxes["blur"].Box.Hear(); w.Boxes["blur"].Box.Press(Keys.Delete); w.Boxes["save"].Box.Hear(); using (var p = Driver.Snap(w)) p.Save(Path.Combine(dir, "keys.png"), ImageFormat.Png); w.Boxes["save"].Box.Stop(); expect("Delete: no key", (w.Boxes["blur"].Box.Text, Keymap.Of("blur")), ("No key", ""));
+            back.PerformClick(); expect("one back to the default", (box.Text, w.Boxes["pin"].Box.Text, back.Visible), ("2", "Ctrl + P", false)); w.Controls.Cast<Control>().First().Controls.OfType<Button>().First(b => b.Text == "Reset all").PerformClick(); expect("all back to the defaults", (Program.Settings.Keys.Count, w.Boxes["blur"].Box.Text), (0, "9"));
+            bool Message_(KeyBox b, int what, int key, int more = 0) { var m = Message.Create(b.Handle, what, (IntPtr)key, (IntPtr)more); return b.PreProcessMessage(ref m); } // the way a real key takes
+            box.Hear(); expect("a key that is held counts once", (Message_(box, 0x100, 'K', 1 << 30), box.Text), (true, "Press the keys…")); expect("a real key", (Message_(box, 0x100, 'K'), box.Text, box.Hears), (true, "K", false)); box.Hear(); expect("Esc does not close the window", (Message_(box, 0x100, 27), box.Hears, w.Visible), (true, false, true)); w.Close();
+        }
+        using (var w = new SettingsWindow(null) { StartPosition = FormStartPosition.Manual, Location = new Point(-9000, -9000) })
+        {
+            w.Show(); Driver.Pump(100); var box = w.Boxes["area"].Box; box.Hear(); Driver.Send(box.Handle, 0x312, 50, 4, (int)Keys.PrintScreen); expect("Shift + Print Screen for an area", (box.Text, box.Hears, w.Boxes["area"].Reset.Visible), ("Shift + Print Screen", false, true));
+            box.Hear(); box.Press(Keys.A); expect("a bare letter would disturb other programs", (box.Hears, Keymap.Of("area")), (true, "Shift+PrintScreen")); using (var p = Driver.Snap(w)) p.Save(Path.Combine(dir, "keys-settings.png"), ImageFormat.Png); w.Boxes["area"].Reset.PerformClick(); expect("and back", (Keymap.Of("area"), box.Text), ("PrintScreen", "Print Screen")); w.Close();
+        }
+        foreach (var (old, now) in new[] { ("print", "PrintScreen"), ("ctrl-shift-print", "Ctrl+Shift+PrintScreen"), ("shift-scroll", "Shift+ScrollLock"), ("", ""), ("F9", "F9"), ("Ctrl+Alt+S", "Ctrl+Alt+S"), ("alt-cmd-shift-2", "Alt+Shift+Cmd+2"), ("ctrl-alt-s", "Ctrl+Alt+S"), ("f13", "F13") }) expect($"the old name \"{old}\"", Keymap.Old(old), now);
+        Keymap.Mac = true; Fresh(); Keymap.Reset(true); expect("a Mac has its own defaults", (Keymap.Of("area"), Keymap.Short("monitors"), Keymap.Short("save"), Keymap.Title("F5")), ("Shift+Cmd+2", "⌃⇧⌘2", "⌘S", "F5"));
+        expect("Ctrl works like Cmd on a Mac", (Keymap.Find("Cmd+C"), Keymap.Find("Ctrl+C"), Keymap.Find("Shift+Cmd+Z"), Keymap.Find("Ctrl+Shift+Z"), Keymap.Find("Ctrl+Q")), ("copy", "copy", "redo", "redo", (string)null)); expect("unless it has a command", (Set("pin", "Ctrl+C"), Keymap.Find("Ctrl+C"), Keymap.Find("Cmd+C")), ("True", "pin", "copy"));
+        expect("keys that are refused on a Mac", (Keymap.Set("save", "Cmd+V", out _), Keymap.Set("area", "Cmd+S", out var why), why, Keymap.Set("area", "Alt+Cmd+S", out _)), (false, false, "⌘S is needed in other programs. Add two of these: ⌃ ⌥ ⇧ ⌘. Or take one of F1 to F12.", true));
+        Keymap.Mac = false; Fresh(); Set("area", "F9"); Set("save", "Q"); Keymap.Reset(true); expect("everything back", (Keymap.Of("area"), Keymap.Of("save")), ("PrintScreen", "Ctrl+S"));
+        Program.Settings = was;
     }
 
     static Bitmap Page(int w, int h)
@@ -414,7 +465,7 @@ static class SelfTest
     {
         foreach (var (tag, id) in new[] { ("zh-TW", "zh-Hant"), ("zh-CN", "zh-Hans"), ("zh_HK.UTF-8", "zh-Hant"), ("pt-BR", "pt"), ("nn-NO", "nb"), ("be-BY", "ru"), ("uk:ru", "uk"), ("de_AT.UTF-8@euro", "de"), ("C.UTF-8", "en"), ("", "en"), ("is-IS", "en") }) expect($"the language for \"{tag}\"", L.Find(tag), id);
         string site = About.Site + "/releases/tag/"; expect("the newest version is read", Updates.Parse(site + "v1.10.2"), new Version(1, 10, 2));
-        expect("the news after 1.4.1, after a test version of this one and after this one", (News.Since("1.4.1").Length > 0, News.Since(Updates.Current.ToString(3) + "-dev.a").Length == News.Since("1.4.1").Length, News.Since(Updates.Current.ToString(3)).Length), (true, true, 0));
+        expect("the news after 1.4.1, after a test version of this one and after this one", (News.Since("1.4.1").Length > 0, News.Since(Updates.Current.ToString(3) + "-dev.a").Length == News.Since("1.5.0").Length, News.Since(Updates.Current.ToString(3)).Length), (true, true, 0));
         foreach (var (text, link) in new[] { ("https://example.com/a?b=1", "https://example.com/a?b=1"), ("http://example.com", "http://example.com/"), ("file:///C:/Windows/notepad.exe", null), ("javascript:alert(1)", null), ("ms-settings:", null), (@"C:\Windows\notepad.exe", null), ("example.com", null), ("https://example.com and more", null), ("", null) }) expect($"a link in a QR code: {text}", Qr.Link(text), link);
         foreach (var bad in new[] { null, site + "v1.4.0-beta", site + "v1.4.0/../../x", "https://example.com/releases/tag/v9.9.9", site + "v1.4.0\n" }) expect("other addresses are not a version", Updates.Parse(bad), null);
         var exe = typeof(SelfTest).Assembly.Location; string sum; using (var s = File.OpenRead(exe)) using (var sha = System.Security.Cryptography.SHA256.Create()) sum = string.Concat(sha.ComputeHash(s).Select(b => b.ToString("x2")));
@@ -443,7 +494,7 @@ static class SelfTest
                     using var p = Driver.Snap(f); p.Save(Path.Combine(pictures, $"{id}-{file}.png"), ImageFormat.Png); f.Close();
                 }
             }
-            Window(new SettingsWindow(null), "settings"); Window(new ColorWindow(0xD9699F), "color"); Window(new AboutWindow(), "about"); Window(new NewsWindow(News.Since("")), "news"); Window(new TextWindow("NitSnap 123", true), "text"); Window(new TextWindow(About.Site, true, true), "code");
+            Window(new SettingsWindow(null), "settings"); Window(new KeysWindow(null), "keys"); Window(new ColorWindow(0xD9699F), "color"); Window(new AboutWindow(), "about"); Window(new NewsWindow(News.Since("")), "news"); Window(new TextWindow("NitSnap 123", true), "text"); Window(new TextWindow(About.Site, true, true), "code");
             Window(new HistoryWindow((_, _) => { }, () => Array.Empty<string>()), "history"); Window(new Toast(Shot(), Screen.PrimaryScreen, true, "x", true), "toast"); Window(new Overlay(new Rectangle(-9000, -9000, 1400, 900), Shot()), "editor");
             using (var o = new Overlay(new Rectangle(-9000, -9000, 1400, 900), Shot())) { var d = new Driver(o); using (var p = d.Snap()) using (var top = p.Clone(new Rectangle(0, 0, 1400, 110), p.PixelFormat)) top.Save(Path.Combine(pictures, $"{id}-hint.png"), ImageFormat.Png); o.Close(); }
         }

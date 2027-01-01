@@ -32,7 +32,7 @@ static class Docs
             d.Tool(Tool.Text); d.Click(new Point(1020, 245)); d.Type(L.T("Record week!", "Рекорд недели!")); d.Click(new Point(1200, 640));
             d.Tool(Tool.Rect); d.Drag(830, 356, 888, 626);
             d.Tool(Tool.Step); Color(d, 4); d.Click(new Point(384, 372)); d.Click(new Point(384, 420)); d.Click(new Point(384, 468));
-            d.Tool(Tool.Arrow); Color(d, 0);
+            d.Key(Keys.D9); d.Drag(982, 564, 1224, 596); d.Tool(Tool.Arrow); Color(d, 0);
         });
         Shot("window", full, d => d.Move(new Point(700, 440)), new() { new(250, 80, 1100, 690) });
         Shot("spotlight", new Rectangle(310, 100, 980, 740), d =>
@@ -65,6 +65,9 @@ static class Docs
 
         using (var t = new TextWindow(L.T("NitSnap reads text from pictures.\r\nOrder 4512, total 249.90\r\nWorks offline.", "NitSnap читает текст с картинок.\r\nЗаказ 4512, сумма 249,90\r\nРаботает без интернета."), true) { ClientSize = new Size(560, 260) })
             Save(Framed(t, 620, 360), "text");
+        Keymap.Set("pencil", "P", out _); Keymap.Set("save", "F2", out _); Keymap.Set("history", "", out _);
+        using (var k = new KeysWindow(null)) { k.Shown += (_, _) => k.Boxes["marker"].Box.Hear(); Save(Framed(k, 860, 670), "keys"); }
+        Program.Settings = new Settings();
         using (var f = new Overlay(Off, Scene()))
         {
             var d = new Driver(f); var files = new List<string>();

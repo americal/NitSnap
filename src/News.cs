@@ -8,6 +8,15 @@ static class News
 {
     static readonly (string Version, Func<string>[] Lines)[] all =
     {
+        ("1.5.1", new Func<string>[]
+        {
+            () => L.T("Choose your own keys for everything", "Свои сочетания клавиш для любого действия")
+#if NET
+                + " (" + L.T("Keyboard shortcuts", "Сочетания клавиш") + ")",
+#else
+                + " (" + L.T("Settings", "Настройки") + ")",
+#endif
+        }),
         ("1.5.0", new Func<string>[]
         {
             () => L.T("One click takes a whole window", "Снимок окна одним щелчком"),

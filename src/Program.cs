@@ -13,6 +13,8 @@ class Settings
     /// Keys for the whole monitor and for all monitors, "" for none.
     public string ScreenHotkey { get; set; } = "Ctrl+PrintScreen";
     public string AllHotkey { get; set; } = "Ctrl+Shift+PrintScreen";
+    /// Keys of the screenshot window that the person has changed, see Keymap.
+    public Dictionary<string, string> Keys { get; set; } = new();
     public string Language { get; set; } = "auto";
     /// "auto" is the theme of Windows, "dark", "light".
     public string Theme { get; set; } = "auto";
@@ -155,26 +157,7 @@ class Tray : NativeWindow, IDisposable
     const int WM_HOTKEY = 0x312, WM_APP_CAPTURE = 0x8001, WM_APP_QUIT = 0x8002;
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, int m, IntPtr w, IntPtr l);
 
-    static readonly (string Id, string Title, Keys Key)[] Keys_ =
-    {
-        ("PrintScreen", "Print Screen", Keys.PrintScreen),
-        ("Pause", "Pause", Keys.Pause),
-        ("ScrollLock", "Scroll Lock", Keys.Scroll),
-    };
 
-    public static (string Id, string Title)[] Choices => Keys_.Select(k => (k.Id, k.Title)).ToArray();
-
-    static readonly (string Id, string Title, uint Mod, Keys Key)[] More =
-    {
-        ("Ctrl+PrintScreen", "Ctrl + Print Screen", 2, Keys.PrintScreen),
-        ("Ctrl+Shift+PrintScreen", "Ctrl + Shift + Print Screen", 6, Keys.PrintScreen),
-        ("Shift+PrintScreen", "Shift + Print Screen", 4, Keys.PrintScreen),
-        ("Ctrl+Alt+PrintScreen", "Ctrl + Alt + Print Screen", 3, Keys.PrintScreen),
-        ("Shift+Pause", "Shift + Pause", 4, Keys.Pause),
-        ("Shift+ScrollLock", "Shift + Scroll Lock", 4, Keys.Scroll),
-    };
-    /// Keys for the whole monitor and for all monitors.
-    public static (string Id, string Title)[] MoreChoices => new[] { ("", L.T("No key", "Без клавиши")) }.Concat(More.Select(k => (k.Id, k.Title))).ToArray();
 
     readonly NotifyIcon icon = new();
     readonly System.Windows.Forms.Timer retry = new() { Interval = 3000 };
@@ -298,28 +281,31 @@ class Tray : NativeWindow, IDisposable
     /// The key for a kind of screenshot; the title is null if there is none.
     static (string Title, uint Mod, Keys Key) KeyFor(int id)
     {
-        if (id == 1) { var k = Keys_.FirstOrDefault(x => x.Id == Program.Settings.Hotkey); if (k.Id == null) k = Keys_[0]; return (k.Title, 0, k.Key); }
-        var m = More.FirstOrDefault(x => x.Id == (id == 2 ? Program.Settings.ScreenHotkey : Program.Settings.AllHotkey)); return (m.Title, m.Mod, m.Key);
+        var key = Keymap.Of(Keymap.All[id - 1].Id); if (key == "") return default;
+        var (mod, k) = WinKeys.Parse(key); return (Keymap.Title(key), mod, k);
     }
+    bool paused;
+    /// While the settings wait for a new key, the old ones must not take a screenshot.
+    public void Pause(bool on) { if (paused == on) return; paused = on; if (on) Drop(); else Take(); }
+    void Drop() { for (int id = 1; id <= 3; id++) if (registered[id]) { UnregisterHotKey(Handle, id); registered[id] = false; } }
     /// Takes the keys that are free. The others are tried again until another program releases them.
     void Take()
     {
-        bool missing = false;
+        bool missing = false; if (paused) return;
         for (int id = 1; id <= 3; id++)
         {
             var k = KeyFor(id); if (k.Title == null) { shots[id].ShortcutKeyDisplayString = ""; continue; }
             if (!registered[id]) registered[id] = RegisterHotKey(Handle, id, k.Mod | 0x4000 /* NOREPEAT */, (uint)k.Key);
             missing |= !registered[id]; shots[id].ShortcutKeyDisplayString = registered[id] ? k.Title : L.T("{0} is taken", "{0} занята", k.Title);
         }
-        icon.Text = registered[1] ? "NitSnap" : Cut("NitSnap: " + L.T("{0} is taken", "клавиша {0} занята", KeyFor(1).Title));
+        icon.Text = registered[1] || KeyFor(1).Title == null ? "NitSnap" : Cut("NitSnap: " + L.T("{0} is taken", "клавиша {0} занята", KeyFor(1).Title));
         if (retry.Enabled != missing) retry.Enabled = missing;
     }
     static string Cut(string s) => s.Length > 63 ? s.Substring(0, 62) + "…" : s; // Windows allows no more here
     /// After a change of the keys; says so if key number "about" is taken by another program.
     public void Register(int about)
     {
-        for (int id = 1; id <= 3; id++) if (registered[id]) { UnregisterHotKey(Handle, id); registered[id] = false; }
-        Take(); var k = KeyFor(about); if (registered[about] || k.Title == null) return;
+        Drop(); Take(); var k = KeyFor(about); if (registered[about] || k.Title == null) return;
         Program.Log($"hotkey {k.Title} busy");
         icon.ShowBalloonTip(5000, L.T("The key is taken", "Клавиша занята"), L.T("Another program uses {0}. Pick another key in the settings or close that program.", "{0} сейчас использует другая программа. Выберите другую клавишу в настройках или закройте ту программу.", k.Title), ToolTipIcon.Warning);
     }
@@ -419,7 +405,6 @@ class Tray : NativeWindow, IDisposable
     {
         wait.Unregister(null); waitQuit.Unregister(null);
         icon.Visible = false; icon.Dispose(); plain.Dispose(); dotted?.Dispose(); retry.Dispose(); daily.Dispose();
-        for (int id = 1; id <= 3; id++) if (registered[id]) UnregisterHotKey(Handle, id);
-        DestroyHandle();
+        Drop(); DestroyHandle();
     }
 }
