@@ -44,7 +44,8 @@ On Windows, NitSnap reads the real HDR picture, asks the system how bright "ordi
 | ✏️ **Draw** | Pencil, line, arrow, rectangle, ellipse, triangle, diamond, star, marker and text, 8 colors, one thickness for all tools. NitSnap remembers what you chose last |
 | ✋ **Change what you drew** | Click an arrow, a frame, text, a number or a blurred area, then move it, resize it or give it another color |
 | 🔢 **Step numbers** | Click to place 1, 2, 3… Great for instructions |
-| 🌫️ **Blur** | Hide an email, a card number or a face |
+| 😀 **Emoji** | 30 of them in color, as big or small as you like |
+| 🌫️ **Blur** | Hide an email, a card number or a face. The larger the area, the stronger the blur, so big letters are hidden too |
 | 🧽 **Eraser** | Removes whole strokes and shapes, and each swipe can be undone |
 | 📌 **Pin to screen** | Keep a screenshot above all other windows, move it and resize it with the mouse. A double click brings back the original size |
 | 💾 **Saved by itself** | Every finished screenshot goes to `Pictures/NitSnap`, into a folder for each day. The folder and the format are up to you, and it can be turned off |
@@ -62,6 +63,10 @@ On Windows, NitSnap reads the real HDR picture, asks the system how bright "ordi
 ### Mark it with the shape you need
 
 ![An ellipse, a star, a triangle and other shapes on a chart, and the row of shapes next to the colors](docs/en/shapes.png)
+
+### Say it with an emoji
+
+![A fire, a rocket, a raised thumb and other emoji on a chart, and the emoji to choose from under the toolbar](docs/en/emoji.png)
 
 ### Blur what others should not see
 
@@ -129,11 +134,13 @@ After an update macOS may ask for the permission again.
 sudo apt install ./nitsnap_*_amd64.deb
 ```
 
-**Other distributions:** download the `.tar.gz`, unpack it and run `./install.sh`. It needs no root. `./install.sh --remove` removes NitSnap.
+**Other distributions:** download the `.tar.xz`, unpack it and run `./install.sh`. It needs no root. `./install.sh --remove` removes NitSnap.
 
 **Print Screen does nothing?** Many desktops keep this key for themselves, and with Wayland a program cannot take a key at all. Assign it once: *Settings → Keyboard → Custom Shortcuts*, command `nitsnap --capture`, key Print Screen. The commands `nitsnap --screen` and `nitsnap --all` copy the whole monitor and all monitors. With Wayland the desktop may also ask you to allow the first screenshot.
 
 **Copy text from an image** uses [Tesseract](https://github.com/tesseract-ocr/tesseract). The `.deb` suggests it, and each language is a package, for example `sudo apt install tesseract-ocr tesseract-ocr-rus tesseract-ocr-heb`. Choose up to three languages in the icon menu.
+
+**Emoji are black and white?** They need a color font: `sudo apt install fonts-noto-color-emoji`. The `.deb` suggests it too.
 
 **GNOME shows no icon?** GNOME needs the *AppIndicator* extension for tray icons. Without it, everything still works through the key and the applications menu.
 
@@ -153,6 +160,7 @@ On a Mac use <kbd>⌘</kbd> instead of <kbd>Ctrl</kbd>.
 | <kbd>Ctrl</kbd>+<kbd>T</kbd> | Copy text from the selected area |
 | <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> | Undo / redo |
 | <kbd>1</kbd> … <kbd>9</kbd>, <kbd>0</kbd> | Pointer, pencil, line, arrow, rectangle (press <kbd>5</kbd> again for the next shape), marker, text, step number, blur, eraser |
+| <kbd>E</kbd> | Emoji |
 | <kbd>I</kbd> | Color picker |
 | <kbd>H</kbd> | History (before you select an area) |
 | Mouse wheel | Line thickness |
@@ -197,7 +205,7 @@ cd NitSnap
 
 The program appears in `out`, the installer in `dist`.
 
-The macOS and Linux version needs only the .NET SDK 9 (and Xcode tools on a Mac): `bash desktop/package-mac.sh arm64` or `bash desktop/package-linux.sh x64`.
+The macOS and Linux version needs only the .NET SDK 10 (and Xcode tools on a Mac): `bash desktop/package-mac.sh arm64` or `bash desktop/package-linux.sh x64`.
 
 | Folder | What is inside |
 |---|---|
@@ -205,10 +213,10 @@ The macOS and Linux version needs only the .NET SDK 9 (and Xcode tools on a Mac)
 | `desktop` | The macOS and Linux program, its packages and tests |
 | `lang` | Translations of the interface, used by all versions |
 | `ocr` | Builds Tesseract for Windows from its source code and gets the built-in languages |
-| `setup` | The Windows installer |
+| `setup`, `uninstall` | The Windows installer and the program that removes NitSnap |
 | `docs` | Pictures for this page, drawn by the program itself with `NitSnap.exe --docs <folder> en` |
 
-`NitSnap.exe --selftest <folder>` briefly shows a color pattern on every monitor and checks that the screenshot has the same colors. `NitSnap.exe --bench <folder>` measures how fast the editor draws.
+These commands are only in the version with the tests: `.\build.ps1 -Tests` puts it into `test`. `NitSnap.exe --selftest <folder>` briefly shows a color pattern on every monitor and checks that the screenshot has the same colors. `NitSnap.exe --bench <folder>` measures how fast the editor draws.
 
 Found a bug or have an idea? [Open an issue](https://github.com/americal/NitSnap/issues).
 
