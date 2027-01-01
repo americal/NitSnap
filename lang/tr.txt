@@ -204,3 +204,17 @@
 204 R tuşu son ekran görüntüsünün alanını yineler
 205 Spot ışığı, S tuşu: önemli olanın çevresi kararır
 206 QR kodları doğrudan ekrandan okunur
+207 Her şey için kendi tuşlarınızı seçin
+208 Klavye kısayolları
+209 Ekran görüntüsü penceresindeki tuşlar
+210 Varsayılan: {0}
+211 Araçlar
+212 Alan
+213 İşlemler
+214 Tümünü sıfırla
+215 Değiştirmek için bir tuşa tıklayın. Beklerken: Delete tuşu kaldırır, Esc iptal eder.
+216 Tuşlara basın…
+217 {0} zaten “{1}” için kullanılıyor.
+218 {0} “{1}” için kullanılıyordu, onun yeni tuşu: {2}
+219 {0} her zaman aynı işi yapar ve değiştirilemez.
+220 {0} başka programlara gerekli. Şunlardan ikisini ekleyin: {1}. Ya da F1–F12 arasından birini seçin.

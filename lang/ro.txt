@@ -204,3 +204,17 @@
 204 Tasta R repetă zona ultimei capturi
 205 Reflector, tasta S: totul în jurul lucrului principal se întunecă
 206 Codurile QR se citesc direct de pe ecran
+207 Alegeți propriile taste pentru orice
+208 Comenzi rapide
+209 Taste în fereastra capturii
+210 Implicit: {0}
+211 Instrumente
+212 Zonă
+213 Acțiuni
+214 Resetați tot
+215 Faceți clic pe o tastă pentru a o schimba. Cât așteaptă: Delete pentru nicio tastă, Esc pentru anulare.
+216 Apăsați tastele…
+217 {0} aparține deja de „{1}”.
+218 {0} aparținea de „{1}”, care are acum: {2}
+219 {0} face mereu același lucru și nu poate fi schimbată.
+220 {0} este necesară în alte programe. Adăugați două dintre acestea: {1}. Sau folosiți una de la F1 la F12.

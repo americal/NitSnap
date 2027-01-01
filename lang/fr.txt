@@ -204,3 +204,17 @@
 204 La touche R reprend la zone de la dernière capture
 205 Projecteur, touche S : tout s'assombrit autour de l'essentiel
 206 Les codes QR se lisent directement à l'écran
+207 Choisissez vos propres touches pour tout
+208 Raccourcis clavier
+209 Touches dans la fenêtre de capture
+210 Par défaut : {0}
+211 Outils
+212 Zone
+213 Actions
+214 Tout réinitialiser
+215 Cliquez sur une touche pour la changer. Pendant l'attente : Suppr pour aucune touche, Échap pour annuler.
+216 Appuyez sur les touches…
+217 {0} appartient déjà à « {1} ».
+218 {0} appartenait à « {1} », qui a maintenant : {2}
+219 {0} fait toujours la même chose et ne peut pas être changée.
+220 {0} sert dans d'autres programmes. Ajoutez deux de ces touches : {1}. Ou prenez-en une de F1 à F12.

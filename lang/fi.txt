@@ -204,3 +204,17 @@
 204 Näppäin R toistaa viimeisimmän kaappauksen alueen
 205 Valokeila, näppäin S: kaikki tärkeimmän ympärillä tummenee
 206 QR-koodit luetaan suoraan näytöltä
+207 Valitse omat näppäimet kaikelle
+208 Pikanäppäimet
+209 Näppäimet kuvakaappausikkunassa
+210 Oletus: {0}
+211 Työkalut
+212 Alue
+213 Toiminnot
+214 Palauta kaikki
+215 Vaihda näppäin napsauttamalla sitä. Kun se odottaa: Delete poistaa näppäimen, Esc peruuttaa.
+216 Paina näppäimiä…
+217 {0} on jo käytössä: ”{1}”.
+218 {0} kuului toiminnolle ”{1}”, jolla on nyt: {2}
+219 {0} tekee aina saman, eikä sitä voi vaihtaa.
+220 {0} on muiden ohjelmien käytössä. Lisää kaksi näistä: {1}. Tai valitse jokin näppäimistä F1–F12.

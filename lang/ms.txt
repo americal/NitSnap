@@ -204,3 +204,17 @@
 204 Kekunci R mengulang kawasan tangkapan skrin terakhir
 205 Lampu sorot, kekunci S: semua di sekeliling perkara utama menjadi gelap
 206 Kod QR dibaca terus dari skrin
+207 Pilih kekunci anda sendiri untuk semuanya
+208 Pintasan papan kekunci
+209 Kekunci dalam tetingkap tangkapan
+210 Lalai: {0}
+211 Alatan
+212 Kawasan
+213 Tindakan
+214 Set semula semua
+215 Klik kekunci untuk menukarnya. Semasa menunggu: Delete untuk tiada kekunci, Esc untuk batal.
+216 Tekan kekunci…
+217 {0} sudah digunakan oleh “{1}”.
+218 {0} tadinya milik “{1}”, yang kini menggunakan: {2}
+219 {0} sentiasa melakukan perkara yang sama dan tidak boleh ditukar.
+220 {0} diperlukan oleh program lain. Tambah dua daripada ini: {1}. Atau guna satu daripada F1 hingga F12.

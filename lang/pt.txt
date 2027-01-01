@@ -204,3 +204,17 @@
 204 A tecla R repete a área da última captura
 205 Holofote, tecla S: tudo à volta do principal fica escuro
 206 Os códigos QR são lidos diretamente do ecrã
+207 Escolha as suas próprias teclas para tudo
+208 Atalhos de teclado
+209 Teclas na janela de captura
+210 Predefinição: {0}
+211 Ferramentas
+212 Área
+213 Ações
+214 Repor tudo
+215 Clique numa tecla para a mudar. Enquanto espera: Delete para nenhuma tecla, Esc para cancelar.
+216 Prima as teclas…
+217 {0} já pertence a “{1}”.
+218 {0} pertencia a “{1}”, que agora tem: {2}
+219 {0} faz sempre o mesmo e não pode ser mudada.
+220 {0} é necessária noutros programas. Junte duas destas: {1}. Ou use uma de F1 a F12.

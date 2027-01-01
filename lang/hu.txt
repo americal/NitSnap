@@ -204,3 +204,17 @@
 204 Az R billentyű megismétli az utolsó kép területét
 205 Reflektor, S billentyű: a lényeg körül minden elsötétül
 206 A QR-kódok közvetlenül a képernyőről olvashatók
+207 Saját billentyűk mindenhez
+208 Billentyűparancsok
+209 Billentyűk a képernyőkép ablakában
+210 Alapértelmezett: {0}
+211 Eszközök
+212 Terület
+213 Műveletek
+214 Összes visszaállítása
+215 Kattintson egy billentyűre a módosításához. Várakozás közben: Delete törli a billentyűt, Esc megszakítja.
+216 Nyomja meg a billentyűket…
+217 {0} már foglalt: „{1}”.
+218 {0} eddig ehhez tartozott: „{1}”, ennek új billentyűje: {2}
+219 {0} mindig ugyanazt teszi, nem módosítható.
+220 {0} más programoknak kell. Adjon hozzá kettőt ezekből: {1}. Vagy válasszon egyet F1 és F12 között.

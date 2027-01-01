@@ -204,3 +204,17 @@
 204 Taste R wiederholt den Bereich des letzten Screenshots
 205 Spotlight, Taste S: Alles um das Wichtige herum wird dunkel
 206 QR-Codes werden direkt vom Bildschirm gelesen
+207 Eigene Tasten für alles
+208 Tastenkürzel
+209 Tasten im Screenshot-Fenster
+210 Standard: {0}
+211 Werkzeuge
+212 Bereich
+213 Aktionen
+214 Alle zurücksetzen
+215 Zum Ändern auf eine Taste klicken. Solange sie wartet: Entf für keine Taste, Esc zum Abbrechen.
+216 Tasten drücken…
+217 {0} gehört schon zu „{1}“.
+218 {0} gehörte zu „{1}“, dort gilt jetzt: {2}
+219 {0} hat immer dieselbe Funktion und lässt sich nicht ändern.
+220 {0} wird in anderen Programmen gebraucht. Nehmen Sie zwei von diesen dazu: {1}. Oder eine Taste von F1 bis F12.

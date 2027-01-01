@@ -204,3 +204,17 @@
 204 La tecla R repite el área de la última captura
 205 Foco de luz, tecla S: todo alrededor de lo importante se oscurece
 206 Los códigos QR se leen directamente de la pantalla
+207 Elija sus propias teclas para todo
+208 Atajos de teclado
+209 Teclas en la ventana de captura
+210 Predeterminado: {0}
+211 Herramientas
+212 Área
+213 Acciones
+214 Restablecer todo
+215 Haga clic en una tecla para cambiarla. Mientras espera: Supr para dejarla vacía, Esc para cancelar.
+216 Pulse las teclas…
+217 {0} ya pertenece a «{1}».
+218 {0} pertenecía a «{1}», que ahora tiene: {2}
+219 {0} siempre hace lo mismo y no se puede cambiar.
+220 {0} se necesita en otros programas. Añada dos de estas: {1}. O use una de F1 a F12.

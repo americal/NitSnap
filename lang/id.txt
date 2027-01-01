@@ -204,3 +204,17 @@
 204 Tombol R mengulang area tangkapan layar terakhir
 205 Lampu sorot, tombol S: semua di sekitar hal utama menjadi gelap
 206 Kode QR dibaca langsung dari layar
+207 Pilih tombol Anda sendiri untuk semuanya
+208 Pintasan keyboard
+209 Tombol di jendela tangkapan layar
+210 Bawaan: {0}
+211 Alat
+212 Area
+213 Tindakan
+214 Atur ulang semua
+215 Klik tombol untuk mengubahnya. Saat menunggu: Delete untuk tanpa tombol, Esc untuk batal.
+216 Tekan tombolnya…
+217 {0} sudah dipakai oleh “{1}”.
+218 {0} tadinya milik “{1}”, yang sekarang memakai: {2}
+219 {0} selalu melakukan hal yang sama dan tidak dapat diubah.
+220 {0} diperlukan program lain. Tambahkan dua dari ini: {1}. Atau pakai salah satu dari F1 sampai F12.

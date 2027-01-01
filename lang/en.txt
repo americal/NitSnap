@@ -204,3 +204,17 @@
 204 Key R repeats the area of the last screenshot
 205 Spotlight, key S: everything around the main thing is dark
 206 QR codes are read right from the screen
+207 Choose your own keys for everything
+208 Keyboard shortcuts
+209 Keys in the screenshot window
+210 Default: {0}
+211 Tools
+212 Area
+213 Actions
+214 Reset all
+215 Click a key to change it. While it waits: Delete for no key, Esc to cancel.
+216 Press the keys…
+217 {0} already belongs to “{1}”.
+218 {0} belonged to “{1}”, which now has: {2}
+219 {0} always does the same and cannot be changed.
+220 {0} is needed in other programs. Add two of these: {1}. Or take one of F1 to F12.

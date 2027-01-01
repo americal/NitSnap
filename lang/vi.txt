@@ -204,3 +204,17 @@
 204 Phím R chọn lại vùng của ảnh chụp gần nhất
 205 Đèn rọi, phím S: mọi thứ quanh phần chính tối đi
 206 Mã QR được đọc ngay từ màn hình
+207 Tự chọn phím cho mọi thao tác
+208 Phím tắt
+209 Phím trong cửa sổ chụp
+210 Mặc định: {0}
+211 Công cụ
+212 Vùng
+213 Thao tác
+214 Đặt lại tất cả
+215 Nhấp vào một phím để đổi. Khi đang chờ: Delete để bỏ phím, Esc để hủy.
+216 Nhấn các phím…
+217 {0} đã thuộc về “{1}”.
+218 {0} trước thuộc về “{1}”, mục đó giờ có: {2}
+219 {0} luôn làm cùng một việc và không thể đổi.
+220 {0} cần cho các chương trình khác. Hãy thêm hai trong số này: {1}. Hoặc dùng một phím từ F1 đến F12.

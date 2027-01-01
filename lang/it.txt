@@ -204,3 +204,17 @@
 204 Il tasto R ripete l'area dell'ultimo screenshot
 205 Riflettore, tasto S: tutto intorno alla cosa principale si scurisce
 206 I codici QR si leggono direttamente dallo schermo
+207 Scegli i tuoi tasti per tutto
+208 Scorciatoie da tastiera
+209 Tasti nella finestra dello screenshot
+210 Predefinito: {0}
+211 Strumenti
+212 Area
+213 Azioni
+214 Ripristina tutto
+215 Fai clic su un tasto per cambiarlo. Mentre attende: Canc per nessun tasto, Esc per annullare.
+216 Premi i tasti…
+217 {0} appartiene già a “{1}”.
+218 {0} apparteneva a “{1}”, che ora ha: {2}
+219 {0} fa sempre la stessa cosa e non si può cambiare.
+220 {0} serve ad altri programmi. Aggiungi due di questi: {1}. Oppure usa un tasto da F1 a F12.

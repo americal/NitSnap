@@ -204,3 +204,17 @@
 204 Tangent R upprepar området från den senaste skärmbilden
 205 Strålkastare, tangent S: allt runt det viktigaste blir mörkt
 206 QR-koder läses direkt från skärmen
+207 Välj egna tangenter för allt
+208 Kortkommandon
+209 Tangenter i skärmbildsfönstret
+210 Standard: {0}
+211 Verktyg
+212 Område
+213 Åtgärder
+214 Återställ alla
+215 Klicka på en tangent för att ändra den. Medan den väntar: Delete för ingen tangent, Esc för att avbryta.
+216 Tryck på tangenterna…
+217 {0} hör redan till ”{1}”.
+218 {0} hörde till ”{1}”, som nu har: {2}
+219 {0} gör alltid samma sak och kan inte ändras.
+220 {0} behövs i andra program. Lägg till två av dessa: {1}. Eller ta en av F1 till F12.

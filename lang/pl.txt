@@ -204,3 +204,17 @@
 204 Klawisz R powtarza obszar ostatniego zrzutu
 205 Reflektor, klawisz S: wszystko wokół najważniejszego ciemnieje
 206 Kody QR są odczytywane prosto z ekranu
+207 Własne klawisze do wszystkiego
+208 Skróty klawiszowe
+209 Klawisze w oknie zrzutu
+210 Domyślnie: {0}
+211 Narzędzia
+212 Obszar
+213 Działania
+214 Przywróć wszystkie
+215 Kliknij klawisz, aby go zmienić. Gdy czeka: Delete usuwa klawisz, Esc anuluje.
+216 Naciśnij klawisze…
+217 {0} należy już do „{1}”.
+218 {0} należał do „{1}”, teraz jest tam: {2}
+219 {0} zawsze robi to samo i nie można go zmienić.
+220 {0} jest potrzebny w innych programach. Dodaj dwa z tych: {1}. Albo wybierz jeden od F1 do F12.

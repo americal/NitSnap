@@ -204,3 +204,17 @@
 204 Tast R gjentar området fra det siste skjermbildet
 205 Spotlys, tast S: alt rundt det viktigste blir mørkt
 206 QR-koder leses rett fra skjermen
+207 Velg dine egne taster for alt
+208 Hurtigtaster
+209 Taster i skjermbildevinduet
+210 Standard: {0}
+211 Verktøy
+212 Område
+213 Handlinger
+214 Tilbakestill alle
+215 Klikk på en tast for å endre den. Mens den venter: Delete for ingen tast, Esc for å avbryte.
+216 Trykk på tastene…
+217 {0} hører allerede til «{1}».
+218 {0} hørte til «{1}», som nå har: {2}
+219 {0} gjør alltid det samme og kan ikke endres.
+220 {0} trengs i andre programmer. Legg til to av disse: {1}. Eller bruk en av F1 til F12.

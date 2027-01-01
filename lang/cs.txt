@@ -204,3 +204,17 @@
 204 Klávesa R zopakuje oblast posledního snímku
 205 Reflektor, klávesa S: vše kolem hlavní věci ztmavne
 206 QR kódy se čtou přímo z obrazovky
+207 Vlastní klávesy pro všechno
+208 Klávesové zkratky
+209 Klávesy v okně snímku
+210 Výchozí: {0}
+211 Nástroje
+212 Oblast
+213 Akce
+214 Obnovit vše
+215 Kliknutím na klávesu ji změníte. Dokud čeká: Delete ji odebere, Esc zruší změnu.
+216 Stiskněte klávesy…
+217 {0} už patří k „{1}“.
+218 {0} patřila k „{1}“, teď je tam: {2}
+219 {0} dělá vždy totéž a nelze ji změnit.
+220 {0} potřebují jiné programy. Přidejte dvě z těchto: {1}. Nebo použijte jednu z F1 až F12.

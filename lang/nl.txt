@@ -204,3 +204,17 @@
 204 Toets R herhaalt het gebied van de laatste schermafbeelding
 205 Spotlight, toets S: alles rond het belangrijkste wordt donker
 206 QR-codes worden direct van het scherm gelezen
+207 Kies je eigen toetsen voor alles
+208 Sneltoetsen
+209 Toetsen in het screenshotvenster
+210 Standaard: {0}
+211 Gereedschap
+212 Gebied
+213 Acties
+214 Alles herstellen
+215 Klik op een toets om die te wijzigen. Tijdens het wachten: Delete voor geen toets, Esc om te annuleren.
+216 Druk op de toetsen…
+217 {0} hoort al bij “{1}”.
+218 {0} hoorde bij “{1}”, dat nu heeft: {2}
+219 {0} doet altijd hetzelfde en kan niet worden gewijzigd.
+220 {0} is nodig in andere programma's. Voeg er twee van deze aan toe: {1}. Of neem een toets van F1 tot F12.
