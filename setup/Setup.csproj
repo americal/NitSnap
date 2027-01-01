@@ -14,7 +14,7 @@
     <Product>NitSnap</Product>
     <AssemblyTitle>NitSnap Setup</AssemblyTitle>
     <Company>Michael Shapar</Company>
-    <Copyright>© 2026 Michael Shapar. GNU GPL version 3</Copyright>
+    <Copyright>© 2026-2027 Michael Shapar. GNU GPL version 3</Copyright>
     <DebugType>none</DebugType>
     <PathMap>$(MSBuildProjectDirectory)=/setup</PathMap>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
