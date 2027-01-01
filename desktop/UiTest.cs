@@ -124,7 +124,7 @@ static class UiTest
             using (var b = Capture.New(3840, 2160)) using (var g = new SKCanvas(b)) e.Paint(g); using (var r = e.Render()) Output.Png(r);
             e.Free(); Thread.Sleep(400); last = Now(); if (i == 0) first = last;
         }
-        log.AppendLine($"     memory after the first 4K screenshot {first} MB, after ten {last} MB"); expect("the memory of the pictures comes back", last - first < 200, true);
+        log.AppendLine($"     memory after the first 4K screenshot {first} MB, after ten {last} MB, of this {GC.GetTotalMemory(false) >> 20} MB in use by .NET, {GC.GetGCMemoryInfo().TotalCommittedBytes >> 20} MB kept by it"); expect("the memory of the pictures comes back", last - first < 200, true);
     }
 
     /// The bar and its options on monitors of all sizes: nothing may stick out or lie on something else.

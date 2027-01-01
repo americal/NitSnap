@@ -29,10 +29,18 @@ static class Program
 {
     public static string[] Args;
 
+    [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "mallopt")] static extern int MallOpt(int what, int value);
+    /// Linux keeps the memory of freed pictures for later, hundreds of megabytes of it. With a fixed limit every large block goes back at once.
+    static void ReturnMemory()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        try { MallOpt(-3, 1 << 20); MallOpt(-8, 2); } catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { } // M_MMAP_THRESHOLD, M_ARENA_MAX
+    }
+
     [STAThread]
     static int Main(string[] args)
     {
-        Args = args;
+        Args = args; ReturnMemory();
         App.Settings = Settings.Load(); L.Use(App.Settings.Language);
         if (!args.Any(a => a is "--uitest" or "--shot"))
         {
