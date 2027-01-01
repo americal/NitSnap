@@ -16,6 +16,9 @@ class Settings
     public string Language { get; set; } = "auto";
     /// "auto" is the theme of Windows, "dark", "light".
     public string Theme { get; set; } = "auto";
+    /// The color of buttons and frames, an id from Accents, and the last color of the person's own as #RRGGBB.
+    public string Accent { get; set; } = "blue";
+    public string OwnAccent { get; set; } = "";
     /// Every finished screenshot is saved here, in a folder for each day.
     public bool AutoSave { get; set; } = true;
     public string Folder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "NitSnap");
@@ -33,7 +36,14 @@ class Settings
     public string Figure { get; set; } = "Rect";
     /// The emoji chosen last.
     public string Emoji { get; set; } = "👍";
+    /// The form of the spotlight, Round or Ellipse.
+    public string Spotlight { get; set; } = "Round";
+    /// The place of the last screenshot on its monitor: x, y, width, height.
+    public int[] LastArea { get; set; }
     public bool AutoUpdate { get; set; } = true;
+    /// Without automatic updates: tells once about every new version, and which one it told about last.
+    public bool UpdateNotice { get; set; } = true;
+    public string ToldVersion { get; set; } = "";
     public DateTime UpdateChecked { get; set; }
     /// The version whose news the person has seen.
     public string SeenVersion { get; set; } = "";
@@ -174,7 +184,8 @@ class Tray : NativeWindow, IDisposable
 
     ContextMenuStrip MakeMenu()
     {
-        var menu = Theme.Menu();
+        var menu = Theme.Menu(); bool was = newer?.Visible == true;
+        newer = new ToolStripMenuItem(was ? L.T("NitSnap {0} is available", "Вышла версия NitSnap {0}", Updates.Newest.ToString(3)) : "", null, (_, _) => UpdateFromNote()) { Visible = was }; menu.Items.Add(newer);
         // Wait for the menu to close so that it is not in the picture.
         void Shot(int id, string title, Action act) { shots[id] = new ToolStripMenuItem(title, null, async (_, _) => { await Task.Delay(250); act(); }); menu.Items.Add(shots[id]); }
         Shot(1, L.T("Capture an area", "Снимок области"), Shoot);
@@ -191,6 +202,9 @@ class Tray : NativeWindow, IDisposable
         });
         menu.Items.Add(L.T("About NitSnap", "О программе"), null, (_, _) => { if (about is { IsDisposed: false }) about.Activate(); else { about = new AboutWindow(); about.Show(); } });
         menu.Items.Add(new ToolStripSeparator());
+#if DEV
+        menu.Items.Add("dev: note about a new version", null, async (_, _) => { icon.Icon = dotted ??= Dotted(); Tell("9.9.9"); await Task.Delay(20000); Remind(); }); // only in test versions, to see how it looks
+#endif
         menu.Items.Add(L.T("Exit", "Выход"), null, (_, _) => Application.Exit());
         return menu;
     }
@@ -198,8 +212,8 @@ class Tray : NativeWindow, IDisposable
     public Tray(EventWaitHandle signal, EventWaitHandle quit)
     {
         CreateHandle(new CreateParams()); Theme.Update();
-        icon.Icon = new Icon(typeof(Tray).Assembly.GetManifestResourceStream("nitsnap.ico"), SystemInformation.SmallIconSize);
-        icon.ContextMenuStrip = MakeMenu();
+        plain = new Icon(typeof(Tray).Assembly.GetManifestResourceStream("nitsnap.ico"), SystemInformation.SmallIconSize); icon.Icon = plain;
+        icon.ContextMenuStrip = MakeMenu(); Updates.Recall(Program.Settings.ToldVersion); Remind();
         icon.MouseClick += async (_, e) => { if (e.Button == MouseButtons.Left) { await Task.Delay(150); Shoot(); } };
         icon.BalloonTipClicked += (_, _) => { var act = onBalloon; onBalloon = null; act?.Invoke(); }; icon.BalloonTipClosed += (_, _) => onBalloon = null;
         icon.Visible = true;
@@ -220,8 +234,36 @@ class Tray : NativeWindow, IDisposable
     async void Update()
     {
         daily.Interval = 20 * 60000; if (!waiting) Updates.Clean();
-        var s = Program.Settings; if (!s.AutoUpdate || !Free(false) || !waiting && Math.Abs((DateTime.UtcNow - s.UpdateChecked).TotalHours) < 20) return;
+        var s = Program.Settings; bool due = Math.Abs((DateTime.UtcNow - s.UpdateChecked).TotalHours) >= 20;
+        if (!s.AutoUpdate)
+        {
+            if (s.UpdateNotice && due) { s.UpdateChecked = DateTime.UtcNow; s.Save(); await Updates.Look(); }
+            Remind(); return;
+        }
+        if (!Free(false) || !waiting && !due) return;
         waiting = !await Updates.Run(() => Free(false) && s.AutoUpdate);
+    }
+    readonly Icon plain; Icon dotted; ToolStripMenuItem newer;
+    /// For those who update by hand: one note about every new version, and a dot on the icon until it is installed.
+    public void Remind()
+    {
+        var s = Program.Settings; bool on = Updates.Newer && !s.AutoUpdate && s.UpdateNotice; Mark(on); if (!on) return;
+        string v = Updates.Newest.ToString(3); if (s.ToldVersion == v || busy || Updates.FullScreen) return; // it can wait
+        s.ToldVersion = v; s.Save(); Tell(v);
+    }
+    void Mark(bool on)
+    {
+        newer.Visible = on; if (on) newer.Text = L.T("NitSnap {0} is available", "Вышла версия NitSnap {0}", Updates.Newest.ToString(3));
+        if (on) dotted ??= Dotted(); icon.Icon = on ? dotted : plain;
+    }
+    void Tell(string v) { onBalloon = UpdateFromNote; icon.ShowBalloonTip(10000, L.T("NitSnap {0} is available", "Вышла версия NitSnap {0}", v), L.T("Click here to update.", "Нажмите сюда, чтобы обновить."), ToolTipIcon.Info); }
+    void UpdateFromNote() { ShowSettings(false); if (Updates.Newer) UpdateNow(); } // the settings show how far it is
+    [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr h);
+    Icon Dotted()
+    {
+        using var b = plain.ToBitmap();
+        using (var g = Graphics.FromImage(b)) { float d = b.Width * .5f; g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias; g.FillEllipse(Brushes.White, b.Width - d, b.Height - d, d, d); using var c = new SolidBrush(Color.FromArgb(255, 82, 60)); d -= b.Width / 8f; g.FillEllipse(c, b.Width - d - b.Width / 16f, b.Height - d - b.Height / 16f, d, d); }
+        IntPtr h = b.GetHicon(); try { using var i = Icon.FromHandle(h); return (Icon)i.Clone(); } finally { DestroyIcon(h); }
     }
     /// The button in the settings.
     public async void UpdateNow() => waiting = !await Updates.Run(() => Free(true));
@@ -300,17 +342,18 @@ class Tray : NativeWindow, IDisposable
     }
     Action onBalloon;
 
+    Overlay open; // the screenshot that is being made
     void Shoot()
     {
-        if (busy) return;
+        if (busy) { if (open is { HasArea: false }) open.Repeat(); return; } // the key a second time: the last area again
         busy = true;
         try
         {
             var screen = Screen.FromPoint(Cursor.Position);
             using var pointer = ReadPointer(); var shot = Capture.Take(screen); AddPointer(pointer, shot, screen.Bounds.Location);
             CheckHdr();
-            using var f = new Overlay(screen.Bounds, shot);
-            f.ShowDialog();
+            using var f = open = new Overlay(screen.Bounds, shot, Desk.Windows(screen.Bounds));
+            f.ShowDialog(); open = null;
             if (f.CopyImage != null) using (f.CopyImage) Saved(Output.Finish(f.CopyImage, true).File);
             if (f.PinImage != null) { Pin(f.PinImage, f.PinAt); Saved(Output.Finish(f.PinImage, false).File); }
             if (f.OpenHistory) ShowHistory();
@@ -318,12 +361,12 @@ class Tray : NativeWindow, IDisposable
             {
                 bool copied = true;
                 try { Clipboard.SetDataObject(f.OcrText, true, 10, 100); } catch (ExternalException) { copied = false; }
-                new TextWindow(f.OcrText, copied).Show();
+                new TextWindow(f.OcrText, copied, f.IsCode).Show();
             }
             if (f.Slow) OfferLight();
         }
         catch (Exception ex) { Failed(ex); }
-        finally { busy = false; }
+        finally { busy = false; open = null; }
     }
     /// A screenshot without the cursor is better than none, so problems with it only go to the log.
     static Pointer ReadPointer() { if (Program.Settings.ShowCursor) try { return Pointer.Read(); } catch (Exception ex) { Program.Log("cursor: " + ex.Message); } return null; }
@@ -375,7 +418,7 @@ class Tray : NativeWindow, IDisposable
     public void Dispose()
     {
         wait.Unregister(null); waitQuit.Unregister(null);
-        icon.Visible = false; icon.Dispose(); retry.Dispose(); daily.Dispose();
+        icon.Visible = false; icon.Dispose(); plain.Dispose(); dotted?.Dispose(); retry.Dispose(); daily.Dispose();
         for (int id = 1; id <= 3; id++) if (registered[id]) UnregisterHotKey(Handle, id);
         DestroyHandle();
     }

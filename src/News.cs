@@ -8,6 +8,14 @@ static class News
 {
     static readonly (string Version, Func<string>[] Lines)[] all =
     {
+        ("1.5.0", new Func<string>[]
+        {
+            () => L.T("One click takes a whole window", "Снимок окна одним щелчком"),
+            () => L.T("Key R repeats the area of the last screenshot", "Клавиша R повторяет область прошлого снимка"),
+            () => L.T("Spotlight, key S: everything around the main thing is dark", "Прожектор, клавиша S: всё вокруг главного затемняется"),
+            () => L.T("QR codes are read right from the screen", "QR-коды читаются прямо с экрана"),
+            () => L.T("The color of NitSnap is up to you: seven ready ones or your own", "Цвет NitSnap на ваш выбор: семь готовых или свой"),
+        }),
         ("1.4.1", new Func<string>[]
         {
             () => L.T("Emoji for your screenshots, key E", "Эмодзи для снимков, клавиша E"),
@@ -34,7 +42,7 @@ static class News
     /// Everything newer than the version that was here before; an empty text means it is not known.
     public static string[] Since(string version)
     {
-        var old = Version.TryParse(version, out var v) ? v : new Version(1, 3, 0);
-        return all.Where(x => new Version(x.Version) > old).SelectMany(x => x.Lines).Select(f => f()).ToArray();
+        bool test = version?.Contains("-") == true; var old = Version.TryParse(test ? version.Split('-')[0] : version, out var v) ? v : new Version(1, 3, 0); // after a test version everything of that number is new
+        return all.Where(x => new Version(x.Version) is var n && (n > old || test && n == old)).SelectMany(x => x.Lines).Select(f => f()).ToArray();
     }
 }

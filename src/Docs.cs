@@ -15,9 +15,9 @@ static class Docs
         SelfTest.Active = true; Program.Settings = new Settings(); L.Use(lang);
         Directory.CreateDirectory(dir);
         void Save(Bitmap b, string n) { using (b) b.Save(Path.Combine(dir, n + ".png"), ImageFormat.Png); }
-        void Shot(string name, Rectangle crop, Action<Driver> act)
+        void Shot(string name, Rectangle crop, Action<Driver> act, List<Rectangle> windows = null)
         {
-            using var f = new Overlay(Off, Scene());
+            using var f = new Overlay(Off, Scene(), windows);
             var d = new Driver(f); act(d);
             using var all = d.Snap(); Save(all.Clone(crop, PixelFormat.Format24bppRgb), name);
             f.Close();
@@ -33,6 +33,11 @@ static class Docs
             d.Tool(Tool.Rect); d.Drag(830, 356, 888, 626);
             d.Tool(Tool.Step); Color(d, 4); d.Click(new Point(384, 372)); d.Click(new Point(384, 420)); d.Click(new Point(384, 468));
             d.Tool(Tool.Arrow); Color(d, 0);
+        });
+        Shot("window", full, d => d.Move(new Point(700, 440)), new() { new(250, 80, 1100, 690) });
+        Shot("spotlight", new Rectangle(310, 100, 980, 740), d =>
+        {
+            d.Drag(330, 150, 1270, 700); d.Key(Keys.S); d.Drag(832, 346, 888, 630); d.Tool(Tool.Arrow); Color(d, 1); Wide(d, 2); d.Drag(1040, 250, 908, 350); d.Key(Keys.S);
         });
         Shot("blur", new Rectangle(930, 330, 560, 420), d =>
         {

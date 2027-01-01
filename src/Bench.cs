@@ -85,7 +85,7 @@ static class Bench
             BitBlt(screen, 0, 0, z.Width, z.Height, buffer, 0, 0, 0xCC0020); // the second copy of double buffering
         }
         Frame(); log.AppendLine($"{z.Width}x{z.Height}: window ready in {made:0.0} ms");
-        var d = new Driver(f);
+        var d = new Driver(f); f.AimAt(new Rectangle(0, 0, z.Width / 2, z.Height), new Rectangle(z.Width / 2, 0, z.Width / 2, z.Height));
         void Test(string what, int x1, int y1, int x2, int y2, int n = 240, int wave = 0, bool press = true)
         {
             Point At(int i) => new(x1 + (x2 - x1) * i / n, y1 + (y2 - y1) * i / n + (int)(wave * Math.Sin(i * .2)));
@@ -99,6 +99,7 @@ static class Bench
             t.Sort(); log.AppendLine($"  {what,-26} median {t[t.Count / 2],6:0.00} ms   slowest 5 % from {t[t.Count * 95 / 100],6:0.00} ms   {(t[t.Count * 95 / 100] <= 1000 / 240.0 ? "240 Hz" : t[t.Count * 95 / 100] <= 1000 / 144.0 ? "144 Hz" : t[t.Count * 95 / 100] <= 1000 / 60.0 ? "60 Hz" : "SLOW")}");
         }
         int W = z.Width, H = z.Height;
+        Test("from window to window", W / 2 - 60, H / 2, W / 2 + 60, H / 2, press: false);
         Test("select", W / 10, H / 10, W * 8 / 10, H * 7 / 10);
         Test("move the frame", W / 2, H / 2, W / 2 + 150, H / 2 + 60);
         Test("resize the frame", W * 8 / 10 + 150, H * 7 / 10 + 60, W * 7 / 10, H * 7 / 10);
@@ -107,9 +108,11 @@ static class Bench
         d.Tool(Tool.Marker); Frame(); Test("marker", W * 3 / 10, H * 4 / 10, W * 6 / 10, H * 4 / 10, 600, 30);
         d.Tool(Tool.Arrow); Frame(); Test("arrow", W * 3 / 10, H * 5 / 10, W * 6 / 10, H * 3 / 10);
         d.Tool(Tool.Blur); Frame(); Test("blur", W * 3 / 10, H * 25 / 100, W * 65 / 100, H * 6 / 10);
+        d.Tool(Tool.Spotlight); Frame(); Test("spotlight", W * 3 / 10, H * 25 / 100, W * 65 / 100, H * 6 / 10); d.Key(Keys.D1); Test("move the spotlight", W * 5 / 10, H * 4 / 10, W * 55 / 100, H * 45 / 100); d.Key(Keys.Control | Keys.Z); d.Key(Keys.Control | Keys.Z); Frame();
         d.Tool(Tool.Eraser); Frame(); Test("eraser over the picture", W * 7 / 20, H * 5 / 10, W * 6 / 10, H * 62 / 100, press: false);
         d.Key(Keys.I); Frame(); Test("color picker", W * 3 / 10, H * 3 / 10, W * 6 / 10, H * 6 / 10, press: false);
         var a = f.Center("tool", Tool.None); var c = f.Center("copy"); Test("over the buttons", a.X, a.Y, c.X, c.Y, press: false);
+        var gray = new byte[W * H]; for (int i = 0; i < gray.Length; i++) gray[i] = (byte)(i * 7919 / 64 % 256); sw.Restart(); Qr.Read(gray, W, H); log.AppendLine($"  looking for QR codes: {sw.ElapsedMilliseconds} ms");
         d.Snap().Save(Path.Combine(dir, $"bench-{z.Width}.png")); f.Close();
     }
 }

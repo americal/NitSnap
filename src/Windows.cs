@@ -6,9 +6,32 @@ namespace NitSnap;
 /// The dark or light style shared by menus, windows and the editor.
 static class Theme
 {
-    public static bool Dark = true;
-    static Color Of(int dark, int light) => Color.FromArgb(255, Color.FromArgb(Dark ? dark : light));
-    public static readonly Color Accent = Color.FromArgb(76, 141, 255);
+    static bool dark = true;
+    public static bool Dark { get => dark; set { dark = value; Paint(); } }
+    public static Color Rgb(int c) => Color.FromArgb(255, Color.FromArgb(c));
+    public static int Number(Color c) => c.ToArgb() & 0xFFFFFF;
+    static Color Of(int dark, int light) => Rgb(Dark ? dark : light);
+    /// The color of buttons, frames and switches, what is written on it, and the same under the mouse.
+    public static Color Accent { get; private set; }
+    public static Color OnAccent { get; private set; }
+    public static Color HotAccent { get; private set; }
+    static Theme() => Paint();
+    static void Paint()
+    {
+        var s = Program.Settings; int c = Accents.Seen(Accents.Of(s?.Accent, s?.OwnAccent), Number(Back));
+        Accent = Rgb(c); OnAccent = Rgb(Accents.On(c)); HotAccent = Rgb(Accents.Mix(c, 0xFFFFFF, .16));
+    }
+    /// After a change of the color: everything that is open takes it at once.
+    public static void Recolor()
+    {
+        var was = Accent; Paint(); if (was == Accent) return;
+        void Go(Control c)
+        {
+            if (c.BackColor == was) { c.BackColor = Accent; c.ForeColor = OnAccent; } else if (c is Label && c.ForeColor == was) c.ForeColor = Accent;
+            foreach (Control k in c.Controls) Go(k); c.Invalidate();
+        }
+        foreach (var f in Application.OpenForms.Cast<Form>().ToArray()) Go(f);
+    }
     public static Color Back => Of(0x202124, 0xF9FAFC);
     public static Color Card => Of(0x2D2F33, 0xE8EAEE);
     public static Color Hot => Of(0x3E4147, 0xD6DAE2);
@@ -23,7 +46,7 @@ static class Theme
     /// Takes the theme from the settings. "auto" is the theme of Windows, and dark if Windows does not tell. Returns true after a change.
     public static bool Update()
     {
-        bool was = Dark; Dark = Program.Settings.Theme switch { "light" => false, "dark" => true, _ => WindowsIsDark() }; return was != Dark;
+        var was = (Dark, Accent); Dark = Program.Settings.Theme switch { "light" => false, "dark" => true, _ => WindowsIsDark() }; return was != (Dark, Accent);
     }
     static bool WindowsIsDark()
     {
@@ -71,7 +94,7 @@ static class Theme
         MessageBox.Show(owner, text, title, b, i, MessageBoxDefaultButton.Button1, L.RightToLeft ? MessageBoxOptions.RtlReading | MessageBoxOptions.RightAlign : 0);
     public static Button Btn(string text, bool main, Action act)
     {
-        var b = new Button { Text = text, AutoSize = true, FlatStyle = FlatStyle.Flat, BackColor = main ? Accent : Card, ForeColor = main ? Color.White : Ink, Padding = new Padding(10, 4, 10, 4), Margin = new Padding(0, 0, 8, 0) };
+        var b = new Button { Text = text, AutoSize = true, FlatStyle = FlatStyle.Flat, BackColor = main ? Accent : Card, ForeColor = main ? OnAccent : Ink, Padding = new Padding(10, 4, 10, 4), Margin = new Padding(0, 0, 8, 0) };
         b.FlatAppearance.BorderSize = 0; b.Click += (_, _) => act(); return b;
     }
 }
@@ -256,9 +279,11 @@ class Toast : Form
 /// Recognized text: already on the clipboard, but it can be edited and copied again.
 class TextWindow : Form
 {
-    public TextWindow(string text, bool copied)
+
+    /// "code": the text comes from a QR code.
+    public TextWindow(string text, bool copied, bool code = false)
     {
-        Text = L.T("Recognized text", "Распознанный текст"); Font = new Font(L.Font, 10); if (L.RightToLeft) RightToLeft = RightToLeft.Yes; BackColor = Theme.Back; ForeColor = Theme.Ink; KeyPreview = true; ShowIcon = false;
+        Text = code ? L.T("QR code", "QR-код") : L.T("Recognized text", "Распознанный текст"); Font = new Font(L.Font, 10); if (L.RightToLeft) RightToLeft = RightToLeft.Yes; BackColor = Theme.Back; ForeColor = Theme.Ink; KeyPreview = true; ShowIcon = false;
         ClientSize = new Size(620, 400); StartPosition = FormStartPosition.CenterScreen; Padding = new Padding(14); TopMost = true; MinimizeBox = false;
         var box = new TextBox { Multiline = true, Dock = DockStyle.Fill, ScrollBars = ScrollBars.Vertical, BackColor = Theme.Card, ForeColor = Theme.Ink, BorderStyle = BorderStyle.None, Text = text, Font = new Font(L.Font, 11), AcceptsReturn = true, RightToLeft = RightToLeft.No };
         var note = new Label { Text = copied ? L.T("The text is already copied. You can edit it here.", "Текст уже скопирован. Здесь его можно поправить.") : L.T("The clipboard is busy, press Copy.", "Буфер обмена занят, нажмите «Копировать»."), Dock = DockStyle.Top, Height = 30, ForeColor = Theme.Muted };
@@ -269,6 +294,7 @@ class TextWindow : Form
             try { Clipboard.SetDataObject(box.Text, true, 10, 100); note.Text = L.T("Copied", "Скопировано"); }
             catch (ExternalException) { note.Text = L.T("The clipboard is busy, please try again", "Буфер обмена занят, попробуйте ещё раз"); }
         }));
+        if (code && Qr.Link(text) is { } link) bar.Controls.Add(Theme.Btn(L.T("Open the link", "Открыть ссылку"), false, () => { About.Open(link); Close(); })); // never by itself: the person has seen the address
         bar.Controls.Add(Theme.Btn(L.T("Close", "Закрыть"), false, Close));
         Controls.Add(box); Controls.Add(note); Controls.Add(bar);
         KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) Close(); };

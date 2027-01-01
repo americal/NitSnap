@@ -36,15 +36,17 @@ class Overlay : Form
     readonly System.Windows.Forms.Timer statusOff = new() { Interval = 1800 };
     string status; bool busy;
     /// What to do after the window closes: pin the shot, show the text, open the history.
-    public Bitmap CopyImage, PinImage; public Point PinAt; public string OcrText; public bool OpenHistory;
+    public Bitmap CopyImage, PinImage; public Point PinAt; public string OcrText; public bool IsCode, OpenHistory;
     bool caretOn, erased; Color color; int thickness; Figure kind; string emoji;
-    readonly List<Btn> kinds = new(), emojis = new(); // the figures of the rectangle tool, the emoji
-    bool ShowKinds => (pick?.Tool ?? tool) == Tool.Rect; bool ShowEmoji => (pick?.Tool ?? tool) == Tool.Emoji;
-    List<Btn> Choice => ShowKinds ? kinds : ShowEmoji ? emojis : none; static readonly List<Btn> none = new();
+    readonly List<Btn> kinds = new(), emojis = new(), beams = new(); // the figures of the rectangle tool, the emoji, the forms of the spotlight
+    bool ShowKinds => (pick?.Tool ?? tool) == Tool.Rect; bool ShowEmoji => (pick?.Tool ?? tool) == Tool.Emoji; bool ShowBeams => (pick?.Tool ?? tool) == Tool.Spotlight;
+    List<Btn> Choice => ShowKinds ? kinds : ShowEmoji ? emojis : ShowBeams ? beams : none; static readonly List<Btn> none = new();
+    Figure beam; Figure Beam => pick is { Tool: Tool.Spotlight } ? pick.Kind : beam;
     int S(int v) => v * (ScaleTo > 0 ? ScaleTo : DeviceDpi) / 96;
 
-    public Overlay(Rectangle area, Bitmap shot)
+    public Overlay(Rectangle area, Bitmap shot, List<Rectangle> windows = null)
     {
+        this.windows = windows ?? new(); beam = Program.Settings.Spotlight == nameof(Figure.Ellipse) ? Figure.Ellipse : Figure.Round;
         this.area = area; (bright, dark) = Layer.Pair(shot); shot.Dispose(); this.shot = bright.Image; back = new Layer(bright.W, bright.H); blurred = new Blurs(bright);
         frame = 1000.0 / Refresh_(area) * (Program.Light ? .9 : .6); late.Tick += (_, _) => { late.Stop(); ShowChanges(); };
         color = Color.FromArgb(Program.Settings.ColorArgb); thickness = U.Clamp(Program.Settings.Thickness, 1, 20);
@@ -58,23 +60,70 @@ class Overlay : Form
         void A(string id, string key, string hint, string glyph) => items.Add(new Btn { Id = id, Key = key, Hint = hint, Glyph = glyph });
         void Sep() => items.Add(new Btn { Id = "|" });
         T(Tool.None, "1", L.T("Select, move, resize", "Выбрать, двигать, менять размер")); T(Tool.Pencil, "2", L.T("Pencil", "Карандаш"), "\uE70F"); T(Tool.Line, "3", L.T("Line", "Линия")); T(Tool.Arrow, "4", L.T("Arrow", "Стрелка"));
-        T(Tool.Rect, "5", Figures.Name(kind)); T(Tool.Marker, "6", L.T("Marker", "Маркер"), "\uE7E6"); T(Tool.Text, "7", L.T("Text", "Текст")); T(Tool.Step, "8", L.T("Step number", "Номер шага")); T(Tool.Emoji, "E", L.T("Emoji", "Эмодзи")); T(Tool.Blur, "9", L.T("Blur", "Размытие")); T(Tool.Eraser, "0", L.T("Eraser", "Ластик"), "\uE75C");
+        T(Tool.Rect, "5", Figures.Name(kind)); T(Tool.Marker, "6", L.T("Marker", "Маркер"), "\uE7E6"); T(Tool.Text, "7", L.T("Text", "Текст")); T(Tool.Step, "8", L.T("Step number", "Номер шага")); T(Tool.Emoji, "E", L.T("Emoji", "Эмодзи")); T(Tool.Blur, "9", L.T("Blur", "Размытие")); T(Tool.Spotlight, "S", L.T("Spotlight", "Прожектор")); T(Tool.Eraser, "0", L.T("Eraser", "Ластик"), "\uE75C");
         Sep();
         A("undo", "Ctrl+Z", L.T("Undo", "Отменить"), "\uE7A7"); A("redo", "Ctrl+Y", L.T("Redo", "Вернуть"), "\uE7A6");
         Sep();
-        T(Tool.Picker, "I", L.T("Color picker", "Пипетка: код цвета"), "\uEF3C"); A("ocr", "Ctrl+T", L.T("Copy text from image", "Распознать текст"), null); A("pin", "Ctrl+P", L.T("Pin to screen", "Закрепить на экране"), "\uE718");
+        T(Tool.Picker, "I", L.T("Color picker", "Пипетка: код цвета"), "\uEF3C"); A("ocr", "Ctrl+T", L.T("Copy text or QR code", "Прочитать текст или QR-код"), null); A("pin", "Ctrl+P", L.T("Pin to screen", "Закрепить на экране"), "\uE718");
         Sep();
         A("close", "Esc", L.T("Close", "Закрыть"), "\uE711"); A("save", "Ctrl+S", L.T("Save to file", "Сохранить в файл"), "\uE74E"); A("copy", "Ctrl+C", L.T("Copy and close", "Скопировать и закрыть"), "\uE8C8");
         foreach (var f in Figures.All) kinds.Add(new Btn { Id = "kind", Kind = f, Key = "5", Hint = Figures.Name(f) });
         foreach (var s in Emoji.All) emojis.Add(new Btn { Id = "emoji", Glyph = s });
+        foreach (var f in new[] { Figure.Round, Figure.Ellipse }) beams.Add(new Btn { Id = "beam", Kind = f, Key = "S", Hint = Figures.Name(f) });
 
         statusOff.Tick += (_, _) => { statusOff.Stop(); status = null; Touch(); };
         blink.Tick += (_, _) => { if (Typing) { caretOn = !caretOn; Touch(); } };
     }
 
     bool Typing => current?.Tool == Tool.Text;
-    bool HasSel => sel.Width > 2 && sel.Height > 2;
+    bool HasSel => sel.Width > 2 && sel.Height > 2; public bool HasArea => HasSel;
     bool ShowOpts => tool is not (Tool.None or Tool.Eraser or Tool.Blur or Tool.Picker) || pick != null && pick.Tool != Tool.Blur;
+
+    // ---------- a window, or the last area again ----------
+    readonly List<Rectangle> windows; // on this monitor, the top one first
+    Rectangle hot, glow;              // the window under the mouse, and the bright place on its way there
+    /// What is shown bright.
+    Rectangle Lit => sel.Width > 0 && sel.Height > 0 ? sel : glow;
+    /// The window under the mouse lights up. The light glides from one window to the next with the pace of the monitor.
+    void Aim()
+    {
+        if (mode != Mode.Idle) return; var to = sel.Width > 0 && sel.Height > 0 || tool != Tool.None ? Rectangle.Empty : windows.FirstOrDefault(r => r.Contains(mouse)); if (to == hot) return;
+        bool jump = hot.IsEmpty || to.IsEmpty || Program.Light || SelfTest.Active && !Gliding; hot = to; if (jump) { glow = to; gliding++; } else Glide();
+    }
+    internal bool Gliding; // for the test, which usually jumps
+    int gliding; [DllImport("dwmapi.dll")] static extern int DwmFlush();
+    async void Glide()
+    {
+        int my = ++gliding; var from = glow; var to = hot; var t = System.Diagnostics.Stopwatch.StartNew();
+        while (glow != to)
+        {
+            double k = Math.Min(1, t.Elapsed.TotalMilliseconds / 130); k = 1 - Math.Pow(1 - k, 3); int At(int a, int b) => (int)Math.Round(a + (b - a) * k);
+            glow = k >= 1 ? to : Rectangle.FromLTRB(At(from.Left, to.Left), At(from.Top, to.Top), At(from.Right, to.Right), At(from.Bottom, to.Bottom)); Touch(); Update();
+            await Task.Run(DwmFlush); if (my != gliding || IsDisposed || !Visible) return;
+        }
+    }
+    /// The same area as in the last screenshot.
+    public void Repeat()
+    {
+        if (mode != Mode.Idle || busy || shapes.Count > 0 || current != null || Last is not { IsEmpty: false } r) return;
+        SetTool(Tool.None); sel = r; barShift = Size.Empty; Aim(); DoLayout(); UpdateCursor(); Touch();
+    }
+    Rectangle Last { get { var a = Program.Settings.LastArea; if (a is not { Length: 4 }) return Rectangle.Empty; var r = Rectangle.Intersect(new Rectangle(a[0], a[1], a[2], a[3]), new Rectangle(Point.Empty, area.Size)); return r.Width > 2 && r.Height > 2 ? r : Rectangle.Empty; } }
+    /// The screenshot is finished, its place can be asked for again.
+    void Done() { Program.Settings.LastArea = new[] { sel.X, sel.Y, sel.Width, sel.Height }; Close(); }
+
+    // ---------- spotlight: everything around is dark ----------
+    /// A light that is being drawn counts as soon as it can be seen.
+    List<Shape> Lights { get { var l = shapes.FindAll(s => s.Tool == Tool.Spotlight); if (current is { Tool: Tool.Spotlight } && current.Box is { Width: > 2, Height: > 2 }) l.Add(current); return l; } }
+    bool MovingLight => current is { Tool: Tool.Spotlight } || lift >= 0 && pick.Tool == Tool.Spotlight;
+    /// The screenshot without drawings. The dark copy is there anyway, so the spotlight costs no memory and hardly any time.
+    void Ground(Layer to, Rectangle r, List<Shape> lights)
+    {
+        if (lights.Count == 0) { bright.CopyTo(to, r); return; }
+        dark.CopyTo(to, r); foreach (var s in lights) { var (box, x, y) = s.Bright; bright.CopyTo(to, r, box, x, y); }
+    }
+    static void DrawOne(Graphics g, Shape s, List<Shape> lights, bool faded = false, Rectangle? only = null) { s.Draw(g, faded, only); if (s.Tool == Tool.Blur && lights.Count > 0) s.Shade(g, lights, only); }
+    void SetBeam(Figure f) { beam = f; if (pick is { Tool: Tool.Spotlight } && pick.Kind != f) Edit().Kind = f; Touch(); }
     int EraserR => S(10);
 
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int h2, uint flags);
@@ -93,6 +142,7 @@ class Overlay : Form
         Cover();
         if (SelfTest.Active) return;
         Activate(); SetForegroundWindow(Handle); // otherwise Ctrl+C would go to another window
+        mouse = PointToClient(Cursor.Position); Aim(); Touch();
     }
     protected override void Dispose(bool disposing)
     {
@@ -129,8 +179,8 @@ class Overlay : Form
         int w = rows.Max(r => r.Sum(Wd)) + 2 * pad, h = rows.Count * b + 2 * pad;
         // The options: figures or emoji, colors, thickness. What does not fit next to the figures goes below them.
         var choice = Choice; int sw = S(28), kw = S(32), cols = Math.Min(ShowEmoji ? Emoji.Row : choice.Count, Math.Max(1, most / kw)), high = cols == 0 ? 0 : (choice.Count + cols - 1) / cols * kw;
-        int tail = (ShowEmoji ? 0 : sw * Palette.Length + sep) + S(170); bool under = cols > 0 && cols * kw + sep + tail > most;
-        int ow = (cols == 0 ? tail : under ? Math.Max(cols * kw, tail) : cols * kw + sep + tail) + 2 * pad, oh = under ? S(5) + high + S(42) : Math.Max(high + S(10), S(42));
+        int tail = ShowBeams ? 0 : (ShowEmoji ? 0 : sw * Palette.Length + sep) + S(170); bool under = cols > 0 && cols * kw + sep + tail > most;
+        int ow = (cols == 0 ? tail : under ? Math.Max(cols * kw, tail) : cols * kw + (tail > 0 ? sep + tail : 0)) + 2 * pad, oh = under ? S(5) + high + S(42) : Math.Max(high + S(10), S(42));
 
         // The bar goes below the frame, above it or inside; room for the colors is reserved so that the bar does not jump.
         int need = h + S(8) + S(42);
@@ -151,9 +201,10 @@ class Overlay : Form
             foreach (var i in row) { if (i.Id == "|") seps.Add((px + sep / 2, py)); else i.R = new Rectangle(px, py, Wd(i), b); px += Wd(i); }
             py += b;
         }
-        foreach (var i in kinds.Concat(emojis)) i.R = Rectangle.Empty;
+        foreach (var i in kinds.Concat(emojis).Concat(beams)) i.R = Rectangle.Empty;
         px = opts.X + (under ? (ow - cols * kw) / 2 : pad); py = opts.Y + (under ? S(5) : (oh - high) / 2);
         for (int i = 0; i < choice.Count; i++) choice[i].R = new Rectangle(px + i % cols * kw, py + i / cols * kw, kw, kw);
+        if (tail == 0) { slider = Rectangle.Empty; return; }
         px = under ? opts.X + (ow - tail) / 2 : opts.X + pad + (cols > 0 ? cols * kw + sep : 0); int ty = under ? opts.Bottom - S(42) : opts.Y, th = opts.Bottom - ty;
         void Line(int x) => lines.Add((x - S(6), ty + S(11), opts.Bottom - S(11)));
         if (cols > 0 && !under) Line(px);
@@ -188,12 +239,12 @@ class Overlay : Form
         return -1;
     }
     /// A rectangle is chosen by its line; once chosen, it can be carried by any place inside.
-    Shape ShapeAt(Point p) => shapes.FindLast(s => s.Hit(p, S(5))) ?? (pick is { IsLine: false } && FrameOf(pick).Contains(p) ? pick : null);
+    Shape ShapeAt(Point p) => shapes.FindLast(s => s.Hit(p, S(5))) ?? (pick is { IsLine: false } && FrameOf(pick).Contains(p) ? pick : null) ?? shapes.FindLast(s => s.Tool == Tool.Spotlight && s.Box.Contains(p));
     void Pick(Shape s)
     {
         if (pick == s) return; if (pick == null) own = (color, thickness, kind, emoji);
         pick = s; edited = null; (color, thickness, kind, emoji) = own;
-        if (s != null && s.Tool != Tool.Blur) { color = s.Color; thickness = U.Clamp((int)Math.Round(s.Width), 1, 20); }
+        if (s is { Plain: false }) { color = s.Color; thickness = U.Clamp((int)Math.Round(s.Width), 1, 20); }
         if (s != null && s.Tool == Tool.Rect) kind = s.Kind; if (s != null && s.Tool == Tool.Emoji) emoji = s.Text;
         items.First(i => i.Tool == Tool.Rect).Hint = Figures.Name(kind);
     }
@@ -234,14 +285,14 @@ class Overlay : Form
     {
         mouse = down = e.Location;
         if (mode != Mode.Idle || busy) return;
-        edited = null;
+        edited = null; Aim();
         if (e.Button == MouseButtons.Right)
         {
             if (Typing) CommitText();
             else if (tool != Tool.None) SetTool(Tool.None);
             else if (pick != null) Pick(null);
             else if (!HasSel) { Close(); return; }
-            else if (shapes.Count == 0) { sel = Rectangle.Empty; barShift = Size.Empty; }
+            else if (shapes.Count == 0) { sel = Rectangle.Empty; barShift = Size.Empty; Aim(); }
             UpdateCursor(); Touch(); return;
         }
         if (e.Button != MouseButtons.Left) return;
@@ -280,7 +331,7 @@ class Overlay : Form
             }
             else
             {
-                current = new Shape { Tool = tool, Color = color, Width = thickness, Kind = kind, P = { e.Location } };
+                current = new Shape { Tool = tool, Color = color, Width = thickness, Kind = tool == Tool.Spotlight ? beam : kind, P = { e.Location } };
                 if (tool == Tool.Blur) current.Blurred = blurred; if (tool == Tool.Emoji) current.Text = emoji;
                 if (tool == Tool.Step) current.Number = shapes.Where(s => s.Tool == Tool.Step).Select(s => s.Number).DefaultIfEmpty(0).Max() + 1;
                 else if (tool is not (Tool.Pencil or Tool.Marker or Tool.Emoji)) current.P.Add(e.Location);
@@ -300,7 +351,7 @@ class Overlay : Form
         var prev = mouse; mouse = p;
         switch (mode)
         {
-            case Mode.Selecting: sel = Norm(down, p); break;
+            case Mode.Selecting: sel = !hot.IsEmpty && Math.Abs(dx) < S(5) && Math.Abs(dy) < S(5) ? new Rectangle(down, Size.Empty) : Norm(down, p); break; // a click may shake a little
             case Mode.Moving:
                 sel.X = U.Clamp(startSel.X + dx, 0, ClientSize.Width - sel.Width);
                 sel.Y = U.Clamp(startSel.Y + dy, 0, ClientSize.Height - sel.Height);
@@ -322,10 +373,10 @@ class Overlay : Form
             case Mode.Slider: Slide(p.X); break;
             case Mode.Bar: barShift = new Size(startShift.Width + dx, startShift.Height + dy); DoLayout(); break;
             default:
-                var h = BtnAt(p);
+                var aimed = hot; Aim(); var h = BtnAt(p);
                 var tg = tool == Tool.Eraser && HasSel && sel.Contains(p) && !OnPanel(p) ? shapes.FindLast(s => s.Hit(p, EraserR)) : null;
                 var under = tool == Tool.None && HasSel && sel.Contains(p) && !OnPanel(p) && HandleAt(p) < 0 && GripAt(p) < 0 ? ShapeAt(p) : null;
-                bool redraw = h != hover || tg != target || under != over || (tool == Tool.Eraser && HasSel) || tool == Tool.Picker;
+                bool redraw = h != hover || tg != target || under != over || (tool == Tool.Eraser && HasSel) || tool == Tool.Picker || aimed != hot;
                 hover = h; target = tg; over = under;
                 if (redraw) Touch(true);
                 UpdateCursor();
@@ -337,7 +388,7 @@ class Overlay : Form
     internal static Point Snap(Point a, Point b, Tool t)
     {
         int dx = b.X - a.X, dy = b.Y - a.Y;
-        if (t == Tool.Rect) { int m = Math.Max(Math.Abs(dx), Math.Abs(dy)); return new(a.X + (dx < 0 ? -m : m), a.Y + (dy < 0 ? -m : m)); }
+        if (t is Tool.Rect or Tool.Spotlight) { int m = Math.Max(Math.Abs(dx), Math.Abs(dy)); return new(a.X + (dx < 0 ? -m : m), a.Y + (dy < 0 ? -m : m)); }
         double len = Math.Sqrt((double)dx * dx + (double)dy * dy), ang = Math.Round(Math.Atan2(dy, dx) / (Math.PI / 4)) * Math.PI / 4;
         return new(a.X + (int)Math.Round(len * Math.Cos(ang)), a.Y + (int)Math.Round(len * Math.Sin(ang)));
     }
@@ -348,7 +399,7 @@ class Overlay : Form
         if (mode == Mode.Drawing)
         {
             var box = Norm(current.P[0], current.P[current.P.Count - 1]);
-            if (current.Tool != Tool.Blur || box.Width > 1 && box.Height > 1) { Remember(); shapes.Add(current); }
+            if (!current.Plain || box.Width > 2 && box.Height > 2) { Remember(); if (current.Tool == Tool.Spotlight) shapes = new(shapes); shapes.Add(current); }
             current = null;
         }
         if (mode == Mode.Bar) // remember only what fitted on the screen
@@ -357,9 +408,9 @@ class Overlay : Form
             var home = bar.Location; barShift = new Size(shown.X - home.X, shown.Y - home.Y); DoLayout();
             if (bar.Location != shown) { barShift = want; DoLayout(); }
         }
-        if (lift >= 0) { lift = -1; shapes = new(shapes); if (pick.Tool != Tool.Blur) thickness = U.Clamp((int)Math.Round(pick.Width), 1, 20); }
-        mode = Mode.Idle; target = null; edited = null;
-        if (!HasSel) sel = Rectangle.Empty;
+        if (lift >= 0) { lift = -1; shapes = new(shapes); if (!pick.Plain) thickness = U.Clamp((int)Math.Round(pick.Width), 1, 20); }
+        if (!HasSel) sel = mode == Mode.Selecting ? hot : Rectangle.Empty; // a click takes the whole window
+        mode = Mode.Idle; target = null; edited = null; Aim();
         DoLayout(); hover = BtnAt(e.Location); UpdateCursor(); Touch();
     }
 
@@ -369,7 +420,7 @@ class Overlay : Form
     {
         if (mode is Mode.Carrying or Mode.Pulling) return;
         bool same = thickness == U.Clamp(v, 1, 20); thickness = own.Thickness = U.Clamp(v, 1, 20);
-        if (current != null) current.Width = thickness; else if (pick != null && pick.Tool != Tool.Blur && !same) Edit().Width = thickness;
+        if (current != null) current.Width = thickness; else if (pick is { Plain: false } && !same) Edit().Width = thickness;
         Touch();
     }
 
@@ -402,7 +453,7 @@ class Overlay : Form
         if (Cursor != c) Cursor = c;
     }
 
-    void SetTool(Tool t) { CommitText(); tool = t; target = null; over = null; Pick(null); if (t == Tool.Blur) blurred.Make(0); UpdateCursor(); Touch(); } // the blurred picture is usually ready before the first click
+    void SetTool(Tool t) { CommitText(); tool = t; target = null; over = null; Pick(null); Aim(); if (t == Tool.Blur) blurred.Make(0); UpdateCursor(); Touch(); } // the blurred picture is usually ready before the first click
 
     void Press(Btn b)
     {
@@ -411,6 +462,7 @@ class Overlay : Form
             case "tool": SetTool(tool == b.Tool ? Tool.None : b.Tool); break;
             case "kind": SetKind(b.Kind); break;
             case "emoji": SetEmoji(b.Glyph); break;
+            case "beam": SetBeam(b.Kind); break;
             case "undo": Undo(); break;
             case "redo": Redo(); break;
             case "ocr": Recognize(); break;
@@ -438,7 +490,7 @@ class Overlay : Form
                 case Keys.Z when e.Shift: Redo(); break;
                 case Keys.Z: Undo(); break;
                 case Keys.Y: Redo(); break;
-                case Keys.A: if (shapes.Count == 0 && current == null && mode == Mode.Idle) { sel = ClientRectangle; barShift = Size.Empty; DoLayout(); Touch(); } break;
+                case Keys.A: if (shapes.Count == 0 && current == null && mode == Mode.Idle) { sel = ClientRectangle; barShift = Size.Empty; Aim(); DoLayout(); Touch(); } break;
                 case Keys.V when Typing && Clipboard.ContainsText():
                     current.Text += Clipboard.GetText().Replace("\r\n", "\n"); Touch(); break;
             }
@@ -452,6 +504,8 @@ class Overlay : Form
         else if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; CopyAndClose(); }
         else if (e.KeyCode == Keys.I && mode == Mode.Idle) { e.SuppressKeyPress = true; SetTool(tool == Tool.Picker ? Tool.None : Tool.Picker); }
         else if (e.KeyCode == Keys.E && HasSel && mode == Mode.Idle) { e.SuppressKeyPress = true; SetTool(tool == Tool.Emoji ? Tool.None : Tool.Emoji); }
+        else if (e.KeyCode == Keys.S && HasSel && mode == Mode.Idle) { e.SuppressKeyPress = true; if (tool == Tool.Spotlight) SetBeam(beam == Figure.Round ? Figure.Ellipse : Figure.Round); else SetTool(Tool.Spotlight); } // the same key again: the other form
+        else if (e.KeyCode == Keys.R && mode == Mode.Idle) { e.SuppressKeyPress = true; Repeat(); }
         else if (e.KeyCode == Keys.H && !HasSel && mode == Mode.Idle) { e.SuppressKeyPress = true; OpenHistory = true; Close(); }
         else if (pick != null && mode == Mode.Idle && e.KeyCode is Keys.Delete or Keys.Back) { e.SuppressKeyPress = true; if (pick != null) { Remember(); shapes = shapes.Where(s => s != pick).ToList(); Pick(null); over = null; Touch(); } }
         else if (pick != null && mode == Mode.Idle && e.KeyCode is >= Keys.Left and <= Keys.Down)
@@ -499,6 +553,8 @@ class Overlay : Form
 
     // ---------- for the self-test ----------
     internal int ShapeCount => shapes.Count;
+    internal Rectangle Aimed => glow; internal Rectangle Area => sel; internal Figure Light => Beam; internal void AimAt(params Rectangle[] r) => windows.AddRange(r);
+    internal Point BeamAt(Figure f) { DoLayout(); var r = beams.First(b => b.Kind == f).R; return new(r.X + r.Width / 2, r.Y + r.Height / 2); }
     internal Shape Picked => pick;
     internal Shape At(int i) => shapes[i];
     internal Point HandleOf(int id) => Handles(pick).First(h => h.Id == id).At;
@@ -516,7 +572,7 @@ class Overlay : Form
     internal string Misplaced()
     {
         DoLayout(); var bad = new List<string>(); var places = items.Where(i => i.Id != "|").Concat(Choice).Select(i => (Name: i.Id + i.Tool + i.Kind + i.Glyph, i.R)).ToList();
-        if (ShowOpts) { places.AddRange(swatches.Select((x, i) => ("color " + i, x.R))); places.Add(("slider", new Rectangle(slider.X, slider.Y, slider.Width + S(50), slider.Height))); if (bar.IntersectsWith(opts)) bad.Add("the panels lie on each other"); }
+        if (ShowOpts) { places.AddRange(swatches.Select((x, i) => ("color " + i, x.R))); if (!slider.IsEmpty) places.Add(("slider", new Rectangle(slider.X, slider.Y, slider.Width + S(50), slider.Height))); if (bar.IntersectsWith(opts)) bad.Add("the panels lie on each other"); }
         for (int i = 0; i < places.Count; i++)
         {
             var (name, r) = places[i]; if (!ClientRectangle.Contains(r) || !bar.Contains(r) && !(ShowOpts && opts.Contains(r)) || r.Width <= 0) bad.Add(name + " " + r);
@@ -529,7 +585,7 @@ class Overlay : Form
     internal IEnumerable<string> TooLong()
     {
         using var g = CreateGraphics(); using var f = new Font(UiFont, S(14), GraphicsUnit.Pixel);
-        return items.Concat(kinds).Where(b => b.Hint != null).Select(b => b.Hint + b.Key).Concat(new[] { L.T("The clipboard is busy, please try again", "Буфер обмена занят, попробуйте ещё раз"), L.T("Could not read the text", "Не удалось распознать текст") }).Where(t => g.MeasureString(t, f).Width > S(480)).ToArray();
+        return items.Concat(kinds).Concat(beams).Where(b => b.Hint != null).Select(b => b.Hint + b.Key).Concat(new[] { L.T("The clipboard is busy, please try again", "Буфер обмена занят, попробуйте ещё раз"), L.T("Could not read the text", "Не удалось распознать текст") }).Where(t => g.MeasureString(t, f).Width > S(480)).ToArray();
     }
     internal Point Swatch(int i) { DoLayout(); var r = swatches[i].R; return new(r.X + r.Width / 2, r.Y + r.Height / 2); }
 
@@ -538,17 +594,18 @@ class Overlay : Form
     {
         CommitText();
         var bmp = new Bitmap(sel.Width, sel.Height, PixelFormat.Format24bppRgb);
-        using var g = Graphics.FromImage(bmp);
-        g.DrawImage(shot, new Rectangle(Point.Empty, sel.Size), sel, GraphicsUnit.Pixel);
+        using var g = Graphics.FromImage(bmp); var lights = Lights; var from = shot;
+        if (lights.Count > 0) { Ground(back, sel, lights); dirty.Add(Everything); from = back.Image; } // "back" is painted again afterwards
+        g.DrawImage(from, new Rectangle(Point.Empty, sel.Size), sel, GraphicsUnit.Pixel);
         g.TranslateTransform(-sel.X, -sel.Y);
-        foreach (var s in shapes) s.Draw(g);
+        foreach (var s in shapes) DrawOne(g, s, lights);
         return bmp;
     }
 
     void CopyAndClose()
     {
         if (!HasSel || mode != Mode.Idle) return;
-        CopyImage = Render(); Close(); // the window goes away at once, the copying follows
+        CopyImage = Render(); Done(); // the window goes away at once, the copying follows
     }
 
     void SaveAs()
@@ -556,7 +613,7 @@ class Overlay : Form
         if (!HasSel || mode != Mode.Idle) return;
         using var bmp = Render();
         if (!Output.SaveAs(this, bmp)) return;
-        Output.Remember(bmp); Close();
+        Output.Remember(bmp); Done();
     }
 
     protected override void OnFormClosed(FormClosedEventArgs e)
@@ -564,7 +621,7 @@ class Overlay : Form
         base.OnFormClosed(e);
         if (SelfTest.Active) return;
         if (pick == null) own = (color, thickness, kind, emoji);
-        Program.Settings.ColorArgb = own.Color.ToArgb(); Program.Settings.Thickness = own.Thickness; Program.Settings.Figure = own.Kind.ToString(); Program.Settings.Emoji = own.Emoji; Program.Settings.Save();
+        Program.Settings.ColorArgb = own.Color.ToArgb(); Program.Settings.Thickness = own.Thickness; Program.Settings.Figure = own.Kind.ToString(); Program.Settings.Emoji = own.Emoji; Program.Settings.Spotlight = beam.ToString(); Program.Settings.Save();
     }
 
     void Say(string text, bool stay = false) { status = text; statusOff.Stop(); if (!stay) statusOff.Start(); Touch(); }
@@ -582,7 +639,7 @@ class Overlay : Form
     void Pin()
     {
         if (!HasSel || mode != Mode.Idle || busy) return;
-        PinImage = Render(); PinAt = new Point(area.X + sel.X, area.Y + sel.Y); Close();
+        PinImage = Render(); PinAt = new Point(area.X + sel.X, area.Y + sel.Y); Done();
     }
 
     async void Recognize()
@@ -590,13 +647,17 @@ class Overlay : Form
         if (!HasSel || mode != Mode.Idle || busy) return;
         busy = true; Say(L.T("Reading the text…", "Распознаю текст…"), true);
         string text = null, error = null;
-        try { using var bmp = Render(); text = await Ocr.Read(bmp); }
+        try
+        {
+            var gray = bright.Gray(sel); var size = sel.Size; var codes = await Task.Run(() => Qr.Read(gray, size.Width, size.Height)); // a code first: letters would be found in its pattern too
+            if (codes.Length > 0) { IsCode = true; text = string.Join("\r\n\r\n", codes); } else using (var bmp = Render()) text = await Ocr.Read(bmp);
+        }
         catch (Exception ex) { error = ex.Message; Program.Log("ocr: " + ex); }
         busy = false;
         if (IsDisposed || !Visible) return;
         if (error != null) Say(L.T("Could not read the text", "Не удалось распознать текст"));
         else if (string.IsNullOrWhiteSpace(text)) Say(L.T("No text found", "Текст не найден"));
-        else { OcrText = text; Close(); }
+        else { OcrText = text; Done(); }
     }
 
     // ---------- drawing ----------
@@ -658,7 +719,7 @@ class Overlay : Form
     readonly List<Rectangle> dirty = new();
     readonly System.Windows.Forms.Timer late = new() { Interval = 15 };
     readonly System.Diagnostics.Stopwatch sincePaint = System.Diagnostics.Stopwatch.StartNew(); readonly double frame;
-    List<(string Name, object Key, Rectangle R)> parts; Rectangle lastSel; List<Shape> lastShapes; int lastCount; (Shape Of, int Points, Color C, float W) lastLine;
+    List<(string Name, object Key, Rectangle R)> parts; Rectangle lastLit; List<Shape> lastShapes; int lastCount; (Shape Of, int Points, Color C, float W) lastLine;
     int frames, slowFrames;
     /// Painting did not keep up with 60 pictures a second.
     public bool Slow => frames >= 20 && slowFrames * 3 >= frames;
@@ -674,9 +735,9 @@ class Overlay : Form
     bool Panels => mode is not (Mode.Selecting or Mode.Moving or Mode.Resizing);
     Point Chip(out bool inside)
     {
-        var chip = new Rectangle(sel.X, sel.Y - S(36), S(110), S(28));
-        inside = chip.Y < S(2) || (Panels && (chip.IntersectsWith(bar) || (ShowOpts && chip.IntersectsWith(opts))));
-        return new Point(inside ? sel.X + S(10) : sel.X, inside ? sel.Y + S(10) : chip.Y);
+        var at = Lit; var chip = new Rectangle(at.X, at.Y - S(36), S(110), S(28));
+        inside = chip.Y < S(2) || (Panels && HasSel && (chip.IntersectsWith(bar) || (ShowOpts && chip.IntersectsWith(opts))));
+        return new Point(inside ? at.X + S(10) : at.X, inside ? at.Y + S(10) : chip.Y);
     }
     /// The hint goes above the bar, below it or past the colors: never over them and never off the screen.
     int TipY(out bool up)
@@ -698,15 +759,17 @@ class Overlay : Form
     List<(string Name, object Key, Rectangle R)> Parts()
     {
         var l = new List<(string, object, Rectangle)>(); int w = ClientSize.Width;
+        void Size_(Size z) { var at = Chip(out _); l.Add(("size", (z, at), new Rectangle(Math.Max(0, Math.Min(at.X, w - S(180))) - 1, at.Y - 1, S(182), S(33)))); }
         void Loupe_() { var r = LoupeBox(); l.Add(("loupe", mouse, Shadow(new Rectangle(r.X - S(10), r.Y - S(4), r.Width + S(20), r.Height + S(44))))); }
         if (sel.Width <= 0 || sel.Height <= 0)
         {
+            if (!glow.IsEmpty) Size_(hot.Size);
             if (mode == Mode.Idle) l.Add(("hint", status ?? "", new Rectangle(0, 0, w, S(130))));
             if (tool == Tool.Picker) Loupe_();
             return l;
         }
         if (Panels) DoLayout();
-        var at = Chip(out _); l.Add(("size", (sel.Size, at), new Rectangle(Math.Max(0, Math.Min(at.X, w - S(180))) - 1, at.Y - 1, S(182), S(33))));
+        Size_(sel.Size); if (Lights.Count > 0) l.Add(("dark", true, Everything));
         if (Typing) { var b = current.TextBox(current.Text == "" ? L.T("Type here", "Введите текст") : current.Text); l.Add(("current", (current, current.Text, current.Color, current.Width, caretOn), Rectangle.Inflate(Rectangle.Ceiling(b), 16 + (int)current.Width, 10))); }
         else if (current != null) l.Add(("current", (current, current.P[0], current.P[current.P.Count - 1], current.P.Count, current.Color, current.Width), current.Area));
         if (target != null) l.Add(("target", target, target.Area));
@@ -717,7 +780,7 @@ class Overlay : Form
         if (Panels)
         {
             l.Add(("bar", (tool, hover, undo.Count > 0 || Typing, redo.Count > 0, bar, kind), Shadow(bar)));
-            if (ShowOpts) l.Add(("colors", (color, thickness, opts, kind, emoji, hover is { Id: "kind" or "emoji" } ? hover : null), Shadow(opts)));
+            if (ShowOpts) l.Add(("colors", (color, thickness, opts, kind, (emoji, Beam, ShowBeams), hover is { Id: "kind" or "emoji" or "beam" } ? hover : null), Shadow(opts)));
             if (status != null || hover?.Hint != null)
             {
                 int y = TipY(out bool up), half = S(260), cx = status != null ? bar.X + bar.Width / 2 : hover.R.X + hover.R.Width / 2;
@@ -760,17 +823,17 @@ class Overlay : Form
                 dirty.Add(p.R); if (o.Name != null) dirty.Add(o.R);
             }
             foreach (var o in was) if (!parts.Any(p => p.Name == o.Name)) dirty.Add(o.R);
-            if (sel != lastSel) { dirty.AddRange(Edges(lastSel)); dirty.AddRange(Edges(sel)); dirty.AddRange(Minus(sel, lastSel)); dirty.AddRange(Minus(lastSel, sel)); }
-            if (grips != lastGrips) dirty.AddRange(Edges(sel));
+            if (Lit != lastLit) { dirty.AddRange(Edges(lastLit)); dirty.AddRange(Edges(Lit)); dirty.AddRange(Minus(Lit, lastLit)); dirty.AddRange(Minus(lastLit, Lit)); }
+            if (grips != lastGrips || HasSel != lastHas) dirty.AddRange(Edges(Lit));
             if (shapes != lastShapes) dirty.Add(sel); else if (shapes.Count != lastCount) dirty.Add(shapes[shapes.Count - 1].Area);
         }
-        lastSel = sel; lastGrips = grips; lastShapes = shapes; lastCount = shapes.Count; lastLine = current == null ? default : (current, current.P.Count, current.Color, current.Width);
+        lastLit = Lit; lastHas = HasSel; lastGrips = grips; lastShapes = shapes; lastCount = shapes.Count; lastLine = current == null ? default : (current, current.P.Count, current.Color, current.Width);
         if (dirty.Count == 0) return;
         if (dirty.Count > 200) { dirty.Clear(); told = 0; dirty.Add(Everything); }
         if (motion && sincePaint.Elapsed.TotalMilliseconds < frame) { late.Start(); return; }
         ShowChanges(); if (motion) Update(); // Windows paints only when the mouse rests, a fast mouse never does
     }
-    bool lastGrips;
+    bool lastGrips, lastHas;
     Rectangle Everything => new(0, 0, back.W, back.H);
     protected override void OnSizeChanged(EventArgs e) { base.OnSizeChanged(e); if (parts != null) { dirty.Add(Everything); Touch(); } }
     int told; // how many of the changes Windows knows about: telling it twice would paint twice
@@ -784,16 +847,16 @@ class Overlay : Form
         foreach (var d in dirty.OrderByDescending(r => (long)r.Width * r.Height)) { var r = Rectangle.Intersect(d, all); if (r.Width > 0 && r.Height > 0 && !rs.Any(x => x.Contains(r))) rs.Add(r); }
         dirty.Clear(); told = 0; if (rs.Count == 0) return rs;
         if (rs.Sum(r => (long)r.Width * r.Height) > (long)back.W * back.H) { rs.Clear(); rs.Add(all); }
-        var top = bright;
-        if (shapes.Count > 0 && target == null)
+        Layer top = null; var lights = Lights;
+        if (shapes.Count > 0 && target == null && !MovingLight)
         {
             int count = lift < 0 ? shapes.Count : lift;
             if (art == null) { art = new Layer(bright.W, bright.H); artOf = null; }
-            if (artOf != shapes || artCount > count) { bright.CopyTo(art, all); artCount = 0; artOf = shapes; }
-            if (artCount < count) using (var a = Graphics.FromImage(art.Image)) while (artCount < count) shapes[artCount++].Draw(a);
+            if (artOf != shapes || artCount > count) { Ground(art, all, lights); artCount = 0; artOf = shapes; }
+            if (artCount < count) using (var a = Graphics.FromImage(art.Image)) while (artCount < count) DrawOne(a, shapes[artCount++], lights);
             top = art;
         }
-        foreach (var r in rs) { var s = Rectangle.Intersect(r, sel); if (s != r) dark.CopyTo(back, r); top.CopyTo(back, s); }
+        foreach (var r in rs) { var s = Rectangle.Intersect(r, Lit); if (s != r) dark.CopyTo(back, r); if (top != null) top.CopyTo(back, s); else Ground(back, s, lights); }
         using var clip = new Region(rs[0]); for (int i = 1; i < rs.Count; i++) clip.Union(rs[i]);
         using var g = Graphics.FromImage(back.Image); g.Clip = clip;
         Paint_(g, r => rs.Any(x => x.IntersectsWith(r)), Rectangle.Ceiling(clip.GetBounds(g)));
@@ -833,9 +896,13 @@ class Overlay : Form
 
         if (sel.Width <= 0 || sel.Height <= 0)
         {
+            if (!glow.IsEmpty && Edges(glow).Any(need)) { int t = S(3); var (x, y, w, h) = (glow.X, glow.Y, glow.Width, glow.Height); using var a = new SolidBrush(Accent); g.FillRectangles(a, new Rectangle[] { new(x, y, w, t), new(x, y + h - t, w, t), new(x, y, t, h), new(x + w - t, y, t, h) }); }
+            if (Need("size")) Pill(g, Chip(out _), false, false, ($"{hot.Width} × {hot.Height}", false));
             if (Need("hint"))
             {
-                Pill(g, new Point(ClientSize.Width / 2, S(28)), true, false, 17, (L.T("Drag to select an area", "Выделите область мышкой"), false), ("Ctrl+A", true), (L.T("whole monitor", "весь монитор"), false), ("I", true), (L.T("color picker", "пипетка"), false), ("H", true), (L.T("history", "история"), false), ("Esc", true), (L.T("cancel", "отмена"), false));
+                var keys = new List<(string, bool)> { (windows.Count > 0 ? L.T("Drag to select an area or click a window", "Выделите область или щёлкните окно") : L.T("Drag to select an area", "Выделите область мышкой"), false), ("Ctrl+A", true), (L.T("whole monitor", "весь монитор"), false), ("I", true), (L.T("color picker", "пипетка"), false), ("H", true), (L.T("history", "история"), false) };
+                if (!Last.IsEmpty) keys.AddRange(new[] { ("R", true), (L.T("last area", "прошлая область"), false) }); keys.AddRange(new[] { ("Esc", true), (L.T("cancel", "отмена"), false) });
+                Pill(g, new Point(ClientSize.Width / 2, S(28)), true, false, 17, keys.ToArray());
                 if (status != null) Pill(g, new Point(ClientSize.Width / 2, S(90)), true, false, (status, false));
             }
             if (Need("loupe")) Loupe(g);
@@ -843,10 +910,10 @@ class Overlay : Form
         }
 
         g.PixelOffsetMode = PixelOffsetMode.Default; // drawings on the screen and in the file must match
-        var state = g.Save(); g.SetClip(sel, CombineMode.Intersect);
-        if (target != null) foreach (var s in shapes) if (need(s.Area)) s.Draw(g, s == target, box);
-        if (lift >= 0) for (int i = lift; i < shapes.Count; i++) if (need(shapes[i].Area)) shapes[i].Draw(g, false, shapes[i].P.Count < 2000 && shapes[i].Tool != Tool.Blur ? null : box);
-        if (Need("current")) { if (Typing) DrawTyping(g); else current.Draw(g, false, box); }
+        var state = g.Save(); g.SetClip(sel, CombineMode.Intersect); var lights = Lights; Rectangle? Near(Shape s) => s.P.Count < 2000 && s.Tool != Tool.Blur ? null : box;
+        if (target != null) foreach (var s in shapes) { if (need(s.Area)) DrawOne(g, s, lights, s == target, box); }
+        else if (MovingLight || lift >= 0) for (int i = MovingLight ? 0 : lift; i < shapes.Count; i++) if (need(shapes[i].Area)) DrawOne(g, shapes[i], lights, false, Near(shapes[i]));
+        if (Need("current")) { if (Typing) DrawTyping(g); else if (current.Tool != Tool.Spotlight) DrawOne(g, current, lights, false, box); else using (var edge = new Pen(Accent, S(1))) if (current.Box is { Width: > 2, Height: > 2 }) current.Edge(g, edge); }
         if (Need("eraser"))
         {
             int r = EraserR;
@@ -940,10 +1007,10 @@ class Overlay : Form
             if (b.Id == "|") continue;
             var cell = Rectangle.Inflate(b.R, -S(1), -S(1));
             bool on = b.Id == "tool" && b.Tool == tool, hot = b == hover && Enabled_(b);
-            if (b.Id == "copy") Fill(g, cell, S(8), hot ? Color.FromArgb(104, 160, 255) : Accent);
+            if (b.Id == "copy") Fill(g, cell, S(8), hot ? Theme.HotAccent : Accent);
             else if (on) Fill(g, cell, S(8), Accent);
             else if (hot) Fill(g, cell, S(8), Theme.Soft(38));
-            var col = !Enabled_(b) ? Theme.Off : on || b.Id == "copy" ? Color.White : Ink;
+            var col = !Enabled_(b) ? Theme.Off : on || b.Id == "copy" ? Theme.OnAccent : Ink;
             using var br = new SolidBrush(col);
             using var pen = new Pen(col, S(2)) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
             var r = Rectangle.Inflate(b.R, -S(12), -S(12));
@@ -977,6 +1044,9 @@ class Overlay : Form
                     }
                     break;
                 case Tool.Text: Write(g, "T", tf, br, b.R, mid); break;
+                case Tool.Spotlight:
+                    using (var mask = Round(Rectangle.Inflate(b.R, -S(10), -S(10)), S(4))) { mask.FillMode = FillMode.Alternate; mask.AddEllipse(Rectangle.Inflate(b.R, -S(14), -S(14))); g.FillPath(br, mask); }
+                    break;
                 case Tool.Emoji:
                     var face = Rectangle.Inflate(b.R, -S(10), -S(10)); g.DrawEllipse(pen, face); float eye = S(3) / 2f;
                     foreach (int side in new[] { -1, 1 }) g.FillEllipse(br, b.R.X + b.R.Width / 2f + side * S(4) - eye, b.R.Y + S(17) - eye, 2 * eye, 2 * eye);
@@ -1016,12 +1086,12 @@ class Overlay : Form
                 if (b.Glyph == emoji) { using var ring = Round(RectangleF.Inflate(cell, -S(1), -S(1)), S(6)); using var pen = new Pen(Accent, S(2)); g.DrawPath(pen, ring); }
                 g.PixelOffsetMode = PixelOffsetMode.Default; ColorText.Draw(g, b.Glyph, b.R.X + (b.R.Width - e) / 2, b.R.Y + (b.R.Height - e) / 2, e); g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             }
-            if (ShowKinds)
+            if (ShowKinds || ShowBeams)
             {
-                foreach (var b in kinds)
+                foreach (var b in Choice)
                 {
-                    var cell = Rectangle.Inflate(b.R, -S(1), -S(1)); if (b.Kind == kind) Fill(g, cell, S(7), Accent); else if (b == hover) Fill(g, cell, S(7), Theme.Soft(38));
-                    using var pen = new Pen(b.Kind == kind ? Color.White : Ink, S(2)) { LineJoin = LineJoin.Round }; Symbol(g, pen, b.Kind, Rectangle.Inflate(b.R, -S(9), -S(9)));
+                    bool on = b.Kind == (ShowBeams ? Beam : kind); var cell = Rectangle.Inflate(b.R, -S(1), -S(1)); if (on) Fill(g, cell, S(7), Accent); else if (b == hover) Fill(g, cell, S(7), Theme.Soft(38));
+                    using var pen = new Pen(on ? Theme.OnAccent : Ink, S(2)) { LineJoin = LineJoin.Round }; Symbol(g, pen, b.Kind, Rectangle.Inflate(b.R, -S(9), -S(9)));
                 }
             }
             foreach (var (r, c) in swatches)
@@ -1031,6 +1101,7 @@ class Overlay : Form
                 g.FillEllipse(cb, cx - d / 2, cy - d / 2, d, d); g.DrawEllipse(rim, cx - d / 2, cy - d / 2, d, d);
                 if (c.ToArgb() == color.ToArgb()) { using var pick = new Pen(Theme.Strong, S(2)); g.DrawEllipse(pick, cx - d / 2 - S(3), cy - d / 2 - S(3), d + S(6), d + S(6)); }
             }
+            if (slider.IsEmpty) return;
             float x0 = slider.X + S(6), x1 = slider.Right - S(6), y = slider.Y + slider.Height / 2f, kx = x0 + (x1 - x0) * (thickness - 1) / 19f, k = S(7);
             Fill(g, new RectangleF(x0, y - S(2), x1 - x0, S(4)), S(2), Theme.Soft(70));
             Fill(g, new RectangleF(x0, y - S(2), Math.Max(S(4), kx - x0), S(4)), S(2), Accent);

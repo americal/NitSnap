@@ -3,7 +3,7 @@ using System.Drawing.Text;
 
 namespace NitSnap;
 
-enum Tool { None, Pencil, Line, Arrow, Rect, Marker, Text, Step, Blur, Eraser, Picker, Emoji }
+enum Tool { None, Pencil, Line, Arrow, Rect, Marker, Text, Step, Blur, Eraser, Picker, Emoji, Spotlight }
 
 /// A drawn object. It never changes once it is in the list, so the undo history keeps lists only.
 class Shape
@@ -15,6 +15,8 @@ class Shape
 
     /// Step numbers and emoji stand around one point.
     public bool IsSpot => Tool is Tool.Step or Tool.Emoji;
+    /// Blur and spotlight have neither a color nor a thickness.
+    public bool Plain => Tool is Tool.Blur or Tool.Spotlight;
     (float From, float Each) Spot => Tool == Tool.Emoji ? (12, 4) : (11, 1.5f);
     float Radius => Spot.From + Width * Spot.Each;
 
@@ -35,7 +37,7 @@ class Shape
     {
         int l = int.MaxValue, t = l, r = int.MinValue, b = r;
         for (int i = first; i < P.Count; i++) { l = Math.Min(l, P[i].X); t = Math.Min(t, P[i].Y); r = Math.Max(r, P[i].X); b = Math.Max(b, P[i].Y); }
-        int m = 4 + (int)(Tool switch { Tool.Pencil or Tool.Marker or Tool.Line or Tool.Rect => Stroke / 2, Tool.Step or Tool.Emoji => Radius, Tool.Blur => 0, _ => 10 + Width * 3 });
+        int m = 4 + (int)(Tool switch { Tool.Pencil or Tool.Marker or Tool.Line or Tool.Rect => Stroke / 2, Tool.Step or Tool.Emoji => Radius, Tool.Blur or Tool.Spotlight => 0, _ => 10 + Width * 3 });
         return Rectangle.FromLTRB(l - m, t - m, r + m, b + m);
     }
 
@@ -93,8 +95,8 @@ class Shape
         if (Tool == Tool.Text) return RectangleF.Inflate(TextBox(Text), r, r).Contains(p);
         if (Tool == Tool.Blur) return Overlay.Norm(P[0], P[P.Count - 1]).Contains(p);
         if (IsSpot) return Dist(p, P[0], P[0]) <= r + Radius;
-        float lim = r + Stroke / 2;
-        if (Tool == Tool.Rect)
+        float lim = r + (Plain ? 1 : Stroke / 2);
+        if (Tool is Tool.Rect or Tool.Spotlight)
         {
             var o = Corners(); for (int i = 0; i < o.Length; i++) if (Dist(p, o[i], o[(i + 1) % o.Length]) <= lim) return true;
             return false;
@@ -103,7 +105,22 @@ class Shape
         for (int i = 1; i < P.Count; i++) if (Dist(p, P[i - 1], P[i]) <= lim) return true;
         return false;
     }
-    PointF[] Corners() { var b = Overlay.Norm(P[0], P[P.Count - 1]); return Figures.Outline(Kind, b.X, b.Y, b.Width, b.Height).Select(p => new PointF(p.X, p.Y)).ToArray(); }
+    PointF[] Corners() { var b = Overlay.Norm(P[0], P[P.Count - 1]); return Figures.Outline(Kind, b.X, b.Y, b.Width, b.Height, Tool == Tool.Spotlight ? 16 : 40).Select(p => new PointF(p.X, p.Y)).ToArray(); }
+    /// The bright place of a spotlight: the box and the radius of its corners.
+    public (Rectangle Box, float X, float Y) Bright
+    {
+        get { var b = Overlay.Norm(P[0], P[P.Count - 1]); float q = Math.Min(Math.Min(b.Width, b.Height) * .25f, 16); return Kind == Figure.Ellipse ? (b, b.Width / 2f, b.Height / 2f) : (b, q, q); }
+    }
+    /// The darkness around spotlights covers the blurred places too.
+    public void Shade(Graphics g, List<Shape> lights, Rectangle? only)
+    {
+        var box = Overlay.Norm(P[0], P[P.Count - 1]); if (only is { } o) box.Intersect(o); if (box.Width <= 0 || box.Height <= 0) return;
+        using var veil = new SolidBrush(Color.FromArgb(125, 8, 10, 16)); using var path = new GraphicsPath();
+        if (lights.Count == 1) { var was = g.Save(); g.SetClip(box, CombineMode.Intersect); path.AddRectangle(Rectangle.Inflate(Overlay.Norm(P[0], P[P.Count - 1]), 9, 9)); path.AddPolygon(lights[0].Corners()); g.FillPath(veil, path); g.Restore(was); return; } // with a smooth edge
+        using var left = new Region(box); foreach (var l in lights) { path.Reset(); path.AddPolygon(l.Corners()); left.Exclude(path); }
+        g.FillRegion(veil, left);
+    }
+    public void Edge(Graphics g, Pen pen) => g.DrawPolygon(pen, Corners());
     static double Dist(Point p, PointF a, PointF b)
     {
         double dx = b.X - a.X, dy = b.Y - a.Y, l = dx * dx + dy * dy;
@@ -149,6 +166,7 @@ class Shape
                 if (Blurred != null && box.Width > 0 && box.Height > 0) { var from = Blurred.For(box); if (only is { } o) box.Intersect(o); if (box.Width > 0 && box.Height > 0) g.DrawImage(from, box, box, GraphicsUnit.Pixel); }
                 if (faded) using (var veil = new SolidBrush(Color.FromArgb(120, 255, 255, 255))) g.FillRectangle(veil, box);
                 break;
+            case Tool.Spotlight: if (faded) using (var veil = new SolidBrush(Color.FromArgb(120, 255, 255, 255))) g.FillPolygon(veil, Corners()); break; // the light itself is not drawn, see Overlay.Ground
             case Tool.Step:
                 float q = Radius;
                 g.FillEllipse(br, a.X - q, a.Y - q, 2 * q, 2 * q);

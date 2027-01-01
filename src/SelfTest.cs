@@ -46,6 +46,7 @@ static class SelfTest
     public static int Run(string dir, bool colors, string part = "all")
     {
         Active = true; Program.Settings = new Settings(); // the same on every computer
+        WindowsFormsSynchronizationContext.AutoInstall = false; SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext()); // DoEvents takes it away when there is no main loop, and "await" would go on in another thread
         Directory.CreateDirectory(dir);
         var log = new StringBuilder();
         bool ok = true;
@@ -195,6 +196,7 @@ static class SelfTest
         }
         foreach (var (typed, left) in new[] { ("ab", "a"), ("a😀", "a"), ("a❤️", "a"), ("a👍🏽", "a"), ("a👨‍👩‍👧", "a"), ("🇺🇦🇩🇪", "🇺🇦"), ("й", ""), ("", "") }) Expect($"Backspace after \"{typed}\"", Emoji.Cut(typed), left);
         foreach (var (w, h, level) in new[] { (300, 20, 0), (900, 80, 0), (900, 160, 1), (400, 300, 2), (900, 600, 3), (3000, 2000, 4) }) Expect($"the blur of {w} x {h}", Blurs.Level(new Rectangle(0, 0, w, h)), level);
+        Places(dir, Expect); Spotlight(dir, Expect); foreach (var said in QrMaker.Test()) { log.AppendLine(said); ok &= !said.StartsWith("FAIL"); }
         Screens(dir, log, Expect);
 
         // The mouse cursor in the picture: an arrow in two sizes, a text cursor that inverts, and one over the edge.
@@ -276,8 +278,110 @@ static class SelfTest
             using var s = new SettingsWindow(null) { StartPosition = FormStartPosition.Manual, Location = new Point(-9000, -9000) }; s.Show(); Driver.Pump(200); using (var p = Driver.Snap(s)) p.Save(Path.Combine(dir, "light-settings.png"), ImageFormat.Png);
             using var a = new AboutWindow { StartPosition = FormStartPosition.Manual, Location = new Point(-9000, -9000) }; a.Show(); Driver.Pump(200); using (var p = Driver.Snap(a)) p.Save(Path.Combine(dir, "light-about.png"), ImageFormat.Png);
         }
+        Colors(dir, Expect);
         Text(dir, log, Expect);
         return ok;
+    }
+
+    static Bitmap Page(int w, int h)
+    {
+        var b = new Bitmap(w, h, PixelFormat.Format32bppPArgb); using var g = Graphics.FromImage(b); g.Clear(Color.FromArgb(214, 224, 238)); using var font = new Font("Segoe UI", 18, GraphicsUnit.Pixel);
+        for (int y = 20; y < h; y += 60) g.DrawString("Sample line of text", font, Brushes.DimGray, 60 + y % 7 * 90, y); return b;
+    }
+    static void Save(Driver d, string dir, string name) { using var s = d.Snap(); s.Save(Path.Combine(dir, name + ".png"), ImageFormat.Png); }
+
+    /// A window with one click, and the last area again.
+    static void Places(string dir, Action<string, object, object> expect)
+    {
+        var was = Program.Settings; Program.Settings = new Settings(); var windows = new List<Rectangle> { new(400, 300, 500, 400), new(200, 200, 1000, 600), new(1500, 0, 420, 1080) };
+        using (var f = new Overlay(new Rectangle(-9000, -9000, 1920, 1080), Page(1920, 1080), windows))
+        {
+            var d = new Driver(f); void Right() { Driver.Send(f.Handle, 0x204, 2, 0, 0); Driver.Send(f.Handle, 0x205, 0, 0, 0); }
+            d.Move(new Point(500, 400)); expect("the top window lights up", (f.Aimed, f.Stale()), (windows[0], 0)); d.Move(new Point(250, 250)); expect("the one below", (f.Aimed, f.Stale()), (windows[1], 0)); Save(d, dir, "window");
+            d.Move(new Point(50, 50)); expect("no window there", (f.Aimed, f.Stale()), (Rectangle.Empty, 0)); d.Click(new Point(50, 50)); expect("a click there takes nothing", f.HasArea, false);
+            d.Click(new Point(1000, 250)); expect("a click takes the window", (f.Area, f.Stale()), (windows[1], 0)); Right(); expect("the right button lets it go", f.HasArea, false);
+            d.Drag(500, 400, 503, 402); expect("a click with a shaking hand", f.Area, windows[0]); Right(); d.Drag(500, 400, 700, 600); expect("an area inside a window", (f.Area, f.Stale()), (new Rectangle(500, 400, 200, 200), 0)); Right();
+            d.Key(Keys.R); expect("no last area yet", f.HasArea, false); d.Key(Keys.I); d.Move(new Point(500, 401)); expect("no window lights up for the color picker", (f.Aimed, f.Stale()), (Rectangle.Empty, 0)); d.Key(Keys.I);
+            d.Drag(500, 400, 700, 600); d.Key(Keys.Enter); f.CopyImage.Dispose(); expect("the place is remembered", string.Join(",", Program.Settings.LastArea), "500,400,200,200");
+        }
+        using (var f = new Overlay(new Rectangle(-9000, -9000, 1920, 1080), Page(1920, 1080), windows))
+        {
+            var d = new Driver(f); d.Move(new Point(960, 950)); Save(d, dir, "start"); d.Key(Keys.R); expect("R takes the last area", (f.Area, f.Stale()), (new Rectangle(500, 400, 200, 200), 0)); d.Drag(600, 500, 650, 520); expect("it can be moved", f.Area, new Rectangle(550, 420, 200, 200)); d.Key(Keys.Escape); expect("Esc remembers nothing", string.Join(",", Program.Settings.LastArea), "500,400,200,200");
+        }
+        using (var f = new Overlay(new Rectangle(-9000, -9000, 1920, 1080), Page(1920, 1080), windows) { Gliding = true })
+        {
+            var d = new Driver(f); d.Move(new Point(250, 250)); d.Move(new Point(500, 400)); var seen = new HashSet<Rectangle>(); int wrong = 0; var sw = Stopwatch.StartNew(); while (sw.ElapsedMilliseconds < 400) { Application.DoEvents(); if (seen.Add(f.Aimed) && f.Stale() != 0) wrong++; Thread.Sleep(1); }
+            expect($"the light glides, {seen.Count} steps", (seen.Count > 4, wrong, f.Aimed), (true, 0, windows[0])); d.Move(new Point(1000, 250)); Driver.Pump(40); d.Click(new Point(1000, 250)); Driver.Pump(200); expect("a click on the way takes the window at once", (f.Area, f.Stale()), (windows[1], 0)); f.Close();
+        }
+        // A code on a web page, read with the key.
+        foreach (string text in new[] { "https://github.com/americal/NitSnap", "Привет, мир!\nВторая строка" })
+        {
+            var b = Page(1000, 700); var code = QrMaker.Make(Encoding.UTF8.GetBytes(text), 4, 1, 2); using (var g = Graphics.FromImage(b)) { g.FillRectangle(Brushes.White, 380, 180, 240, 240); for (int y = 0; y < 33; y++) for (int x = 0; x < 33; x++) if (code[x, y]) g.FillRectangle(Brushes.Black, 401 + x * 6, 201 + y * 6, 6, 6); }
+            using var f = new Overlay(new Rectangle(-9000, -9000, 1000, 700), b); var d = new Driver(f); d.Drag(300, 100, 700, 500); if (text[0] == 'h') Save(d, dir, "code"); var sw = Stopwatch.StartNew(); d.Key(Keys.Control | Keys.T); while (f.Visible && sw.ElapsedMilliseconds < 9000) Driver.Pump(5); expect($"a QR code is read in {sw.ElapsedMilliseconds} ms", (f.OcrText, f.IsCode), (text, true));
+            using var w = new TextWindow(f.OcrText, true, true) { StartPosition = FormStartPosition.Manual, Location = new Point(-9000, -9000) }; w.Show(); Driver.Pump(50); using (var p = Driver.Snap(w)) p.Save(Path.Combine(dir, text[0] == 'h' ? "code-link.png" : "code-text.png"), ImageFormat.Png); w.Close();
+        }
+        using (var f = new Overlay(new Rectangle(-9000, -9000, 600, 450), Page(600, 450))) { var d = new Driver(f); Program.Settings.LastArea = new[] { 500, 400, 200, 200 }; d.Key(Keys.R); expect("on a smaller monitor the part that fits", f.Area, new Rectangle(500, 400, 100, 50)); f.Close(); }
+        foreach (var bad in new[] { null, new int[0], new[] { 5000, 5, 10, 10 }, new[] { 1, 2, -5, 9 }, new[] { int.MaxValue, 0, int.MaxValue, 9 } }) { Program.Settings.LastArea = bad; using var f = new Overlay(new Rectangle(-9000, -9000, 600, 450), Page(600, 450)); var d = new Driver(f, 0); d.Key(Keys.R); expect("a wrong place is left alone", f.HasArea, false); f.Close(); }
+        foreach (var s in Screen.AllScreens) { var sw = Stopwatch.StartNew(); var all = Desk.Windows(s.Bounds); expect($"the windows of {s.DeviceName} lie on it ({all.Count} in {sw.Elapsed.TotalMilliseconds:0.0} ms)", all.All(r => new Rectangle(Point.Empty, s.Bounds.Size).Contains(r)), true); }
+        Program.Settings = was;
+    }
+
+    /// Around the spotlights it is dark, in them nothing changes, drawings stay bright, blurred places get dark too.
+    static void Spotlight(string dir, Action<string, object, object> expect)
+    {
+        using var page = Page(1200, 700); using var f = new Overlay(new Rectangle(-9000, -9000, 1200, 700), Page(1200, 700)); var d = new Driver(f); d.Drag(100, 100, 1100, 600);
+        d.Key(Keys.D9); d.Drag(150, 420, 400, 560); d.Key(Keys.S); d.Drag(300, 200, 600, 500); d.Key(Keys.D4); d.Drag(900, 250, 620, 300); expect("blur, spotlight, arrow", f.ShapeCount, 3);
+        int Sum(Color c) => c.R + c.G + c.B; bool Half(Color a, Color b) => Math.Abs(Sum(a) * .51 + 17 - Sum(b)) < 12;
+        using (var r = f.Result())
+        {
+            expect("inside it is as it was", (r.GetPixel(400, 150), r.GetPixel(205, 250)), (page.GetPixel(500, 250), page.GetPixel(305, 350))); expect("outside it is dark", (Half(page.GetPixel(1050, 550), r.GetPixel(950, 450)), Half(page.GetPixel(301, 201), r.GetPixel(201, 101))), (true, true));
+            var near = r.GetPixel(190, 400); var inside = r.GetPixel(210, 380); expect("the blurred place is dark outside and bright inside", Sum(near) < 420 && Sum(inside) > 560, true); var red = r.GetPixel(700, 168); expect("the arrow stays bright", red.R > 200, true);
+        }
+        Save(d, dir, "spotlight"); expect("it is painted right", f.Stale(), 0); d.Key(Keys.S); d.Key(Keys.S); expect("the key again: an ellipse", f.Light, Figure.Ellipse); d.Drag(700, 350, 1000, 550); expect("two lights", (f.ShapeCount, f.At(3).Kind, f.Stale()), (4, Figure.Ellipse, 0));
+        using (var r = f.Result()) expect("the middle of the ellipse and its corner", (r.GetPixel(750, 350), Half(page.GetPixel(705, 355), r.GetPixel(605, 255))), (page.GetPixel(850, 450), true)); Save(d, dir, "spotlight-two");
+        d.Key(Keys.D1); d.Drag(450, 350, 470, 360); expect("a light moves by its middle", (f.Picked.Tool, f.At(1).Box, f.Stale()), (Tool.Spotlight, new Rectangle(320, 210, 300, 300), 0)); d.Click(f.BeamAt(Figure.Ellipse)); expect("and becomes an ellipse", (f.At(1).Kind, f.Stale()), (Figure.Ellipse, 0)); Save(d, dir, "spotlight-chosen");
+        d.Key(Keys.D0); d.Click(new Point(470, 360)); expect("the eraser inside a light keeps it", f.ShapeCount, 4); d.Click(new Point(470, 210)); expect("on its edge it removes it", (f.ShapeCount, f.Stale()), (3, 0)); for (int i = 0; i < 20; i++) d.Key(Keys.Control | Keys.Z);
+        using (var r = f.Result()) expect("everything undone, nothing is dark", (f.ShapeCount, r.GetPixel(950, 450), f.Stale()), (0, page.GetPixel(1050, 550), 0)); f.Close();
+    }
+
+    /// The color of the program: every ready one can be read on both themes, any other is made readable, and a click in the settings changes what is open.
+    static void Colors(string dir, Action<string, object, object> expect)
+    {
+        foreach (var (text, color) in new[] { ("#4C8DFF", (int?)0x4C8DFF), ("4c8dff", 0x4C8DFF), (" #48f ", 0x4488FF), ("#4C8DF", null), ("+4C8DF", null), ("red", null), ("", null), (null, null) }) expect($"the color \"{text}\"", Accents.Parse(text), color);
+        expect("an unknown color is the blue one", (Accents.Of("x", ""), Accents.Of(null, null), Accents.Of(Accents.Own, "oops")), (0x4C8DFF, 0x4C8DFF, 0x4C8DFF));
+        int[] backs = { 0x202124, 0xF9FAFC }; foreach (var a in Accents.All) foreach (int back in backs) expect($"{a.Id} stays as it is on {Accents.Text(back)}, with white letters", (Accents.Seen(a.Color, back), Accents.On(a.Color), Accents.Contrast(a.Color, 0xFFFFFF) >= 3), (a.Color, 0xFFFFFF, true));
+        int hidden = 0, unread = 0, moved = 0; for (int c = 0; c <= 0xFFFFFF; c += 0x1357)
+        {
+            foreach (int back in backs) { int seen = Accents.Seen(c, back); if (Accents.Contrast(seen, back) < 2.2) hidden++; if (Accents.Contrast(Accents.On(seen), seen) < 2.6) unread++; }
+            var (h, s, v) = Accents.ToHsv(c); if (Accents.FromHsv(h, s, v) != c) moved++;
+        }
+        expect("any color: not seen, not readable, changed by the picker", (hidden, unread, moved), (0, 0, 0));
+
+        var was = Program.Settings; Program.Settings = new Settings(); L.Use("en"); var pictures = Path.Combine(dir, "colors"); Directory.CreateDirectory(pictures);
+        foreach (bool dark in new[] { true, false })
+        {
+            Program.Settings.Accent = "blue"; Theme.Dark = dark; string t = dark ? "dark" : "light";
+            using var w = new SettingsWindow(null) { StartPosition = FormStartPosition.Manual, Location = new Point(-9000, -9000) }; w.Show(); Driver.Pump(100);
+            Control Find(Control c) => c is ColorRow ? c : c.Controls.Cast<Control>().Select(Find).FirstOrDefault(x => x != null);
+            var row = (ColorRow)Find(w); var button = (Button)w.Controls[0].Controls.Cast<Control>().First(c => c is Button && c.BackColor == Theme.Accent);
+            for (int i = 0; i < Accents.All.Length; i++)
+            {
+                var p = row.Place(i); int x = p.X + p.Width / 2, y = p.Y + p.Height / 2; Driver.Send(row.Handle, 0x201, 1, x, y); Driver.Send(row.Handle, 0x202, 0, x, y); var a = Accents.All[i];
+                expect($"{t}: a click on {a.Id}", (Program.Settings.Accent, Theme.Number(Theme.Accent), Theme.Number(button.BackColor)), (a.Id, a.Color, a.Color)); Shots(a.Id);
+            }
+            foreach (var (name, own) in new[] { ("white", "#FFFFFF"), ("black", "#000000"), ("yellow", "#FFE14D") }) { Program.Settings.Accent = Accents.Own; Program.Settings.OwnAccent = own; Theme.Recolor(); row.Invalidate(); Shots("own-" + name); }
+            void Shots(string name)
+            {
+                Driver.Pump(20); using (var p = Driver.Snap(w)) p.Save(Path.Combine(pictures, $"{t}-{name}.png"), ImageFormat.Png);
+                var bg = new Bitmap(1000, 420, PixelFormat.Format32bppPArgb); using (var g = Graphics.FromImage(bg)) g.Clear(Color.LightSteelBlue);
+                using var f = new Overlay(new Rectangle(-9000, -9000, 1000, 420), bg); var d = new Driver(f); d.Drag(60, 60, 940, 260); d.Tool(Tool.Rect); d.Drag(200, 100, 400, 200); using (var p = d.Snap()) p.Save(Path.Combine(pictures, $"{t}-{name}-editor.png"), ImageFormat.Png); f.Close();
+            }
+            using var pick = new ColorWindow(0x3D9F77) { StartPosition = FormStartPosition.Manual, Location = new Point(-9000, -9000) }; pick.Show(); Driver.Pump(50); expect("the picker begins with the color", pick.Color, 0x3D9F77);
+            using (var p = Driver.Snap(pick)) p.Save(Path.Combine(pictures, $"{t}-picker.png"), ImageFormat.Png);
+            var number = pick.Controls.OfType<TextBox>().First(); var ok = pick.Controls.OfType<Button>().First(); number.Text = "#12"; expect("half a number", (ok.Enabled, pick.Color), (false, 0x3D9F77)); number.Text = "#c04080"; expect("a whole number", (ok.Enabled, pick.Color), (true, 0xC04080));
+            var field = pick.Controls[0]; Driver.Send(field.Handle, 0x201, 1, field.Width - 1, 0); Driver.Send(field.Handle, 0x202, 0, field.Width - 1, 0); var strip = pick.Controls[1]; Driver.Send(strip.Handle, 0x201, 1, 0, 5); Driver.Send(strip.Handle, 0x202, 0, 0, 5); expect("the corner of the field and the beginning of the strip are red", (pick.Color, number.Text), (0xFF0000, "#FF0000")); pick.Close(); w.Close();
+        }
+        Program.Settings = was; Theme.Dark = true;
     }
 
     /// The panels on screens of every size and scale, in every language, for frames in different places: all buttons are on the screen and apart from each other.
@@ -293,7 +397,7 @@ static class SelfTest
                     foreach (var r in new[] { new Rectangle(w / 4, h / 4, w / 2, h / 4), new Rectangle(2, 2, 60, 40), new Rectangle(w - 70, h - 50, 60, 40), new Rectangle(w - 70, 5, 60, h - 10), new Rectangle(0, 0, w - 1, h - 1) })
                     {
                         d.Drag(r.Left, r.Top, r.Right, r.Bottom);
-                        foreach (var key in new[] { Keys.D1, Keys.D4, Keys.D5, Keys.E })
+                        foreach (var key in new[] { Keys.D1, Keys.D4, Keys.D5, Keys.E, Keys.S })
                         {
                             d.Key(key); all++; var bad = f.Misplaced(); if (bad != "" && wrong++ < 20) log.AppendLine($"     {w}x{h}, {percent} %, {id}, frame {r}, {key}: {bad}");
                             if (id == "en" && r.X == w / 4 && key != Keys.D1) using (var p = d.Snap()) p.Save(Path.Combine(pictures, $"{w}x{h}-{percent}-{key}.png"), ImageFormat.Png);
@@ -310,6 +414,8 @@ static class SelfTest
     {
         foreach (var (tag, id) in new[] { ("zh-TW", "zh-Hant"), ("zh-CN", "zh-Hans"), ("zh_HK.UTF-8", "zh-Hant"), ("pt-BR", "pt"), ("nn-NO", "nb"), ("be-BY", "ru"), ("uk:ru", "uk"), ("de_AT.UTF-8@euro", "de"), ("C.UTF-8", "en"), ("", "en"), ("is-IS", "en") }) expect($"the language for \"{tag}\"", L.Find(tag), id);
         string site = About.Site + "/releases/tag/"; expect("the newest version is read", Updates.Parse(site + "v1.10.2"), new Version(1, 10, 2));
+        expect("the news after 1.4.1, after a test version of this one and after this one", (News.Since("1.4.1").Length > 0, News.Since(Updates.Current.ToString(3) + "-dev.a").Length == News.Since("1.4.1").Length, News.Since(Updates.Current.ToString(3)).Length), (true, true, 0));
+        foreach (var (text, link) in new[] { ("https://example.com/a?b=1", "https://example.com/a?b=1"), ("http://example.com", "http://example.com/"), ("file:///C:/Windows/notepad.exe", null), ("javascript:alert(1)", null), ("ms-settings:", null), (@"C:\Windows\notepad.exe", null), ("example.com", null), ("https://example.com and more", null), ("", null) }) expect($"a link in a QR code: {text}", Qr.Link(text), link);
         foreach (var bad in new[] { null, site + "v1.4.0-beta", site + "v1.4.0/../../x", "https://example.com/releases/tag/v9.9.9", site + "v1.4.0\n" }) expect("other addresses are not a version", Updates.Parse(bad), null);
         var exe = typeof(SelfTest).Assembly.Location; string sum; using (var s = File.OpenRead(exe)) using (var sha = System.Security.Cryptography.SHA256.Create()) sum = string.Concat(sha.ComputeHash(s).Select(b => b.ToString("x2")));
         string Try(string v, string hash) { try { using var s = File.OpenRead(exe); Updates.Verify(s, exe, v, hash); return "ok"; } catch (InvalidDataException) { return "refused"; } }
@@ -337,7 +443,7 @@ static class SelfTest
                     using var p = Driver.Snap(f); p.Save(Path.Combine(pictures, $"{id}-{file}.png"), ImageFormat.Png); f.Close();
                 }
             }
-            Window(new SettingsWindow(null), "settings"); Window(new AboutWindow(), "about"); Window(new NewsWindow(News.Since("")), "news"); Window(new TextWindow("NitSnap 123", true), "text");
+            Window(new SettingsWindow(null), "settings"); Window(new ColorWindow(0xD9699F), "color"); Window(new AboutWindow(), "about"); Window(new NewsWindow(News.Since("")), "news"); Window(new TextWindow("NitSnap 123", true), "text"); Window(new TextWindow(About.Site, true, true), "code");
             Window(new HistoryWindow((_, _) => { }, () => Array.Empty<string>()), "history"); Window(new Toast(Shot(), Screen.PrimaryScreen, true, "x", true), "toast"); Window(new Overlay(new Rectangle(-9000, -9000, 1400, 900), Shot()), "editor");
             using (var o = new Overlay(new Rectangle(-9000, -9000, 1400, 900), Shot())) { var d = new Driver(o); using (var p = d.Snap()) using (var top = p.Clone(new Rectangle(0, 0, 1400, 110), p.PixelFormat)) top.Save(Path.Combine(pictures, $"{id}-hint.png"), ImageFormat.Png); o.Close(); }
         }
@@ -354,14 +460,14 @@ static class SelfTest
             var rnd = new Random(seed); Theme.Dark = seed % 2 == 0;
             var bg = new Bitmap(W, H, PixelFormat.Format32bppPArgb);
             using (var g = Graphics.FromImage(bg)) { g.Clear(Color.LightSteelBlue); for (int i = 0; i < 60; i++) { using var b = new SolidBrush(Color.FromArgb(rnd.Next(256), rnd.Next(256), rnd.Next(256))); g.FillRectangle(b, rnd.Next(W), rnd.Next(H), 90, 40); } }
-            using var f = new Overlay(new Rectangle(-9000, -9000, W, H), bg); var d = new Driver(f);
+            using var f = new Overlay(new Rectangle(-9000, -9000, W, H), bg, Enumerable.Range(0, 6).Select(_ => new Rectangle(rnd.Next(W - 300), rnd.Next(H - 200), rnd.Next(30, 300), rnd.Next(30, 200))).ToList()); var d = new Driver(f);
             void Check(string what)
             {
                 steps++; if (f.Dragging) pressed++; int n = f.Stale(); if (n == 0) return;
                 if (bad++ < 5) log.AppendLine($"     seed {seed}, step {steps}: {n} pixels differ after {what}, {f.Picked?.Tool} {f.Picked?.Width} {f.Picked?.Box}, on it {string.Join(" ", Enumerable.Range(0, f.ShapeCount).Select(i => f.At(i).Tool + (f.At(i) == f.Picked ? "*" : "")))}, at {f.Wrong}");
             }
             Point Any() => new(rnd.Next(W), rnd.Next(H));
-            Check("start"); d.Key(Keys.I); d.Move(Any()); Check("picker"); d.Move(Any()); Check("picker moves"); d.Key(Keys.I); Check("picker off");
+            Check("start"); for (int i = 0; i < 12; i++) { d.Move(Any()); Check("windows"); } d.Key(Keys.I); d.Move(Any()); Check("picker"); d.Move(Any()); Check("picker moves"); d.Key(Keys.I); Check("picker off");
             void Mouse(string what, Point a, Point b, int n)
             {
                 Driver.Send(f.Handle, 0x200, 0, a.X, a.Y); Check(what + ", hover"); if (f.OnBar(a)) return; // the buttons open dialogs
@@ -373,7 +479,7 @@ static class SelfTest
             Mouse("resize", new Point(800, 500), new Point(700 + rnd.Next(300), 380 + rnd.Next(250)), 4);
             for (int i = 0; i < 26; i++)
             {
-                var t = (Tool)rnd.Next(0, 12); d.Key(t == NitSnap.Tool.Picker ? Keys.I : t == NitSnap.Tool.Emoji ? Keys.E : Keys.D0 + ((int)t + 1) % 10); Check($"{t} on");
+                var t = (Tool)rnd.Next(0, 13); if (i % 9 == 8) t = NitSnap.Tool.Spotlight; d.Key(t == NitSnap.Tool.Picker ? Keys.I : t == NitSnap.Tool.Emoji ? Keys.E : t == NitSnap.Tool.Spotlight ? Keys.S : Keys.D0 + ((int)t + 1) % 10); Check($"{t} on");
                 if (t != NitSnap.Tool.Picker) Mouse(t.ToString(), new Point(rnd.Next(160, 700), rnd.Next(130, 380)), Any(), 4);
                 if (i % 3 == 2 && f.ShapeCount > 0) // choose something drawn, carry it, pull it, change it
                 {

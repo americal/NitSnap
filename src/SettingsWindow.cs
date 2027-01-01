@@ -6,7 +6,8 @@ namespace NitSnap;
 static class About
 {
     public const string Author = "Michael Shapar", Site = "https://github.com/americal/NitSnap";
-    public static string Version => new Version(Application.ProductVersion).ToString(3);
+    /// For example 1.5.0, or 1.5.0-dev.a for a test version that was never published.
+    public static string Version => Application.ProductVersion;
     public static void Open(string what) { try { Process.Start(new ProcessStartInfo(what) { UseShellExecute = true }); } catch (Exception ex) { Program.Log("open: " + ex.Message); } }
 }
 
@@ -108,7 +109,7 @@ class SettingsWindow : ThemedForm
                 p.AddArc(x + 1, y, h, h, 90, 180); p.AddArc(x + 1 + w - h, y, h, h, 270, 180); p.CloseFigure();
                 using var b = new SolidBrush(!Enabled ? Theme.Card : Checked ? Theme.Accent : Theme.Off); g.FillPath(b, p);
             }
-            using (var k = new SolidBrush(Enabled ? Color.White : Theme.Muted)) g.FillEllipse(k, x + (Checked != L.RightToLeft ? 1 + w - h + 3 : 4), y + 3, d, d);
+            using (var k = new SolidBrush(!Enabled ? Theme.Muted : Checked ? Theme.OnAccent : Color.White)) g.FillEllipse(k, x + (Checked != L.RightToLeft ? 1 + w - h + 3 : 4), y + 3, d, d);
             if (Focused && ShowFocusCues) { using var f = new Pen(Theme.Accent); g.DrawRectangle(f, 0, 0, Width - 1, Height - 1); }
             TextRenderer.DrawText(g, Text, Font, new Rectangle(L.RightToLeft ? 0 : (int)w + 10, 0, Room, Height), Enabled ? Theme.Ink : Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | Theme.Side);
         }
@@ -138,8 +139,8 @@ class SettingsWindow : ThemedForm
     {
         if (IsDisposed || versions == null) return;
         versions.Text = L.T("Installed: ", "Установлена: ") + About.Version + "     " + L.T("Newest: ", "Самая новая: ") + (Updates.Newest?.ToString(3) ?? "…");
-        updating.Text = Updates.Status?.Invoke() ?? L.T("Once a day NitSnap looks for a newer version on GitHub.", "Раз в день NitSnap проверяет на GitHub, нет ли версии новее.");
-        update.Enabled = !Updates.Working; bool newer = Updates.Newest > Updates.Current; update.BackColor = newer ? Theme.Accent : Theme.Card; update.ForeColor = newer ? Color.White : Theme.Ink;
+        updating.Text = Updates.Status?.Invoke() ?? (Program.Settings is { AutoUpdate: false, UpdateNotice: false } ? "" : L.T("Once a day NitSnap looks for a newer version on GitHub.", "Раз в день NitSnap проверяет на GitHub, нет ли версии новее."));
+        update.Enabled = !Updates.Working; bool newer = Updates.Newer; update.BackColor = newer ? Theme.Accent : Theme.Card; update.ForeColor = newer ? Theme.OnAccent : Theme.Ink;
     }
     /// A grey explanation as high as its text.
     void Hint(string text, ref int y) { int h = Tall(text, 516, F(9)); Txt(page, text, 24, y, 516, h, F(9), Theme.Muted); y += h + 6; }
@@ -183,11 +184,16 @@ class SettingsWindow : ThemedForm
         {
             st.Theme = id; st.Save(); if (Theme.Update() && tray != null) BeginInvoke(new Action(tray.Restyle));
         }); y += 40;
+        Line(L.T("Color", "Цвет"), y); page.Controls.Add(new ColorRow(Theme.Recolor) { Bounds = At(page, 240, y - 1, 300, 32) }); y += 40;
         Turn(L.T("Show the mouse cursor in screenshots", "Показывать курсор мыши на снимках"), 24, y, 516, st.ShowCursor, s => { st.ShowCursor = s.Checked; st.Save(); }); y += 36;
         Turn(L.T("Start with Windows", "Запускать вместе с Windows"), 24, y, 516, Autostart.On, s => { try { Autostart.Set(s.Checked); } catch (Exception ex) { Program.Log("autostart: " + ex.Message); } s.Checked = Autostart.On; }); y += 50;
 
         Head("NitSnap", y); y += 36;
-        Turn(L.T("Update automatically", "Обновлять автоматически"), 24, y, 516, st.AutoUpdate, s => { st.AutoUpdate = s.Checked; st.Save(); }); y += 36;
+        Line(L.T("New versions", "Новые версии"), y);
+        Pick(y, new[] { ("auto", L.T("Update automatically", "Обновлять автоматически")), ("tell", L.T("Only tell me", "Только сообщать")), ("off", L.T("No reminders", "Не напоминать")) }, st.AutoUpdate ? "auto" : st.UpdateNotice ? "tell" : "off", id =>
+        {
+            st.AutoUpdate = id == "auto"; st.UpdateNotice = id == "tell"; st.Save(); ShowUpdate(); tray?.Remind();
+        }); y += 40;
         versions = Txt(page, "", 24, y, 366, 30); update = Btn(page, L.T("Update", "Обновить"), false, 400, y, 140, 30, () => tray?.UpdateNow()); y += 34;
         updating = Txt(page, "", 24, y, 516, 36, F(9), Theme.Muted, ContentAlignment.TopLeft); ShowUpdate(); y += 44;
 
@@ -245,7 +251,7 @@ class SettingsWindow : ThemedForm
             bool busy = loading.TryGetValue(l.Id, out var now);
             on.Enabled = l.Ready; on.Checked = Languages.Chosen.Contains(l);
             state.Visible = l.BuiltIn; state.Text = L.T("built in", "встроен"); act.Visible = !l.BuiltIn;
-            act.BackColor = busy || l.Downloaded ? Theme.Card : Theme.Accent; act.ForeColor = busy || l.Downloaded ? Theme.Ink : Color.White;
+            act.BackColor = busy || l.Downloaded ? Theme.Card : Theme.Accent; act.ForeColor = busy || l.Downloaded ? Theme.Ink : Theme.OnAccent;
             act.Text = busy ? now.Percent + "%  " + L.T("Cancel", "Отмена") : l.Downloaded ? L.T("Remove", "Удалить") : L.T("Download ", "Скачать ") + (l.Size / 1048576.0).ToString("0.0") + L.T(" MB", " МБ");
         });
         if (l == Languages.All[0]) refresh.Add(() =>

@@ -49,6 +49,30 @@ sealed unsafe class Layer : IDisposable
         r.Intersect(new Rectangle(0, 0, W, H)); long n = r.Width * 4L; if (n <= 0) return;
         for (int y = r.Top; y < r.Bottom; y++) Buffer.MemoryCopy(Bits + (long)y * W + r.X, to.Bits + (long)y * W + r.X, n, n);
     }
+    /// Only what lies in a box with round corners, or in an ellipse; the edges are smooth.
+    public void CopyTo(Layer to, Rectangle r, Rectangle form, float rx, float ry)
+    {
+        r.Intersect(form); r.Intersect(new Rectangle(0, 0, W, H)); if (r.Width <= 0 || r.Height <= 0) return; double* cut = stackalloc double[4];
+        for (int y = r.Top; y < r.Bottom; y++)
+        {
+            double least = double.MaxValue, most = 0; // how much is missing on the left and on the right, in four lines of this row of pixels
+            for (int i = 0; i < 4; i++) { double v = y + (i + .5) / 4, d = Math.Min(v - form.Top, form.Bottom - v), k = d >= ry ? 0 : 1 - d / ry; cut[i] = d >= ry ? 0 : rx * (1 - Math.Sqrt(Math.Max(0, 1 - k * k))); least = Math.Min(least, cut[i]); most = Math.Max(most, cut[i]); }
+            uint* s = Bits + (long)y * W, t = to.Bits + (long)y * W; int full = Math.Min((int)Math.Ceiling(most), form.Width / 2), a = Math.Max(r.Left, form.Left + full), b = Math.Min(r.Right, form.Right - full);
+            if (b > a) Buffer.MemoryCopy(s + a, t + a, (b - a) * 4L, (b - a) * 4L);
+            for (int i = (int)least; i < full; i++)
+            {
+                double part = 0; for (int k = 0; k < 4; k++) part += Math.Max(0, Math.Min(1, i + 1 - cut[k])) / 4; uint p = (uint)(part * 256), q = 256 - p;
+                for (int side = 0; side < 2; side++) { int x = side == 0 ? form.Left + i : form.Right - 1 - i; if (x >= r.Left && x < r.Right) t[x] = 0xFF000000 | ((s[x] & 0xFF00FF) * p + (t[x] & 0xFF00FF) * q >> 8) & 0xFF00FF | ((s[x] >> 8 & 0xFF) * p + (t[x] >> 8 & 0xFF) * q) & 0xFF00; }
+            }
+        }
+    }
+    /// The brightness of every pixel in a part of the picture, for reading codes.
+    public byte[] Gray(Rectangle r)
+    {
+        r.Intersect(new Rectangle(0, 0, W, H)); var g = new byte[r.Width * r.Height];
+        for (int y = 0, i = 0; y < r.Height; y++) { uint* s = Bits + (long)(r.Y + y) * W + r.X; for (int x = 0; x < r.Width; x++) { uint c = s[x]; g[i++] = (byte)((c & 255) * 29 + (c >> 8 & 255) * 150 + (c >> 16 & 255) * 77 >> 8); } }
+        return g;
+    }
     public void CopyTo(IntPtr to, Rectangle r) => BitBlt(to, r.X, r.Y, r.Width, r.Height, dc, r.X, r.Y, 0xCC0020);
     [DllImport("gdi32.dll")] static extern bool StretchBlt(IntPtr d, int x, int y, int w, int h, IntPtr s, int sx, int sy, int sw, int sh, uint rop);
     [DllImport("gdi32.dll")] static extern int SetStretchBltMode(IntPtr dc, int mode);

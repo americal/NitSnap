@@ -10,7 +10,12 @@ namespace NitSnap;
 /// GitHub learns what it learns from any visitor; nothing about the person or the screenshots is sent.
 static class Updates
 {
-    public static readonly Version Current = new(About.Version);
+    public static readonly Version Current = new(About.Version.Split('-')[0]);
+    /// A test version: the published version with the same number is newer.
+    static readonly bool test = About.Version.Contains("-");
+    public static bool Newer => Newest != null && (Newest > Current || test && Newest == Current);
+    /// After a start: the version that the person was told about is still there.
+    public static void Recall(string told) { if (Newest == null && Version.TryParse(told, out var v)) Newest = v; }
     /// The newest version on GitHub, null if it is not known yet.
     public static Version Newest { get; private set; }
     public static bool Working { get; private set; }
@@ -54,7 +59,7 @@ static class Updates
         try
         {
             await Check(); Program.Settings.UpdateChecked = DateTime.UtcNow; Program.Settings.Save();
-            if (Newest <= Current) { Say(() => L.T("You have the newest version", "У вас самая новая версия")); return true; }
+            if (!Newer) { Say(() => L.T("You have the newest version", "У вас самая новая версия")); return true; }
             if (!Installed) { Say(null); About.Open(About.Site + "/releases/latest"); return true; }
             if (!free()) { Busy(); return false; }
             string v = Newest.ToString(3); int shown = 0; void Percent(int p) { if (p != shown) { shown = p; Say(() => L.T("Downloading version {0}…", "Скачиваю версию {0}…", v) + $" {p}%"); } }
