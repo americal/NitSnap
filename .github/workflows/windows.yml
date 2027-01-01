@@ -103,7 +103,7 @@ jobs:
         with: { name: windows-test, path: t }
       - run: |
           sudo apt-get install -yq --no-install-recommends imagemagick fonts-dejavu-core
-          montage -font /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf -label '%f' t/*.png t/full/bench-1920.png t/light/bench-1920.png t/screens/*.png -tile 2x -geometry '1100x620>+8+8' windows.png
+          montage -font /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf -label '%f' t/*.png t/full/bench-1920.png t/light/bench-1920.png t/screens/{1024x768-100,1280x720-200,1080x1920-150}-E.png -tile 2x -geometry '1100x620>+8+8' windows.png
           montage -font /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf -label '%f' $(for l in de ar ja hi th; do ls t/languages/$l-settings.png t/languages/$l-hint.png t/setup/$l-setup.png; done) -tile 3x -geometry '640x760>+8+8' windows-languages.png
       - uses: actions/upload-artifact@v7
         with: { path: windows.png, archive: false }
