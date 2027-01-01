@@ -46,6 +46,7 @@ static class UiTest
 
         var to = Path.Combine(dir, "languages"); Directory.CreateDirectory(to); var was = App.Settings; App.Settings = new(); int wrong = 0, texts = 0;
         using var bg = Capture.New(1400, 900); using (var g = new SKCanvas(bg)) g.Clear(SKColors.SteelBlue);
+        foreach (var w in new[] { Avalonia.Media.FontWeight.Bold, Avalonia.Media.FontWeight.Normal, Avalonia.Media.FontWeight.Bold }) using (var l = new Avalonia.Media.TextFormatting.TextLayout("نسخ", new Avalonia.Media.Typeface(Avalonia.Media.FontFamily.Default, Avalonia.Media.FontStyle.Normal, w), 14, Avalonia.Media.Brushes.Black)) log.AppendLine($"     Arabic, {w}: " + (TextPainter.Boxes(l) is { Length: > 0 } x ? "empty boxes: " + x : "fine"));
         foreach (var (id, _) in L.All)
         {
             L.Use(id); if (L.Id != id) { expect("language " + id, L.Id, id); continue; }

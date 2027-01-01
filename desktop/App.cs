@@ -24,7 +24,7 @@ namespace NitSnap;
 /// nitsnap --background   start without taking a screenshot (used at login)
 /// nitsnap --update       look for a newer version
 /// nitsnap --uitest DIR   test the editor and save pictures
-/// nitsnap --shot FILE    save one monitor to a file and quit
+/// nitsnap --shot FILE    save one monitor to a file and quit, "--shot FILE cursor" with the mouse cursor
 static class Program
 {
     public static string[] Args;
@@ -43,6 +43,7 @@ static class Program
         return AppBuilder.Configure<App>().UsePlatformDetect()
             .With(new MacOSPlatformOptions { ShowInDock = false, DisableDefaultApplicationMenuItems = true })
             .With(new X11PlatformOptions { WmClass = "nitsnap" })
+            .With(TextPainter.Fonts)
             .StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
     }
 }
@@ -170,7 +171,7 @@ class App : Application
 
     async Task<int> SaveShot(string file)
     {
-        try { var s = await Capture.Take(root.Screens); File.WriteAllBytes(file, Output.Png(s.Image)); Console.WriteLine($"{s.Image.Width}x{s.Image.Height} scale {s.Scale} area {s.Area}"); return 0; }
+        try { Settings.ShowCursor = Program.Args.Contains("cursor"); var s = await Capture.Take(root.Screens); File.WriteAllBytes(file, Output.Png(s.Image)); Console.WriteLine($"{s.Image.Width}x{s.Image.Height} scale {s.Scale} area {s.Area}"); return 0; }
         catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }
     }
 
@@ -262,6 +263,7 @@ class App : Application
         saving.Items.Add(new NativeMenuItemSeparator());
         foreach (var (id, title) in Output.Formats) Add(title, () => { Settings.Format = id; Settings.SaveFormat = ""; Settings.Save(); MakeMenu(); }, Settings.Format == id, saving);
         m.Items.Add(new NativeMenuItem(L.T("Saving", "Сохранение")) { Menu = saving });
+        if (!Capture.Wayland) Add(L.T("Show the mouse cursor in screenshots", "Показывать курсор мыши на снимках"), () => { Settings.ShowCursor = !Settings.ShowCursor; Settings.Save(); MakeMenu(); }, Settings.ShowCursor); // the desktop gives no cursor there
         Add(L.T("Keep screenshot history", "Хранить историю снимков"), () => { Settings.KeepHistory = !Settings.KeepHistory; Settings.Save(); MakeMenu(); }, Settings.KeepHistory);
         Add(L.T("Open screenshots folder", "Открыть папку снимков"), () => { try { Output.Folder(Settings.Folder); _ = root.Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(Settings.Folder)); } catch (Exception ex) { Log("folder: " + ex.Message); } });
         Add(L.T("Start at login", "Запускать при входе"), () => { try { Autostart.Set(!Autostart.On); } catch (Exception ex) { Log("autostart: " + ex); } MakeMenu(); }, Autostart.On);

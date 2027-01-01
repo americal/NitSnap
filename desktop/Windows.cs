@@ -21,6 +21,8 @@ static class TextPainter
 {
     static readonly Typeface thick = new(FontFamily.Default, FontStyle.Normal, FontWeight.Bold), plain = new(FontFamily.Default);
     static readonly Typeface[] bolds = { thick, new(new FontFamily("Geeza Pro"), FontStyle.Normal, FontWeight.Bold), plain }; static readonly Dictionary<string, Typeface> faces = new();
+    /// The fonts for letters that the main font does not have. The Mac would choose one for Arabic that cannot be drawn.
+    public static FontManagerOptions Fonts => new() { FontFallbacks = OperatingSystem.IsMacOS() ? new[] { new FontFallback { FontFamily = new FontFamily("Geeza Pro"), UnicodeRange = UnicodeRange.Parse("U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF") } } : Array.Empty<FontFallback>() };
     static TextLayout Layout(string s, float size, IBrush b, bool bold) => new(s, bold ? Bold(s) : plain, size, b);
 
     /// The Mac offers a bold font for Arabic that draws empty boxes. So a bold font is taken only if it really has all the letters.
@@ -28,8 +30,8 @@ static class TextPainter
     {
         if (string.IsNullOrEmpty(s) || s.All(c => c < '\u0590')) return thick;
         if (faces.TryGetValue(s, out var f)) return f; if (faces.Count > 500) faces.Clear();
-        foreach (var t in bolds) { using var l = new TextLayout(s, t, 14, Brushes.Black); if (Boxes(l) == "") return faces[s] = t; }
-        return faces[s] = thick;
+        for (int i = 0; i < 2; i++) foreach (var t in bolds) { using var l = new TextLayout(s, t, 14, Brushes.Black); if (Boxes(l) == "") return faces[s] = t; } // the first question about a font can fail
+        return thick;
     }
     public static string Boxes(string s, bool bold) { using var l = Layout(s, 14, Brushes.Black, bold); return Boxes(l); }
     /// The letters that would be drawn as empty boxes, with the name of the font.

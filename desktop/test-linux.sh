@@ -33,6 +33,11 @@ echo "== screenshot"
 nitsnap --shot "$res/shot.png" || bad=1
 check "size" "$(size "$res/shot.png")" 1600x900
 near "color" "$(pixel "$res/shot.png" 50,50)" '#3366cc'
+xdotool mousemove 600 400; sleep .5; nitsnap --shot "$res/no-cursor.png" || bad=1; nitsnap --shot "$res/cursor.png" cursor || bad=1
+around() { convert "$1" -crop 80x80+560+360 +repage -format %k info:; }
+check "colors around the mouse without the cursor" "$(around "$res/no-cursor.png")" 1
+[ "$(around "$res/cursor.png")" -gt 1 ] && echo "ok   the cursor is in the picture" || { echo "FAIL there is no cursor"; bad=1; }
+near "nothing else is changed" "$(pixel "$res/cursor.png" 50,50)" '#3366cc'
 
 echo "== the key is taken"
 rm -f "$HOME/.local/share/NitSnap/log.txt"; nitsnap >/dev/null 2>&1 & sleep 4; import -window root "$res/00-first-start.png"; xdotool key Escape; sleep 1; import -window root "$res/0-key-taken.png"; nitsnap --quit; sleep 1

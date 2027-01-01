@@ -107,7 +107,7 @@ static class Mac
         var file = Path.Combine(Path.GetTempPath(), $"nitsnap-{Guid.NewGuid():N}.png");
         try
         {
-            var x = Sh.Run("/usr/sbin/screencapture", 15000, "-x", "-t", "png", "-R", FormattableString.Invariant($"{r.X:0},{r.Y:0},{r.W:0},{r.H:0}"), file);
+            var x = Sh.Run("/usr/sbin/screencapture", 15000, App.Settings.ShowCursor ? "-xC" : "-x", "-t", "png", "-R", FormattableString.Invariant($"{r.X:0},{r.Y:0},{r.W:0},{r.H:0}"), file);
             if (!File.Exists(file)) throw new InvalidOperationException("screencapture: " + (x.Err.Trim() == "" ? "code " + x.Code : x.Err.Trim()));
             var b = Capture.Load(file);
             return new Shot(b, SKRect.Create((float)r.X, (float)r.Y, (float)r.W, (float)r.H), (float)(b.Width / r.W));
@@ -152,6 +152,22 @@ static unsafe class X11
         finally { if (d != IntPtr.Zero) XCloseDisplay(d); }
     }
 
+    [StructLayout(LayoutKind.Sequential)] struct CursorImage { public short X, Y; public ushort Width, Height, HotX, HotY; public nuint Serial; public nuint* Pixels; }
+    [DllImport("libXfixes.so.3")] static extern int XFixesQueryExtension(IntPtr d, out int e, out int error);
+    [DllImport("libXfixes.so.3")] static extern CursorImage* XFixesGetCursorImage(IntPtr d);
+    [DllImport(Lib)] static extern int XFree(void* p);
+    static void AddCursor(IntPtr d, SKBitmap b, PixelRect r)
+    {
+        if (XFixesQueryExtension(d, out _, out _) == 0) return;
+        var c = XFixesGetCursorImage(d); if (c == null) return;
+        try
+        {
+            using var i = Capture.New(c->Width, c->Height); var to = (uint*)i.GetPixels(); for (int n = 0; n < c->Width * c->Height; n++) to[n] = (uint)c->Pixels[n]; // one pixel in each long
+            using var g = new SKCanvas(b); g.DrawBitmap(i, c->X - c->HotX - r.X, c->Y - c->HotY - r.Y);
+        }
+        finally { XFree(c); }
+    }
+
     public static SKBitmap Take(PixelRect r)
     {
         var d = XOpenDisplay(IntPtr.Zero);
@@ -176,6 +192,7 @@ static unsafe class X11
                         dst[x] = 0xFF000000 | ((v >> (rs + cut)) & 255) << 16 | ((v >> (gs + cut)) & 255) << 8 | ((v >> (bs + cut)) & 255);
                     }
                 }
+                if (App.Settings.ShowCursor) try { AddCursor(d, b, r); } catch (Exception ex) { App.Log("cursor: " + ex.Message); } // better a screenshot without it than none
                 return b;
             }
             finally { XDestroyImage(i); }

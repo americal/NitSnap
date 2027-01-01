@@ -53,6 +53,8 @@ class Settings
     public bool AutoSave { get; set; } = true;
     public string Folder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures, Environment.SpecialFolderOption.DoNotVerify), "NitSnap");
     public string Format { get; set; } = "png";
+    /// The mouse cursor is in the screenshots.
+    public bool ShowCursor { get; set; }
     /// The first automatic file was announced.
     public bool AutoTold { get; set; }
     /// What "Save to file" used last, "" for the folder and the format above.

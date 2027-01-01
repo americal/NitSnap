@@ -13,6 +13,9 @@ echo "== screenshot"; limit 60 "$exe" --shot "$res/shot.png" || bad=1
 
 echo "== real keys and mouse"
 swiftc desktop/test-input.swift -o /tmp/input || bad=1
+/tmp/input click 300 500; sleep 1; for i in 1 2; do limit 60 "$exe" --shot "$res/no-cursor$i.png" >/dev/null; done; limit 60 "$exe" --shot "$res/cursor.png" cursor || bad=1
+cmp -s "$res/no-cursor1.png" "$res/no-cursor2.png" && echo "     two shots without the cursor are the same" || echo "     the screen changes by itself"
+cmp -s "$res/no-cursor2.png" "$res/cursor.png" && { echo "FAIL there is no cursor"; bad=1; } || echo "ok   the cursor is in the picture"
 "$exe" --background > "$res/app.log" 2>&1 & pid=$!
 sleep 6; screencapture -x "$res/1-desktop.png"
 # The virtual Macs are slow, sometimes the first window needs six seconds: wait for it, not for a fixed time.
