@@ -4,7 +4,7 @@ name: Windows
 on:
   push:
     branches: ['**'] # not for tags: publishing a release makes one, and that run would cancel the release
-    paths: ['src/**', 'setup/**', 'ocr/**', 'assets/**', 'build.ps1', '.github/workflows/windows.yml']
+    paths: ['src/**', 'lang/**', 'setup/**', 'ocr/**', 'assets/**', 'build.ps1', '.github/workflows/windows.yml']
   release:
     types: [published]
   workflow_dispatch:
@@ -38,6 +38,8 @@ jobs:
           if (-not $p.WaitForExit(300000)) { $p.Kill(); 'FAIL it did not finish' }
           Get-Content results\report.txt -Encoding utf8
           if ($p.ExitCode) { throw 'the test failed' }
+          $p = Start-Process dist\NitSnapSetup.exe '--uitest', results -PassThru -Wait
+          $texts = Get-Content results\setup.txt -Encoding utf8; if ($p.ExitCode -or $texts) { $texts; throw 'texts of the installer do not fit' }
       - name: Measure the speed
         run: |
           foreach ($mode in 'full', 'light') {
@@ -68,6 +70,20 @@ jobs:
           Assert 'the shortcut is gone' (-not (Test-Path $link))
           Get-Content "$env:LOCALAPPDATA\NitSnap\log.txt" -ErrorAction Ignore
           if ($bad) { throw 'the installer test failed' }
+      # A copy that says it is old finds the newest release on GitHub, downloads it, checks it and puts it in its place.
+      - name: Update itself from GitHub
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\NitSnap"; $data = "$env:LOCALAPPDATA\NitSnap"; $exe = "$dir\NitSnap.exe"
+          function Silent($file) { $p = Start-Process $file '/silent' -PassThru; if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'it did not finish' } }
+          dotnet build src\NitSnap.csproj -c Release -o old -p:Version=1.2.9 --nologo -v q
+          Silent "$PWD\dist\NitSnapSetup.exe"; Start-Process $exe '--quit' -Wait; Start-Sleep 3
+          Copy-Item old\NitSnap.exe $exe -Force; Remove-Item $data -Recurse -Force; "before: $((Get-Item $exe).VersionInfo.ProductVersion)"
+          Start-Process $exe
+          for ($i = 0; $i -lt 48; $i++) { Start-Sleep 5; $v = (Get-Item $exe -ErrorAction Ignore).VersionInfo.ProductVersion; if ($v -and $v -ne '1.2.9') { break } }
+          Start-Sleep 8; "after: $v"; Get-Content "$data\log.txt" -ErrorAction Ignore; $runs = @(Get-Process NitSnap -ErrorAction Ignore).Count
+          if ($v -eq '1.2.9' -or -not $v) { throw 'it did not update itself' }
+          if ($runs -ne 1) { throw "running copies after the update: $runs" }
+          'ok   it updated itself and runs'; Silent "$dir\Uninstall.exe"
       - run: Get-FileHash dist\NitSnapSetup.exe -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  NitSnapSetup.exe" } | Tee-Object dist\SHA256SUMS-windows.txt
 
       - uses: actions/upload-artifact@v7
@@ -87,8 +103,11 @@ jobs:
       - run: |
           sudo apt-get install -yq --no-install-recommends imagemagick fonts-dejavu-core
           montage -font /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf -label '%f' t/*.png t/full/bench-1920.png t/light/bench-1920.png -tile 2x -geometry '1100x620>+8+8' windows.png
+          montage -font /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf -label '%f' $(for l in de ar ja hi th; do ls t/languages/$l-settings.png t/languages/$l-hint.png t/setup/$l-setup.png; done) -tile 3x -geometry '640x760>+8+8' windows-languages.png
       - uses: actions/upload-artifact@v7
         with: { path: windows.png, archive: false }
+      - uses: actions/upload-artifact@v7
+        with: { path: windows-languages.png, archive: false }
 
   release:
     if: github.event_name == 'release'

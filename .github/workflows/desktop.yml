@@ -4,7 +4,7 @@ name: macOS and Linux
 on:
   push:
     branches: ['**'] # not for tags: publishing a release makes one, and that run would cancel the release
-    paths: ['desktop/**', '.github/workflows/desktop.yml']
+    paths: ['desktop/**', 'lang/**', 'src/Lang.cs', 'src/Figures.cs', 'src/News.cs', 'src/WebP.cs', '.github/workflows/desktop.yml']
   release:
     types: [published]
   workflow_dispatch:
@@ -29,7 +29,7 @@ jobs:
       - name: Install
         run: |
           sudo apt-get update -q
-          sudo apt-get install -yq --no-install-recommends xvfb openbox xdotool xclip imagemagick x11-xserver-utils dbus dbus-x11 python3-dbus python3-gi fonts-dejavu-core fonts-noto-core tesseract-ocr tesseract-ocr-rus tesseract-ocr-heb ./dist/nitsnap_*_amd64.deb
+          sudo apt-get install -yq --no-install-recommends xvfb openbox xdotool xclip imagemagick x11-xserver-utils dbus dbus-x11 python3-dbus python3-gi fonts-dejavu-core fonts-noto-core fonts-noto-cjk tesseract-ocr tesseract-ocr-rus tesseract-ocr-heb ./dist/nitsnap_*_amd64.deb
       - name: Test
         run: bash desktop/test-linux.sh
       - uses: actions/upload-artifact@v7
@@ -83,7 +83,7 @@ jobs:
           for s in linux mac mac-intel; do
             t=tests/$s-test; [ -d $t ] || continue
             find $t -size -100c -delete
-            montage -font /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf -label '%f' $t/[0-9]*.png $(ls $t/clipboard.png $t/ui/text.png $t/ui/overlay-1x.png $t/ui/typing-1x.png $t/ui/picker-1x.png $t/ui/chosen-1x.png $t/ui/changed-light-1x.png 2>/dev/null) -tile 2x -geometry '1100x620>+8+8' $s.png
+            montage -font /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf -label '%f' $t/[0-9]*.png $(ls $t/clipboard.png $t/ui/text.png $t/ui/overlay-1x.png $t/ui/typing-1x.png $t/ui/picker-1x.png $t/ui/chosen-1x.png $t/ui/changed-light-1x.png $t/ui/figures-1x.png $t/ui/languages/{ar,ja,hi,th}-{editor,about}.png 2>/dev/null) -tile 2x -geometry '1100x620>+8+8' $s.png
           done
           ls -l *.png
       - uses: actions/upload-artifact@v7
