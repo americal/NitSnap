@@ -41,7 +41,7 @@ On Windows, NitSnap reads the real HDR picture, asks the system how bright "ordi
 
 | | |
 |---|---|
-| ✏️ **Draw** | Pencil, line, arrow, rectangle, marker and text, 8 colors, adjustable thickness |
+| ✏️ **Draw** | Pencil, line, arrow, rectangle, ellipse, triangle, diamond, star, marker and text, 8 colors, one thickness for all tools. NitSnap remembers what you chose last |
 | ✋ **Change what you drew** | Click an arrow, a frame, text, a number or a blurred area, then move it, resize it or give it another color |
 | 🔢 **Step numbers** | Click to place 1, 2, 3… Great for instructions |
 | 🌫️ **Blur** | Hide an email, a card number or a face |
@@ -53,9 +53,15 @@ On Windows, NitSnap reads the real HDR picture, asks the system how bright "ordi
 | 🎨 **Color picker** | A magnifier with the exact color code, copied with one click |
 | 🕘 **History** | The last 20 screenshots, one click to copy again |
 | 🖥️ **Several monitors** | Captures the one with the mouse, or all of them in one picture. On Windows, HDR and ordinary monitors work side by side |
+| 🖱️ **Mouse cursor** | Show it in the screenshot if you need it. Off until you turn it on. Not available on Wayland |
 | ⚡ **Smooth** | Made for fast monitors, and a light mode for slow computers |
 | 🌗 **Dark and light** | Follows the theme of the system, or choose one yourself |
-| 🌍 **Two languages** | English and Russian |
+| 🔄 **Stays up to date** | On Windows NitSnap updates itself and shows a short list of changes, or you press **Update** in the settings. On macOS and Linux it tells you about a new version |
+| 🌍 **32 languages** | The interface speaks English, Arabic, Bengali, Chinese (simplified and traditional), Czech, Danish, Dutch, Finnish, French, German, Greek, Hebrew, Hindi, Hungarian, Indonesian, Italian, Japanese, Korean, Malay, Norwegian, Persian, Polish, Portuguese, Romanian, Russian, Spanish, Swedish, Thai, Turkish, Ukrainian and Vietnamese |
+
+### Mark it with the shape you need
+
+![An ellipse, a star, a triangle and other shapes on a chart, and the row of shapes next to the colors](docs/en/shapes.png)
 
 ### Blur what others should not see
 
@@ -82,7 +88,7 @@ On Windows, NitSnap reads the real HDR picture, asks the system how bright "ordi
 ## Install on Windows
 
 1. Download **[NitSnapSetup.exe](https://github.com/americal/NitSnap/releases/latest/download/NitSnapSetup.exe)**.
-2. Run it and press **Install**. NitSnap appears next to the clock.
+2. Run it, choose the language and press **Install**. NitSnap appears next to the clock.
 3. Press **Print Screen**.
 
 **Windows shows a "Windows protected your PC" message?** The installer has no paid code-signing certificate, so Windows may not know it yet. You can compare the file's SHA-256 with the one on the [release page](https://github.com/americal/NitSnap/releases/latest), or build it yourself from the source. If you trust it, choose **More info → Run anyway**.
@@ -94,6 +100,8 @@ On Windows, NitSnap reads the real HDR picture, asks the system how bright "ordi
 **More languages for text from images:** right-click the icon → **Settings** → *Copy text from an image*. English, Russian and Hebrew are built in. Ukrainian, Spanish, Portuguese, French, German, Italian, Polish, Turkish, Arabic, Chinese, Japanese and Korean are downloaded with one click (1 to 5 MB each). Up to three languages work at the same time: more would make recognition slower and less exact.
 
 **Drawing feels slow?** Turn on **Light mode** in the settings. NitSnap also offers it by itself when it notices that drawing cannot keep up.
+
+**Updates:** NitSnap looks for a new version once a day and installs it by itself, but only while none of its windows is open and no program fills the whole screen. You can turn this off in the settings. The **Update** button there always works, and next to it you see the installed and the newest version.
 
 **Silent install:** `NitSnapSetup.exe /silent`
 
@@ -144,7 +152,7 @@ On a Mac use <kbd>⌘</kbd> instead of <kbd>Ctrl</kbd>.
 | <kbd>Ctrl</kbd>+<kbd>P</kbd> | Pin to screen |
 | <kbd>Ctrl</kbd>+<kbd>T</kbd> | Copy text from the selected area |
 | <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> | Undo / redo |
-| <kbd>1</kbd> … <kbd>9</kbd>, <kbd>0</kbd> | Pointer, pencil, line, arrow, rectangle, marker, text, step number, blur, eraser |
+| <kbd>1</kbd> … <kbd>9</kbd>, <kbd>0</kbd> | Pointer, pencil, line, arrow, rectangle (press <kbd>5</kbd> again for the next shape), marker, text, step number, blur, eraser |
 | <kbd>I</kbd> | Color picker |
 | <kbd>H</kbd> | History (before you select an area) |
 | Mouse wheel | Line thickness |
@@ -158,7 +166,12 @@ The first three keys can be changed: on Windows in the settings, on macOS and Li
 
 ## Privacy
 
-No account, no uploads, no statistics. NitSnap goes to the internet in one case only: on Windows, when you press **Download** next to a language in the settings, it gets that file from the [Tesseract project](https://github.com/tesseract-ocr/tessdata_fast) on GitHub and checks it before use. Text is always recognized on your computer. The last 20 screenshots are kept on your computer: in `%LOCALAPPDATA%\NitSnap\history` on Windows, `~/Library/Application Support/NitSnap/history` on macOS, `~/.local/share/NitSnap/history` on Linux. You can clear them in the history window, or turn the history off (on Windows in the settings, on macOS and Linux in the icon menu).
+No account, no uploads, no statistics. NitSnap goes to the internet in two cases only, and both times to GitHub:
+
+- **Updates.** Once a day it asks this page for the number of the newest version. On Windows it then downloads the installer and checks that its SHA-256 is the one published with the release. Like any website, GitHub sees your internet address, and nothing else about you or your screenshots is sent. You can turn the daily check off. After that, NitSnap asks only when you open the settings on Windows or look for updates yourself.
+- **Text recognition languages on Windows.** When you press **Download** next to a language in the settings, it gets that file from the [Tesseract project](https://github.com/tesseract-ocr/tessdata_fast) and checks it before use.
+
+Text is always recognized on your computer. The last 20 screenshots are kept on your computer: in `%LOCALAPPDATA%\NitSnap\history` on Windows, `~/Library/Application Support/NitSnap/history` on macOS, `~/.local/share/NitSnap/history` on Linux. You can clear them in the history window, or turn the history off (on Windows in the settings, on macOS and Linux in the icon menu).
 
 Every screenshot that you copy or pin is also saved to `Pictures/NitSnap`, and **these files stay until you delete them yourself**. If a cloud service synchronizes your pictures folder, they get there too. You can choose another folder or turn this off in the same place.
 
@@ -169,6 +182,8 @@ Every screenshot that you copy or pin is also saved to `Pictures/NitSnap`, and *
 - Text recognition uses [Tesseract](https://github.com/tesseract-ocr/tesseract) on Windows and Linux, and the engine of the system on macOS.
 - A **rotated** monitor in HDR mode is not supported yet. NitSnap takes an ordinary screenshot there and tells you about it.
 - Videos with copy protection stay black, as in any other screenshot tool.
+
+- Most translations of the interface were not yet checked by native speakers. If a text sounds odd, please [tell us](https://github.com/americal/NitSnap/issues). Each language is one small text file in `lang`.
 
 ## Build from source
 
@@ -188,6 +203,7 @@ The macOS and Linux version needs only the .NET SDK 9 (and Xcode tools on a Mac)
 |---|---|
 | `src` | The Windows program: capture, editor, history, tray icon |
 | `desktop` | The macOS and Linux program, its packages and tests |
+| `lang` | Translations of the interface, used by all versions |
 | `ocr` | Builds Tesseract for Windows from its source code and gets the built-in languages |
 | `setup` | The Windows installer |
 | `docs` | Pictures for this page, drawn by the program itself with `NitSnap.exe --docs <folder> en` |
@@ -198,7 +214,7 @@ Found a bug or have an idea? [Open an issue](https://github.com/americal/NitSnap
 
 ## Author and license
 
-NitSnap, © 2026 **Michael Shapar**.
+NitSnap, © 2026-2027 **Michael Shapar**.
 
 NitSnap is free software: you can use it, change it and share it under the terms of [version 3 of the GNU General Public License](LICENSE). If you share a changed version, share its source code under the same license. The program comes without any warranty. Versions up to 1.2.0 were released under the MIT license.
 
