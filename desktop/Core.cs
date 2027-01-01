@@ -57,10 +57,12 @@ static class Sh
 
 class Settings
 {
-    public string Hotkey { get; set; } = "";
-    /// Keys for the whole monitor and for all monitors, "" for none.
-    public string ScreenHotkey { get; set; } = OperatingSystem.IsMacOS() ? "alt-cmd-shift-2" : "ctrl-print";
-    public string AllHotkey { get; set; } = OperatingSystem.IsMacOS() ? "ctrl-cmd-shift-2" : "ctrl-shift-print";
+    /// Keys for an area, for the whole monitor and for all monitors, written as in Keymap, "" for none.
+    public string Hotkey { get; set; } = Keymap.Get("area").Default;
+    public string ScreenHotkey { get; set; } = Keymap.Get("monitor").Default;
+    public string AllHotkey { get; set; } = Keymap.Get("monitors").Default;
+    /// The person's own keys for the window of the screenshot, only those that differ. Missing in the files of older versions.
+    public Dictionary<string, string> Keys { get; set; }
     public string Language { get; set; } = "auto";
     /// "auto" is the theme of the system, "dark", "light".
     public string Theme { get; set; } = "auto";
@@ -106,7 +108,12 @@ class Settings
     static string FilePath => Path.Combine(App.DataDir, "settings.json");
     public static Settings Load()
     {
-        try { var s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new(); s.Found = true; return s; } catch { return new(); }
+        try { var s = Read(File.ReadAllText(FilePath)); s.Found = true; return s; } catch { return new() { Keys = new() }; }
+    }
+    internal static Settings Read(string json)
+    {
+        var s = JsonSerializer.Deserialize<Settings>(json) ?? new(); if (s.Keys != null) return s;
+        s.Keys = new(); s.Hotkey = string.IsNullOrEmpty(s.Hotkey) ? Keymap.Get("area").Default : Keymap.Old(s.Hotkey); s.ScreenHotkey = Keymap.Old(s.ScreenHotkey ?? ""); s.AllHotkey = Keymap.Old(s.AllHotkey ?? ""); return s; // there "" was the default for an area
     }
     public void Save()
     {

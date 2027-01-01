@@ -54,6 +54,10 @@ copied() { rm -f /tmp/c.png; osascript -e 'set the clipboard to "nothing"'; /tmp
 sleep 5; "$exe" --about; sleep 4; read -r about x y <<< "$(/tmp/input windows at | awk '{split($1, s, "x"); if (s[1] > 400 && s[1] < 600) print}' | head -1)"; echo "the window: $about at $x $y"
 shoot; /tmp/input click $((${x:-0} + ${about%x*} / 2)) $((${y:-0} + ${about#*x} / 2)); sleep 1; screencapture -x "$res/10-window.png"; check "the window is copied" "$(copied)" "$about"
 sleep 3; shoot; /tmp/input key 19 cmd shift; sleep 2; screencapture -x "$res/11-again.png"; check "the key a second time takes the same area" "$(copied)" "$about"
+echo "== own keys"
+/tmp/input key 53; sleep 1; "$exe" --keys; sleep 5; /tmp/input key 36; sleep 1; screencapture -x "$res/12-keys.png"; /tmp/input key 1 ctrl opt; sleep 2; check "a new key for an area" "$(plutil -extract Hotkey raw "$data/settings.json")" "Ctrl+Alt+S"
+/tmp/input key 53; sleep 1; n=$(windows); /tmp/input key 1 ctrl opt; for i in $(seq 40); do [ "$(windows)" != "$n" ] && break; sleep .5; done; sleep 2; screencapture -x "$res/13-own-key.png"; [ "$(windows)" != "$n" ] && echo "ok   the new key takes a screenshot" || { echo "FAIL the new key does nothing"; bad=1; }
+/tmp/input key 53; sleep 1
 "$exe" --quit; sleep 2
 if kill -0 $pid 2>/dev/null; then echo "FAIL it does not quit"; bad=1; kill $pid; else echo "ok   it quits"; fi
 

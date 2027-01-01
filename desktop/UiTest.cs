@@ -15,7 +15,7 @@ static class UiTest
         try
         {
             foreach (float k in new[] { 1f, 2f }) Editor(dir, k, Expect);
-            Places(dir, Expect); foreach (var said in QrMaker.Test()) { log.AppendLine(said); ok &= !said.StartsWith("FAIL"); }
+            Places(dir, Expect); Keys(dir, Expect); foreach (var said in QrMaker.Test()) { log.AppendLine(said); ok &= !said.StartsWith("FAIL"); }
             Files(dir, log, Expect); Languages(dir, log, Expect); Screens(dir, log, Expect);
             foreach (var (w, h, k) in new[] { (1920, 1080, 1f), (2560, 1440, 1f), (3840, 2160, 2f) }) { Speed(w, h, k, false, log); Speed(w, h, k, true, log); }
             Memory(log, Expect);
@@ -36,6 +36,36 @@ static class UiTest
         log.AppendLine(ok ? "RESULT: PASS" : "RESULT: FAIL");
         File.WriteAllText(Path.Combine(dir, "report.txt"), log.ToString()); Console.WriteLine(log);
         return ok ? 0 : 1;
+    }
+
+    /// The person's own keys: names, old settings, the window for them and the editor.
+    static void Keys(string dir, Action<string, object, object> expect)
+    {
+        var was = App.Settings; App.Settings = new(); var main = Keymap.Mac ? KeyModifiers.Meta : KeyModifiers.Control; string m = Keymap.Mac ? "Cmd+" : "Ctrl+";
+        expect("every key has a name, a Mac code and an X11 sign", string.Join(" ", Enumerable.Range('A', 26).Select(c => ((char)c).ToString()).Concat(Enumerable.Range(0, 10).SelectMany(i => new[] { i.ToString(), "Num" + i })).Concat(Enumerable.Range(1, 15).Select(i => "F" + i)).Concat(new[] { "PrintScreen", "ScrollLock", "Pause", "Insert", "Home", "End", "PageUp", "PageDown", "Space", "Left", "Right", "Up", "Down", "Minus", "Equals", "LeftBracket", "RightBracket", "Semicolon", "Quote", "Comma", "Period", "Slash", "Backslash", "Backquote", "NumPlus", "NumMinus", "NumTimes", "NumSlash", "NumPeriod" })
+            .Where(n => DeskKeys.X11Sign(n) == 0 || !DeskKeys.MacCodes.ContainsKey(n) && n is not ("PrintScreen" or "ScrollLock" or "Pause") || !DeskKeys.Has(n) || !Keymap.Set("save", n == "PrintScreen" ? "F1" : n is "Left" or "Right" or "Up" or "Down" ? "Ctrl+" + n : n, out _) && Keymap.Find(n) == null)), ""); App.Settings = new();
+        foreach (var (key, place, name) in new[] { (Key.A, PhysicalKey.Q, "A"), (Key.None, PhysicalKey.Q, "Q"), (Key.None, PhysicalKey.Digit2, "2"), (Key.NumPad5, PhysicalKey.NumPad5, "Num5"), (Key.OemComma, PhysicalKey.Comma, "Comma"), (Key.None, PhysicalKey.BracketLeft, "LeftBracket"), (Key.None, PhysicalKey.PrintScreen, Keymap.Mac ? "F13" : "PrintScreen"), (Key.Back, PhysicalKey.Backspace, "Backspace"), (Key.LeftCtrl, PhysicalKey.ControlLeft, null) }) expect($"the name of {key} at {place}", DeskKeys.Name(key, place), name);
+        var old = Settings.Read("{\"Hotkey\":\"pause\",\"ScreenHotkey\":\"\",\"AllHotkey\":\"shift-scroll\"}"); expect("the settings of older versions", (old.Hotkey, old.ScreenHotkey, old.AllHotkey, old.Keys.Count), ("Pause", "", "Shift+ScrollLock", 0)); expect("there an empty key was the default", Settings.Read("{\"Hotkey\":\"\"}").Hotkey, Keymap.Get("area").Default);
+        expect("now it is no key", Settings.Read("{\"Hotkey\":\"\",\"Keys\":{\"save\":\"Q\"}}").Hotkey, "");
+
+        string registered = null; var w = new KeysWindow(id => { registered = id; return id != "monitor"; }) { ShowActivated = false }; w.Show(); Avalonia.Threading.Dispatcher.UIThread.RunJobs(); var (box, back) = w.Boxes["pencil"];
+        void Press(KeyBox b, Key k, KeyModifiers mods = 0) => b.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = k, KeyModifiers = mods, Source = b }); string Text(KeyBox b) => b.Content as string; void Click(Avalonia.Controls.Button b) => b.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+        expect("the button for the default is hidden", back.IsVisible, false); Click(box); expect("it waits", (box.Hears, Text(box), KeyBox.Open == box), (true, "Press the keys…", true)); Press(box, Key.Escape); expect("Esc changes nothing", (box.Hears, Text(box), w.IsVisible), (false, "2", true));
+        Click(box); Press(box, Key.Enter); expect("after a wrong key it waits on", (box.Hears, Keymap.Of("pencil")), (true, "2")); Press(box, Key.P, main); expect("a key in use changes places", (box.Hears, Text(box), Text(w.Boxes["pin"].Box), back.IsVisible, w.Boxes["pin"].Reset.IsVisible), (false, Keymap.Title(m + "P"), "2", true, true));
+        Click(w.Boxes["blur"].Box); Click(w.Boxes["save"].Box); expect("only one waits", (w.Boxes["blur"].Box.Hears, KeyBox.Open == w.Boxes["save"].Box), (false, true)); Press(w.Boxes["save"].Box, Key.Delete); expect("Delete: no key", (Text(w.Boxes["save"].Box), Keymap.Of("save")), ("No key", ""));
+        var area = w.Boxes["area"].Box; Click(area); Press(area, Key.A); expect("a bare letter would disturb other programs", (area.Hears, Keymap.Changed("area")), (true, false)); Press(area, Key.F9); expect("a key that works everywhere is registered", (Text(area), registered), ("F9", "area"));
+        Click(w.Boxes["monitor"].Box); Press(w.Boxes["monitor"].Box, Key.F8); expect("a key of another program", w.Said, "F8 is taken"); Click(box); Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        using (var p = new Avalonia.Media.Imaging.RenderTargetBitmap(new((int)w.Bounds.Width, (int)w.Bounds.Height))) { p.Render(w); p.Save(Path.Combine(dir, "keys.png")); }
+        Click(back); expect("one back to the default", (box.Hears, Text(box), back.IsVisible), (false, "2", false)); Click(w.All); expect("all back to the defaults", (App.Settings.Keys.Count, Keymap.Changed("area"), Text(area)), (0, false, Keymap.Title(Keymap.Get("area").Default))); w.Close(); expect("nothing waits after closing", KeyBox.Open, null);
+
+        foreach (var (id, key) in new[] { ("blur", "Alt+B"), ("rect", "Q"), ("copy", "F2"), ("all", m == "Cmd+" ? "Shift+Cmd+M" : "Ctrl+Shift+M"), ("history", ""), ("undo", "Comma") }) expect($"{id} gets {key}", Keymap.Set(id, key, out _), true);
+        using var page = Capture.New(1200, 700); page.Erase(SKColors.SteelBlue); string asked = null; bool history = false; var e = new Editor(page, 1, SKColors.Red, 4) { HistoryWanted = () => history = true }; e.ActionWanted = a => asked = a;
+        void Save(string name) { using var b = Capture.New(e.W, e.H); using (var g = new SKCanvas(b)) e.Paint(g); File.WriteAllBytes(Path.Combine(dir, name + ".png"), Output.Png(b)); }
+        void Hit(Key k, KeyModifiers mods = 0) => e.KeyDown(k, mods, DeskKeys.Name(k, PhysicalKey.None)); void Drag(int x1, int y1, int x2, int y2) { e.Move(new(x1, y1), false); e.Down(new(x1, y1), false); e.Move(new(x2, y2), false); e.Up(new(x2, y2)); }
+        Save("own-keys-start"); Hit(Key.H); expect("a key that was taken away does nothing", history, false); Hit(Key.M, main | KeyModifiers.Shift); expect("the whole monitor", e.Selection, SKRectI.Create(0, 0, 1200, 700));
+        Hit(Key.Q); Drag(300, 200, 400, 300); Hit(Key.Q); expect("the key again: the next figure", e.Own.Kind == Figure.Rect, false); Hit(Key.B, KeyModifiers.Alt); Drag(500, 200, 700, 300); expect("figure and blur", (e.ShapeCount, e.At(1).Tool), (2, Tool.Blur));
+        Hit(Key.OemComma); expect("undo", e.ShapeCount, 1); Hit(Key.C, main); Hit(Key.D5); expect("the old keys are free", asked, null);
+        Hit(Key.D7); Drag(300, 500, 300, 500); expect("letters are text", (e.KeyDown(Key.Q, 0, "Q"), e.KeyDown(Key.B, KeyModifiers.Alt, "B")), (false, false)); e.AddText("q"); e.Move(e.Center("copy"), false); Save("own-keys"); Hit(Key.F2); expect("copy with F2", asked, "copy"); e.Finish(); App.Settings = was;
     }
 
     /// A window with one click, the last area again, a QR code and the spotlight.
@@ -119,7 +149,8 @@ static class UiTest
                 using (var p = new Avalonia.Media.Imaging.RenderTargetBitmap(new((int)Math.Max(1, w.Bounds.Width), (int)Math.Max(1, w.Bounds.Height)))) { p.Render(w); p.Save(Path.Combine(to, $"{id}-{name}.png")); }
                 w.Close();
             }
-            var about = new AboutWindow(); about.Say(L.T("You have the newest version", "У вас самая новая версия")); Window(about, "about"); Window(new NewsWindow(News.Since("")), "news"); Window(new LightWindow(() => { }), "light");
+            var about = new AboutWindow(); about.Say(L.T("You have the newest version", "У вас самая новая версия")); Window(about, "about"); Window(new NewsWindow(News.Since("")), "news"); Window(new LightWindow(() => { }), "light"); App.Settings.Keys = new() { ["blur"] = "F9", ["undo"] = "" }; Window(new KeysWindow(_ => true), "keys"); App.Settings.Keys = null;
+            foreach (var (command, key) in new[] { ("area", "A"), ("save", "Esc"), ("save", "F13"), ("line", "4") }) { Keymap.Set(command, key, out var said); if (said != null && TextPainter.Width(said, 13, false) > 2 * 600) Bad("the answer about a key is too long: " + said); } App.Settings.Keys = null;
             Window(new ColorWindow(0xD9699F, _ => { }), "color"); Window(new TextWindow("NitSnap 123"), "text"); Window(new TextWindow(AboutWindow.Site, true), "code"); Window(new HistoryWindow(_ => { }), "history"); var all = new SKRect(0, 0, 100, 100);
             foreach (bool many in new[] { false, true }) Window(new Toast(bg, many ? L.T("All monitors are copied", "Все экраны скопированы") : L.T("The monitor is copied", "Экран скопирован"), L.Ltr("1400 × 900") + "\n" + L.T("Click to show the file", "Нажмите, чтобы показать файл"), () => { }, about.Screens, all, 9), many ? "toast" : "toast1");
             Window(new Toast(null, L.T("Screenshots are saved to a folder", "Снимки сохраняются в папку"), "/home/user/Pictures/NitSnap\n" + L.T("You can change this in the icon menu.", "Изменить это можно в меню значка."), () => { }, about.Screens, all, 9), "saved");

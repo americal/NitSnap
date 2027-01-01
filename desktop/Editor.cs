@@ -16,7 +16,7 @@ class Editor
         new(255, 59, 48), new(255, 149, 0), new(255, 214, 10), new(52, 199, 89), new(0, 122, 255), new(175, 82, 222), SKColors.White, SKColors.Black
     };
     static SKColor Accent => Look.Accent; static SKColor Panel => Look.Panel; static SKColor Ink => Look.Ink; static SKColor Muted => Look.Muted;
-    static readonly string Mod = OperatingSystem.IsMacOS() ? "⌘" : "Ctrl+";
+
 
     public readonly SKBitmap Shot;
     public readonly int W, H;
@@ -124,21 +124,21 @@ class Editor
         blurred = new Blurs(shot, scale); dark = Task.Run(Darken);
         this.color = color; this.thickness = Math.Clamp(thickness, 1, 20); this.kind = kind; this.emoji = Emoji.Known(emoji);
 
-        void T(Tool t, string key, string hint) => items.Add(new Btn { Id = "tool", Tool = t, Key = key, Hint = hint });
-        void A(string id, string key, string hint) => items.Add(new Btn { Id = id, Key = key, Hint = hint });
+        void T(Tool t, string id, string hint) => items.Add(new Btn { Id = "tool", Tool = t, Key = Keymap.Short(id), Hint = hint });
+        void A(string id, string hint) => items.Add(new Btn { Id = id, Key = id == "close" ? "Esc" : Keymap.Short(id), Hint = hint });
         void Sep() => items.Add(new Btn { Id = "|" });
-        T(Tool.None, "1", L.T("Select, move, resize", "Выбрать, двигать, менять размер")); T(Tool.Pencil, "2", L.T("Pencil", "Карандаш")); T(Tool.Line, "3", L.T("Line", "Линия")); T(Tool.Arrow, "4", L.T("Arrow", "Стрелка"));
-        T(Tool.Rect, "5", Figures.Name(kind)); T(Tool.Marker, "6", L.T("Marker", "Маркер")); T(Tool.Text, "7", L.T("Text", "Текст")); T(Tool.Step, "8", L.T("Step number", "Номер шага")); T(Tool.Emoji, "E", L.T("Emoji", "Эмодзи"));
-        T(Tool.Blur, "9", L.T("Blur", "Размытие")); T(Tool.Spotlight, "S", L.T("Spotlight", "Прожектор")); T(Tool.Eraser, "0", L.T("Eraser", "Ластик"));
+        T(Tool.None, "pointer", L.T("Select, move, resize", "Выбрать, двигать, менять размер")); T(Tool.Pencil, "pencil", L.T("Pencil", "Карандаш")); T(Tool.Line, "line", L.T("Line", "Линия")); T(Tool.Arrow, "arrow", L.T("Arrow", "Стрелка"));
+        T(Tool.Rect, "rect", Figures.Name(kind)); T(Tool.Marker, "marker", L.T("Marker", "Маркер")); T(Tool.Text, "text", L.T("Text", "Текст")); T(Tool.Step, "step", L.T("Step number", "Номер шага")); T(Tool.Emoji, "emoji", L.T("Emoji", "Эмодзи"));
+        T(Tool.Blur, "blur", L.T("Blur", "Размытие")); T(Tool.Spotlight, "spotlight", L.T("Spotlight", "Прожектор")); T(Tool.Eraser, "eraser", L.T("Eraser", "Ластик"));
         Sep();
-        A("undo", Mod + "Z", L.T("Undo", "Отменить")); A("redo", Mod + "Y", L.T("Redo", "Вернуть"));
+        A("undo", L.T("Undo", "Отменить")); A("redo", L.T("Redo", "Вернуть"));
         Sep();
-        T(Tool.Picker, "I", L.T("Color picker", "Пипетка: код цвета")); A("ocr", Mod + "T", L.T("Copy text or QR code", "Прочитать текст или QR-код")); A("pin", Mod + "P", L.T("Pin to screen", "Закрепить на экране"));
+        T(Tool.Picker, "picker", L.T("Color picker", "Пипетка: код цвета")); A("ocr", L.T("Copy text or QR code", "Прочитать текст или QR-код")); A("pin", L.T("Pin to screen", "Закрепить на экране"));
         Sep();
-        A("close", "Esc", L.T("Close", "Закрыть")); A("save", Mod + "S", L.T("Save to file", "Сохранить в файл")); A("copy", Mod + "C", L.T("Copy and close", "Скопировать и закрыть"));
-        foreach (var f in Figures.All) kinds.Add(new Btn { Id = "kind", Kind = f, Key = "5", Hint = Figures.Name(f) });
+        A("close", L.T("Close", "Закрыть")); A("save", L.T("Save to file", "Сохранить в файл")); A("copy", L.T("Copy and close", "Скопировать и закрыть"));
+        foreach (var f in Figures.All) kinds.Add(new Btn { Id = "kind", Kind = f, Key = Keymap.Short("rect"), Hint = Figures.Name(f) });
         foreach (var s in Emoji.All) emojis.Add(new Btn { Id = "emoji", Glyph = s });
-        foreach (var f in new[] { Figure.Round, Figure.Ellipse }) beams.Add(new Btn { Id = "beam", Kind = f, Key = "S", Hint = Figures.Name(f) });
+        foreach (var f in new[] { Figure.Round, Figure.Ellipse }) beams.Add(new Btn { Id = "beam", Kind = f, Key = Keymap.Short("spotlight"), Hint = Figures.Name(f) });
         copyWidth = S(36) + (int)Math.Ceiling(Ui.Measure(L.T("Copy", "Копировать"), S(14.5f), true)) + S(14);
         statusOff.Tick += (_, _) => { statusOff.Stop(); status = null; Changed(); };
         blink.Tick += (_, _) => { if (Typing) { caretOn = !caretOn; Changed(); } };
@@ -490,23 +490,16 @@ class Editor
     }
 
     // ---------- keyboard ----------
-    /// Returns false if the key should be handled as typed text.
-    public bool KeyDown(Key key, bool ctrl, bool shift)
+    /// For the test: a key with Ctrl, on a Mac with Cmd.
+    internal bool KeyDown(Key key, bool ctrl, bool shift) => KeyDown(key, (ctrl ? Keymap.Mac ? KeyModifiers.Meta : KeyModifiers.Control : 0) | (shift ? KeyModifiers.Shift : 0), DeskKeys.Name(key, PhysicalKey.None));
+    /// "name" is the key as it is called in the key map. Returns false if the key should be handled as typed text.
+    public bool KeyDown(Key key, KeyModifiers mods, string name)
     {
         if (Busy && key != Key.Escape) return true;
+        bool ctrl = (mods & (KeyModifiers.Control | KeyModifiers.Meta)) != 0, shift = mods.HasFlag(KeyModifiers.Shift); string command = Keymap.Find(DeskKeys.Combo(mods, name));
         if (ctrl)
         {
-            switch (key)
-            {
-                case Key.C or Key.Insert: if (Ready) ActionWanted("copy"); break;
-                case Key.S: if (Ready) ActionWanted("save"); break;
-                case Key.T: if (Ready) ActionWanted("ocr"); break;
-                case Key.P: if (Ready) ActionWanted("pin"); break;
-                case Key.Z: if (shift) Redo(); else Undo(); break;
-                case Key.Y: Redo(); break;
-                case Key.A: if (shapes.Count == 0 && current == null && mode == Mode.Idle) { sel = new SKRectI(0, 0, W, H); barShift = default; Aim(); DoLayout(); Changed(); } break;
-                case Key.V: if (Typing) PasteWanted(); break;
-            }
+            if (command != null) Do(command); else if (name == "V" && Typing) PasteWanted();
             return true;
         }
         if (key == Key.Escape) { if (Typing) { current = null; blink.Stop(); Changed(); } else if (pick != null && mode == Mode.Idle) { Pick(null); Changed(); } else Closing(); return true; }
@@ -517,25 +510,35 @@ class Editor
             {
                 current.Text = Emoji.Cut(current.Text); Changed(); return true;
             }
-            return false;
+            if (key is < Key.F1 or > Key.F24) return false; // Alt writes letters too, on a Mac and in many languages
         }
         if (key == Key.Enter) { if (Ready) ActionWanted("copy"); }
-        else if (key == Key.I && mode == Mode.Idle) SetTool(tool == Tool.Picker ? Tool.None : Tool.Picker);
-        else if (key == Key.E && HasSel && mode == Mode.Idle) SetTool(tool == Tool.Emoji ? Tool.None : Tool.Emoji);
-        else if (key == Key.S && HasSel && mode == Mode.Idle) { if (tool == Tool.Spotlight) SetBeam(beam == Figure.Round ? Figure.Ellipse : Figure.Round); else SetTool(Tool.Spotlight); } // the same key again: the other form
-        else if (key == Key.R && mode == Mode.Idle) Repeat();
-        else if (key == Key.H && !HasSel && mode == Mode.Idle) HistoryWanted();
+        else if (command != null) Do(command);
         else if (pick != null && mode == Mode.Idle && key is Key.Delete or Key.Back) { if (pick != null) { Remember(); shapes = shapes.Where(s => s != pick).ToList(); Pick(null); over = null; Changed(); } }
         else if (pick != null && mode == Mode.Idle && key is >= Key.Left and <= Key.Down)
         {
             int step = S(shift ? 10 : 1); Edit().Carry(pick.Clone(), key == Key.Left ? -step : key == Key.Right ? step : 0, key == Key.Up ? -step : key == Key.Down ? step : 0); over = null; Changed();
         }
-        else if (HasSel && mode == Mode.Idle)
-        {
-            int n = key is >= Key.D0 and <= Key.D9 ? key - Key.D0 : key is >= Key.NumPad0 and <= Key.NumPad9 ? key - Key.NumPad0 : -1;
-            if (n >= 0) { var t = items.First(i => i.Key == n.ToString()).Tool; if (tool == Tool.Rect && t == Tool.Rect) SetKind(Figures.Next(kind)); else SetTool(t); } // the same key again: the next figure
-        }
         return true;
+    }
+    void Do(string id)
+    {
+        bool idle = mode == Mode.Idle;
+        switch (id)
+        {
+            case "undo": Undo(); break;
+            case "redo": Redo(); break;
+            case "all": if (shapes.Count == 0 && current == null && idle) { sel = new SKRectI(0, 0, W, H); barShift = default; Aim(); DoLayout(); Changed(); } break;
+            case "last": Repeat(); break;
+            case "history": if (!HasSel && idle) HistoryWanted(); break;
+            case "picker": if (idle) SetTool(tool == Tool.Picker ? Tool.None : Tool.Picker); break;
+            case "copy" or "save" or "ocr" or "pin": if (Ready) ActionWanted(id); break;
+            default:
+                if (!HasSel || !idle) break; // the same key again: the next figure, the other form of the spotlight, no emoji
+                var t = id switch { "pencil" => Tool.Pencil, "line" => Tool.Line, "arrow" => Tool.Arrow, "rect" => Tool.Rect, "marker" => Tool.Marker, "text" => Tool.Text, "step" => Tool.Step, "emoji" => Tool.Emoji, "blur" => Tool.Blur, "spotlight" => Tool.Spotlight, "eraser" => Tool.Eraser, _ => Tool.None };
+                if (tool != t || t is not (Tool.Rect or Tool.Spotlight or Tool.Emoji)) SetTool(t); else if (t == Tool.Rect) SetKind(Figures.Next(kind)); else if (t == Tool.Spotlight) SetBeam(beam == Figure.Round ? Figure.Ellipse : Figure.Round); else SetTool(Tool.None);
+                break;
+        }
     }
     public void AddText(string s)
     {
@@ -665,8 +668,10 @@ class Editor
             }
             if (mode == Mode.Idle)
             {
-                var keys = new List<(string, bool)> { (Windows.Count > 0 ? L.T("Drag to select an area or click a window", "Выделите область или щёлкните окно") : L.T("Drag to select an area", "Выделите область мышкой"), false), (Mod + "A", true), (L.T("whole monitor", "весь монитор"), false), ("I", true), (L.T("color picker", "пипетка"), false), ("H", true), (L.T("history", "история"), false) };
-                if (Any(Last)) keys.AddRange(new[] { ("R", true), (L.T("last area", "прошлая область"), false) }); keys.AddRange(new[] { ("Esc", true), (L.T("cancel", "отмена"), false) });
+                var keys = new List<(string, bool)> { (Windows.Count > 0 ? L.T("Drag to select an area or click a window", "Выделите область или щёлкните окно") : L.T("Drag to select an area", "Выделите область мышкой"), false) };
+                void Tip(string key, string what) { if (key != "") { keys.Add((key, true)); keys.Add((what, false)); } }
+                Tip(Keymap.Short("all"), L.T("whole monitor", "весь монитор")); Tip(Keymap.Short("picker"), L.T("color picker", "пипетка")); Tip(Keymap.Short("history"), L.T("history", "история"));
+                if (Any(Last)) Tip(Keymap.Short("last"), L.T("last area", "прошлая область")); Tip("Esc", L.T("cancel", "отмена"));
                 Pill(g, new(W / 2, S(44)), true, false, 17, keys.ToArray());
             }
             if (mode == Mode.Idle && status != null) Pill(g, new(W / 2, S(106)), true, false, (status, false));
@@ -858,6 +863,6 @@ class Editor
         bool optsAbove = ShowOpts && opts.Top < bar.Top, up = !optsAbove && bar.Top > tipH || bar.Bottom + tipH > H;
         int tipY = up ? (optsAbove ? opts.Top : bar.Top) - S(6) : bar.Bottom + S(6);
         if (status != null) Pill(g, new(bar.MidX, tipY), true, up, (status, false));
-        else if (hover?.Hint != null) Pill(g, new(hover.R.MidX, tipY), true, up, (hover.Hint, false), (hover.Key, true));
+        else if (hover?.Hint != null) { if (hover.Key == "") Pill(g, new(hover.R.MidX, tipY), true, up, (hover.Hint, false)); else Pill(g, new(hover.R.MidX, tipY), true, up, (hover.Hint, false), (hover.Key, true)); }
     }
 }

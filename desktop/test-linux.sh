@@ -119,6 +119,12 @@ xdotool click 1; sleep 1; xdotool key ctrl+c; sleep 2; timeout 10 xclip -selecti
 near "its color" "$(pixel "$res/window.png" 200,200)" '#22aa55'; kill $viewer
 xdotool key Print; sleep 3; xdotool key Print; sleep 1; import -window root "$res/11-again.png"; xdotool key ctrl+c; sleep 2; timeout 10 xclip -selection clipboard -t image/png -o > "$res/again.png"
 check "the key a second time takes the same area" "$(size "$res/again.png")" "$got"; near "now without the window" "$(pixel "$res/again.png" 200,200)" '#3366cc'
+echo "== own keys"
+kept() { python3 -c 'import json, os, sys; print(json.load(open(os.path.expanduser("~/.local/share/NitSnap/settings.json")))[sys.argv[1]])' "$1"; }
+xdotool key Escape; sleep 1; nitsnap --keys; sleep 3; xdotool key Return; sleep 1; import -window root "$res/12-keys.png"; xdotool key shift+Print; sleep 2; check "a new key for an area" "$(kept Hotkey)" "Shift+PrintScreen"
+xdotool key Return; sleep 1; xdotool key ctrl+Print; sleep 2; import -window root "$res/13-keys-swapped.png"; check "a key that NitSnap itself uses changes places" "$(kept Hotkey) $(kept ScreenHotkey)" "Ctrl+PrintScreen Shift+PrintScreen"
+xdotool key Escape; sleep 1; xdotool key ctrl+Print; sleep 3; import -window root "$res/14-own-key.png"; near "the new key takes a screenshot" "$(pixel "$res/14-own-key.png" 50,880)" '#1d386f'
+xdotool key Escape; sleep 1; xdotool key Print; sleep 2; import -window root "$res/15-old-key.png"; near "the old key is free" "$(pixel "$res/15-old-key.png" 50,880)" '#3366cc'
 nitsnap --quit; sleep 2
 if kill -0 $app 2>/dev/null; then echo "FAIL it does not quit"; bad=1; kill $app; else echo "ok   it quits"; fi
 

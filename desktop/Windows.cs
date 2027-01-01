@@ -103,18 +103,10 @@ class Surface : Control
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        bool cmd = (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0 && !e.KeyModifiers.HasFlag(KeyModifiers.Alt);
-        if (ed.KeyDown(Latin(e), cmd, e.KeyModifiers.HasFlag(KeyModifiers.Shift))) e.Handled = true;
+        if (ed.KeyDown(e.Key, e.KeyModifiers, DeskKeys.Name(e.Key, e.PhysicalKey))) e.Handled = true;
     }
     protected override void OnTextInput(TextInputEventArgs e) { ed.AddText(e.Text); e.Handled = true; }
 
-    /// The shortcuts must work in any keyboard layout.
-    static Key Latin(KeyEventArgs e)
-    {
-        if (e.Key is >= Key.A and <= Key.Z or >= Key.D0 and <= Key.D9) return e.Key;
-        var n = e.PhysicalKey.ToString(); if (n.StartsWith("Digit")) n = "D" + n[5..];
-        return (n.Length == 1 || n.Length == 2 && n[0] == 'D') && Enum.TryParse<Key>(n, out var k) ? k : e.Key;
-    }
 
     public override void Render(DrawingContext c)
     {

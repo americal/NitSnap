@@ -6,7 +6,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>NitSnap</AssemblyName>
     <RootNamespace>NitSnap</RootNamespace>
-    <Version>1.5.0</Version>
+    <Version>1.5.1</Version>
     <Product>NitSnap</Product>
     <Company>Michael Shapar</Company>
     <Authors>Michael Shapar</Authors>
@@ -33,6 +33,7 @@
     <Compile Include="..\src\Figures.cs" />
     <Compile Include="..\src\Emoji.cs" />
     <Compile Include="..\src\Accents.cs" />
+    <Compile Include="..\src\Keymap.cs" />
     <Compile Include="..\src\News.cs" />
     <Compile Include="..\src\Qr.cs" />
     <Compile Include="..\src\QrTest.cs" />

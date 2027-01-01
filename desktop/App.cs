@@ -19,6 +19,7 @@ namespace NitSnap;
 /// nitsnap --screen       copy the whole monitor at once
 /// nitsnap --all          copy all monitors at once
 /// nitsnap --history      recent screenshots
+/// nitsnap --keys         choose your own keys
 /// nitsnap --about        version and author
 /// nitsnap --quit         stop the running copy
 /// nitsnap --background   start without taking a screenshot (used at login)
@@ -28,6 +29,7 @@ namespace NitSnap;
 static class Program
 {
     public static string[] Args;
+    public static Settings Settings { get => App.Settings; set => App.Settings = value; } // the name that Keymap knows
 
     [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "mallopt")] static extern int MallOpt(int what, int value);
     /// Linux keeps the memory of freed pictures for later, hundreds of megabytes of it. With a fixed limit every large block goes back at once.
@@ -44,7 +46,7 @@ static class Program
         App.Settings = Settings.Load(); L.Use(App.Settings.Language);
         if (!args.Any(a => a is "--uitest" or "--shot"))
         {
-            string cmd = args.Contains("--quit") ? "quit" : args.Contains("--history") ? "history" : args.Contains("--about") ? "about" : args.Contains("--update") ? "update" : args.Contains("--screen") ? "screen" : args.Contains("--all") ? "all" : args.Contains("--background") ? "nothing" : "capture";
+            string cmd = args.Contains("--quit") ? "quit" : args.Contains("--history") ? "history" : args.Contains("--keys") ? "keys" : args.Contains("--about") ? "about" : args.Contains("--update") ? "update" : args.Contains("--screen") ? "screen" : args.Contains("--all") ? "all" : args.Contains("--background") ? "nothing" : "capture";
             if (Remote.Send(cmd) || cmd == "quit") return 0;
         }
         Frames.Use();
@@ -146,11 +148,12 @@ class App : Application
         TrayIcon.SetIcons(this, new TrayIcons { tray });
         _ = SetTheme(); if (PlatformSettings != null) PlatformSettings.ColorValuesChanged += (_, _) => _ = SetTheme();
         SetHotkeys(); StartUpdates();
-        _ = Remote.Listen(cmd => { if (cmd == "capture") Shoot(0); else if (cmd is "screen" or "all") Whole(cmd == "all", 0); else if (cmd == "history") ShowHistory(); else if (cmd == "about") new AboutWindow().Show(); else if (cmd == "update") LookForUpdate(true); else if (cmd == "quit") Quit(); });
+        _ = Remote.Listen(cmd => { if (cmd == "capture") Shoot(0); else if (cmd is "screen" or "all") Whole(cmd == "all", 0); else if (cmd == "history") ShowHistory(); else if (cmd == "keys") ShowKeys(); else if (cmd == "about") new AboutWindow().Show(); else if (cmd == "update") LookForUpdate(true); else if (cmd == "quit") Quit(); });
         if (OperatingSystem.IsMacOS() && !Mac.Allowed) AskMac();
         else if (a.Contains("--capture")) Shoot(0);
         else if (a.Contains("--screen") || a.Contains("--all")) Whole(a.Contains("--all"), 300);
         else if (a.Contains("--history")) ShowHistory();
+        else if (a.Contains("--keys")) ShowKeys();
         else if (a.Contains("--about")) new AboutWindow().Show();
         else if (a.Contains("--update")) LookForUpdate(true);
         else if (keyTaken && !a.Contains("--background")) KeyHelp();
@@ -214,12 +217,20 @@ class App : Application
     // ---------- key and menu ----------
     void SetHotkeys()
     {
-        for (int i = 1; i <= 3; i++) { keys[i]?.Dispose(); keys[i] = null; }
-        keys[1] = Hotkey.Make(Settings.Hotkey, 1, Hotkey.Choices, () => Dispatcher.UIThread.Post(() => Shoot(0)));
-        if (Settings.ScreenHotkey != "") keys[2] = Hotkey.Make(Settings.ScreenHotkey, 2, Hotkey.MoreChoices, () => Dispatcher.UIThread.Post(() => Whole(false, 0)));
-        if (Settings.AllHotkey != "") keys[3] = Hotkey.Make(Settings.AllHotkey, 3, Hotkey.MoreChoices, () => Dispatcher.UIThread.Post(() => Whole(true, 0)));
-        keyTaken = keys[1] == null;
+        foreach (var k in keys) k?.Halt(); for (int i = 1; i <= 3; i++) { keys[i]?.Dispose(); keys[i] = null; }
+        for (int i = 1; i <= 3; i++)
+        {
+            int n = i; string id = Keymap.All[i - 1].Id, key = Keymap.Of(id); if (key == "") continue;
+            keys[i] = Hotkey.Make(key, i, () => Dispatcher.UIThread.Post(() => { if (KeyBox.Open is { } box) box.Press(key); else if (n == 1) Shoot(0); else Whole(n == 3, 0); })); // a field that waits for a key gets it
+        }
+        keyTaken = keys[1] == null && Keymap.Of("area") != "";
         MakeMenu();
+    }
+    KeysWindow keysWindow;
+    void ShowKeys()
+    {
+        if (keysWindow != null) { keysWindow.Activate(); return; }
+        keysWindow = new KeysWindow(id => { SetHotkeys(); return id == null || keys[Array.FindIndex(Keymap.All, c => c.Id == id) + 1] != null || Keymap.Of(id) == ""; }); keysWindow.Closed += (_, _) => keysWindow = null; keysWindow.Show();
     }
 
     void KeyHelp() => new MessageWindow("NitSnap", Capture.Wayland
@@ -249,30 +260,14 @@ class App : Application
             (to ?? m).Items.Add(i);
         }
         if (marked) { Add(L.T("NitSnap {0} is available", "Вышла версия NitSnap {0}", Updates.Newest.ToString(3)), OpenDownload); m.Items.Add(new NativeMenuItemSeparator()); }
-        string Key(int id, string set, (string Id, string Title)[] list) { var t = list.FirstOrDefault(c => c.Id == set).Title; return Capture.Wayland || set == "" || t == null ? "" : keys[id] != null ? $"  ({t})" : "  (" + L.T("{0} is taken", "{0} занята", t) + ")"; }
-        Add(L.T("Capture an area", "Снимок области") + Key(1, keys[1]?.Id ?? Settings.Hotkey, Hotkey.Choices), () => Shoot(300));
-        Add(L.T("Capture this monitor", "Снимок этого экрана") + Key(2, Settings.ScreenHotkey, Hotkey.MoreChoices), () => Whole(false, 300));
-        Add(L.T("Capture all monitors", "Снимок всех экранов") + Key(3, Settings.AllHotkey, Hotkey.MoreChoices), () => Whole(true, 300));
+        string Key(int i) { var t = Keymap.Short(Keymap.All[i - 1].Id); return Capture.Wayland || t == "" ? "" : keys[i] != null ? $"  ({t})" : "  (" + L.T("{0} is taken", "{0} занята", t) + ")"; }
+        Add(L.T("Capture an area", "Снимок области") + Key(1), () => Shoot(300));
+        Add(L.T("Capture this monitor", "Снимок этого экрана") + Key(2), () => Whole(false, 300));
+        Add(L.T("Capture all monitors", "Снимок всех экранов") + Key(3), () => Whole(true, 300));
         Add(L.T("Recent screenshots", "Последние снимки"), ShowHistory);
         m.Items.Add(new NativeMenuItemSeparator());
-        if (!Capture.Wayland)
-        {
-            var sub = new NativeMenu();
-            foreach (var (id, title) in Hotkey.Choices) Add(title, () => { Settings.Hotkey = id; Settings.Save(); SetHotkeys(); if (keyTaken) KeyHelp(); }, (keys[1]?.Id ?? Settings.Hotkey) == id, sub);
-            m.Items.Add(new NativeMenuItem(L.T("Key for an area", "Клавиша: область")) { Menu = sub });
-            // The same key cannot do two things: choosing it for one takes it from the other.
-            foreach (bool all in new[] { false, true })
-            {
-                sub = new NativeMenu();
-                foreach (var (id, title) in Hotkey.MoreChoices.Prepend(("", L.T("No key", "Без клавиши")))) Add(title, () =>
-                {
-                    string mine = all ? Settings.AllHotkey : Settings.ScreenHotkey, other = all ? Settings.ScreenHotkey : Settings.AllHotkey; if (id != "" && id == other) other = mine;
-                    (Settings.ScreenHotkey, Settings.AllHotkey) = all ? (other, id) : (id, other); Settings.Save(); SetHotkeys();
-                }, (all ? Settings.AllHotkey : Settings.ScreenHotkey) == id, sub);
-                m.Items.Add(new NativeMenuItem(all ? L.T("Key for all monitors", "Клавиша: все экраны") : L.T("Key for this monitor", "Клавиша: весь экран")) { Menu = sub });
-            }
-        }
-        else Add(L.T("Set the screenshot key…", "Назначить клавишу снимка…"), KeyHelp);
+        Add(L.T("Keyboard shortcuts", "Сочетания клавиш") + "…", ShowKeys);
+        if (Capture.Wayland) Add(L.T("Set the screenshot key…", "Назначить клавишу снимка…"), KeyHelp);
         if (OperatingSystem.IsLinux())
         {
             var have = Ocr.Installed(); var on = (Settings.TextLanguages ?? Array.Empty<string>()).Where(have.Contains).ToList(); var text = new NativeMenu();
@@ -588,24 +583,19 @@ static class Autostart
 /// A key that works in every program.
 abstract class Hotkey : IDisposable
 {
-    public string Id, Title;
+    public string Title;
     public abstract void Dispose();
+    /// Dispose will follow, so that several keys end at the same time.
+    public virtual void Halt() { }
 
-    public static (string Id, string Title)[] Choices => OperatingSystem.IsMacOS()
-        ? new[] { ("cmd-shift-2", "⇧⌘2"), ("ctrl-alt-s", "⌃⌥S"), ("f13", "F13 (Print Screen)") }
-        : new[] { ("print", "Print Screen"), ("pause", "Pause"), ("scroll", "Scroll Lock") };
-    /// Keys for the whole monitor and for all monitors.
-    public static (string Id, string Title)[] MoreChoices => OperatingSystem.IsMacOS()
-        ? new[] { ("alt-cmd-shift-2", "⌥⇧⌘2"), ("ctrl-cmd-shift-2", "⌃⇧⌘2"), ("ctrl-alt-a", "⌃⌥A"), ("ctrl-alt-d", "⌃⌥D") }
-        : new[] { ("ctrl-print", "Ctrl+Print Screen"), ("ctrl-shift-print", "Ctrl+Shift+Print Screen"), ("shift-print", "Shift+Print Screen"), ("shift-pause", "Shift+Pause"), ("shift-scroll", "Shift+Scroll Lock") };
-
-    public static Hotkey Make(string id, int slot, (string Id, string Title)[] choices, Action pressed)
+    /// "key" is written as in Keymap.
+    public static Hotkey Make(string key, int slot, Action pressed)
     {
-        var c = choices.FirstOrDefault(x => x.Id == id); if (c.Id == null) c = choices[0];
         try
         {
-            Hotkey h = OperatingSystem.IsMacOS() ? MacHotkey.Try(c.Id, slot, pressed) : OperatingSystem.IsLinux() && !Capture.Wayland ? X11Hotkey.Try(c.Id, pressed) : null;
-            if (h != null) { h.Id = c.Id; h.Title = c.Title; } else App.Log("key not available: " + c.Id);
+            var p = key.Split('+'); uint Mods(uint shift, uint ctrl, uint alt, uint cmd) => (p.Contains("Shift") ? shift : 0) | (p.Contains("Ctrl") ? ctrl : 0) | (p.Contains("Alt") ? alt : 0) | (p.Contains("Cmd") ? cmd : 0);
+            Hotkey h = OperatingSystem.IsMacOS() ? MacHotkey.Try(p[^1], Mods(0x200, 0x1000, 0x800, 0x100), slot, pressed) : OperatingSystem.IsLinux() && !Capture.Wayland ? X11Hotkey.Try(p[^1], Mods(1, 4, 8, 64), pressed) : null;
+            if (h != null) h.Title = Keymap.Title(key, false); else App.Log("key not available: " + key);
             return h;
         }
         catch (Exception ex) { App.Log("key: " + ex); return null; }
@@ -631,11 +621,12 @@ unsafe class MacHotkey : Hotkey
         return 0;
     }
 
-    public static MacHotkey Try(string id, int slot, Action act)
+    public static MacHotkey Try(string name, uint mods, int slot, Action act)
     {
+        if (!DeskKeys.MacCodes.TryGetValue(name, out uint code)) return null;
         pressed[slot] = act; var target = GetApplicationEventTarget();
         if (!installed) { var spec = new Spec { Class = 0x6B657962 /* keyb */, Kind = 5 }; if (InstallEventHandler(target, &Handler, 1, &spec, IntPtr.Zero, out _) != 0) return null; installed = true; }
-        var (code, mods) = id switch { "ctrl-alt-s" => (1u, 0x1800u), "ctrl-alt-a" => (0u, 0x1800u), "ctrl-alt-d" => (2u, 0x1800u), "alt-cmd-shift-2" => (19u, 0xB00u), "ctrl-cmd-shift-2" => (19u, 0x1300u), "f13" => (105u, 0u), _ => (19u, 0x300u) };
+
         return RegisterEventHotKey(code, mods, new KeyId { Signature = 0x4E697453, Id = (uint)slot }, target, 0, out var k) == 0 ? new MacHotkey { key = k } : null;
     }
     public override void Dispose() { if (key != IntPtr.Zero) UnregisterEventHotKey(key); key = IntPtr.Zero; }
@@ -658,10 +649,10 @@ unsafe class X11Hotkey : Hotkey
     [UnmanagedCallersOnly] static int OnError(IntPtr d, IntPtr e) { failed = true; return 0; }
     volatile bool stop; Thread thread;
 
-    public static X11Hotkey Try(string id, Action act)
+    public static X11Hotkey Try(string name, uint with, Action act)
     {
         var d = X11.XOpenDisplay(IntPtr.Zero); if (d == IntPtr.Zero) return null;
-        int code = XKeysymToKeycode(d, id.Split('-')[^1] switch { "pause" => 0xFF13, "scroll" => 0xFF14, _ => 0xFF61 }); uint with = (id.Contains("shift") ? 1u : 0) | (id.Contains("ctrl") ? 4u : 0);
+        int code = XKeysymToKeycode(d, DeskKeys.X11Sign(name));
         if (code == 0) { X11.XCloseDisplay(d); return null; }
         failed = false; delegate* unmanaged<IntPtr, IntPtr, int> f = &OnError; var old = XSetErrorHandler((IntPtr)f);
         foreach (uint locks in new uint[] { 0, 2, 16, 18 }) XGrabKey(d, code, locks | with, X11.XDefaultRootWindow(d), 0, 1, 1); // with Caps Lock and Num Lock too
@@ -679,5 +670,6 @@ unsafe class X11Hotkey : Hotkey
         }
         X11.XCloseDisplay(d); // also releases the key
     }
+    public override void Halt() => stop = true;
     public override void Dispose() { stop = true; thread?.Join(2000); }
 }
