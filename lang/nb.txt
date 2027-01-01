@@ -14,7 +14,7 @@
 14 Angre
 15 Gjør om
 16 Fargepipette
-17 Kopier tekst fra bildet
+17 Kopier tekst eller QR-kode
 18 Fest på skjermen
 19 Lukk
 20 Lagre til fil
@@ -161,7 +161,7 @@
 161 NitSnap oppdaterer seg selv og viser nyhetene. Du kan slå det av i innstillingene.
 162 NitSnap {0} er tilgjengelig
 163 Klikk for å åpne nedlastingssiden
-164 Se etter oppdateringer automatisk
+164 Si fra om nye versjoner
 165 Se etter oppdateringer
 166 NitSnap sier fra når det finnes en nyere versjon
 167 Installert:
@@ -181,3 +181,26 @@
 181 Verktøylinjen får plass på små skjermer
 182 Store skjermbilder kopieres raskere og bruker mindre minne
 183 Emojier trenger en skrift i farger, for eksempel pakken {0}
+184 Farge
+185 Blå
+186 Grønn
+187 Rød
+188 Lilla
+189 Rosa
+190 Oransje
+191 Grå
+192 Egen farge
+193 Velg fargen på NitSnap: sju ferdige eller din egen
+194 Spotlys
+195 Dra for å velge et område, eller klikk på et vindu
+196 siste område
+197 Klikk her for å oppdatere.
+198 QR-kode
+199 Åpne lenken
+200 Nye versjoner
+201 Bare si fra
+202 Ingen påminnelser
+203 Ett klikk tar et helt vindu
+204 Tast R gjentar området fra det siste skjermbildet
+205 Spotlys, tast S: alt rundt det viktigste blir mørkt
+206 QR-koder leses rett fra skjermen

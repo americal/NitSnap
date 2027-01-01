@@ -14,7 +14,7 @@
 14 Anulare
 15 Refacere
 16 Pipetă
-17 Copiază textul din imagine
+17 Copiază textul sau codul QR
 18 Fixează pe ecran
 19 Închide
 20 Salvează în fișier
@@ -161,7 +161,7 @@
 161 NitSnap se actualizează singur și arată ce este nou. Puteți opri asta din setări.
 162 Este disponibil NitSnap {0}
 163 Clic pentru a deschide pagina de descărcare
-164 Caută actualizări automat
+164 Anunță-mă despre versiuni noi
 165 Caută actualizări
 166 NitSnap vă anunță când apare o versiune mai nouă
 167 Instalată:
@@ -181,3 +181,26 @@
 181 Bara de instrumente încape pe ecrane mici
 182 Capturile mari se copiază mai repede și ocupă mai puțină memorie
 183 Emoji au nevoie de un font color, de exemplu pachetul {0}
+184 Culoare
+185 Albastru
+186 Verde
+187 Roșu
+188 Mov
+189 Roz
+190 Portocaliu
+191 Gri
+192 Culoare proprie
+193 Alegeți culoarea NitSnap: șapte gata pregătite sau una proprie
+194 Reflector
+195 Trageți pentru a selecta o zonă sau faceți clic pe o fereastră
+196 ultima zonă
+197 Faceți clic aici pentru actualizare.
+198 Cod QR
+199 Deschide linkul
+200 Versiuni noi
+201 Doar anunță-mă
+202 Fără notificări
+203 Un clic capturează o fereastră întreagă
+204 Tasta R repetă zona ultimei capturi
+205 Reflector, tasta S: totul în jurul lucrului principal se întunecă
+206 Codurile QR se citesc direct de pe ecran

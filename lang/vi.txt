@@ -14,7 +14,7 @@
 14 Hoàn tác
 15 Làm lại
 16 Lấy màu
-17 Sao chép văn bản từ ảnh
+17 Sao chép văn bản hoặc mã QR
 18 Ghim lên màn hình
 19 Đóng
 20 Lưu vào tệp
@@ -161,7 +161,7 @@
 161 NitSnap tự cập nhật và cho biết có gì mới. Bạn có thể tắt trong phần cài đặt.
 162 Đã có NitSnap {0}
 163 Nhấp để mở trang tải về
-164 Tự động kiểm tra cập nhật
+164 Báo cho tôi khi có phiên bản mới
 165 Kiểm tra cập nhật
 166 NitSnap báo cho bạn khi có phiên bản mới hơn
 167 Đã cài:
@@ -181,3 +181,26 @@
 181 Thanh công cụ vừa với màn hình nhỏ
 182 Ảnh chụp lớn được sao chép nhanh hơn và tốn ít bộ nhớ hơn
 183 Emoji cần phông chữ màu, ví dụ gói {0}
+184 Màu sắc
+185 Xanh dương
+186 Xanh lá
+187 Đỏ
+188 Tím
+189 Hồng
+190 Cam
+191 Xám
+192 Màu của bạn
+193 Chọn màu cho NitSnap: bảy màu có sẵn hoặc màu của riêng bạn
+194 Đèn rọi
+195 Kéo để chọn vùng hoặc nhấp vào cửa sổ
+196 vùng gần nhất
+197 Nhấp vào đây để cập nhật.
+198 Mã QR
+199 Mở liên kết
+200 Phiên bản mới
+201 Chỉ thông báo
+202 Không nhắc
+203 Một cú nhấp chụp cả cửa sổ
+204 Phím R chọn lại vùng của ảnh chụp gần nhất
+205 Đèn rọi, phím S: mọi thứ quanh phần chính tối đi
+206 Mã QR được đọc ngay từ màn hình

@@ -14,7 +14,7 @@
 14 Zpět
 15 Znovu
 16 Kapátko
-17 Kopírovat text z obrázku
+17 Kopírovat text nebo QR kód
 18 Připnout na obrazovku
 19 Zavřít
 20 Uložit do souboru
@@ -161,7 +161,7 @@
 161 NitSnap se aktualizuje sám a ukáže, co je nového. Můžete to vypnout v nastavení.
 162 NitSnap {0} je k dispozici
 163 Kliknutím otevřete stránku ke stažení
-164 Automaticky hledat aktualizace
+164 Upozorňovat na nové verze
 165 Hledat aktualizace
 166 NitSnap oznámí, když vyjde novější verze
 167 Nainstalovaná:
@@ -181,3 +181,26 @@
 181 Panel nástrojů se vejde na malé obrazovky
 182 Velké snímky se kopírují rychleji a zabírají méně paměti
 183 Emoji potřebují barevné písmo, například balíček {0}
+184 Barva
+185 Modrá
+186 Zelená
+187 Červená
+188 Fialová
+189 Růžová
+190 Oranžová
+191 Šedá
+192 Vlastní barva
+193 Vyberte si barvu NitSnapu: sedm hotových nebo vlastní
+194 Reflektor
+195 Vyberte oblast tažením nebo klikněte na okno
+196 poslední oblast
+197 Kliknutím sem aktualizujete.
+198 QR kód
+199 Otevřít odkaz
+200 Nové verze
+201 Jen upozornit
+202 Nepřipomínat
+203 Jedním kliknutím zachytíte celé okno
+204 Klávesa R zopakuje oblast posledního snímku
+205 Reflektor, klávesa S: vše kolem hlavní věci ztmavne
+206 QR kódy se čtou přímo z obrazovky

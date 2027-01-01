@@ -14,7 +14,7 @@
 14 Annulla
 15 Ripeti
 16 Contagocce
-17 Copia il testo dall'immagine
+17 Copia testo o codice QR
 18 Fissa sullo schermo
 19 Chiudi
 20 Salva in un file
@@ -161,7 +161,7 @@
 161 NitSnap si aggiorna da solo e mostra le novità. Puoi disattivarlo nelle impostazioni.
 162 NitSnap {0} è disponibile
 163 Fai clic per aprire la pagina di download
-164 Cerca aggiornamenti automaticamente
+164 Avvisami delle nuove versioni
 165 Cerca aggiornamenti
 166 NitSnap ti avvisa quando esce una versione più recente
 167 Installata:
@@ -181,3 +181,26 @@
 181 La barra degli strumenti sta anche sugli schermi piccoli
 182 Gli screenshot grandi si copiano più in fretta e occupano meno memoria
 183 Gli emoji richiedono un carattere a colori, per esempio il pacchetto {0}
+184 Colore
+185 Blu
+186 Verde
+187 Rosso
+188 Viola
+189 Rosa
+190 Arancione
+191 Grigio
+192 Colore personale
+193 Scegli il colore di NitSnap: sette già pronti o uno tuo
+194 Riflettore
+195 Trascina per selezionare un'area o fai clic su una finestra
+196 ultima area
+197 Fai clic qui per aggiornare.
+198 Codice QR
+199 Apri il link
+200 Nuove versioni
+201 Avvisami soltanto
+202 Nessun avviso
+203 Un clic cattura un'intera finestra
+204 Il tasto R ripete l'area dell'ultimo screenshot
+205 Riflettore, tasto S: tutto intorno alla cosa principale si scurisce
+206 I codici QR si leggono direttamente dallo schermo

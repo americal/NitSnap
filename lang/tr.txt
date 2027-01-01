@@ -14,7 +14,7 @@
 14 Geri al
 15 Yinele
 16 Renk seçici
-17 Görüntüdeki metni kopyala
+17 Metni veya QR kodunu kopyala
 18 Ekrana sabitle
 19 Kapat
 20 Dosyaya kaydet
@@ -161,7 +161,7 @@
 161 NitSnap kendini günceller ve yenilikleri gösterir. Bunu ayarlardan kapatabilirsiniz.
 162 NitSnap {0} çıktı
 163 İndirme sayfasını açmak için tıklayın
-164 Güncellemeleri otomatik denetle
+164 Yeni sürümleri bildir
 165 Güncellemeleri denetle
 166 NitSnap yeni bir sürüm çıkınca haber verir
 167 Yüklü:
@@ -181,3 +181,26 @@
 181 Araç çubuğu küçük ekranlara sığar
 182 Büyük ekran görüntüleri daha hızlı kopyalanır ve daha az bellek kullanır
 183 Emoji için renkli bir yazı tipi gerekir, örneğin {0} paketi
+184 Renk
+185 Mavi
+186 Yeşil
+187 Kırmızı
+188 Mor
+189 Pembe
+190 Turuncu
+191 Gri
+192 Kendi renginiz
+193 NitSnap'in rengini seçin: yedi hazır renk veya kendi renginiz
+194 Spot ışığı
+195 Alan seçmek için sürükleyin veya bir pencereye tıklayın
+196 son alan
+197 Güncellemek için buraya tıklayın.
+198 QR kodu
+199 Bağlantıyı aç
+200 Yeni sürümler
+201 Yalnızca bildir
+202 Hatırlatma yok
+203 Tek tıkla bütün bir pencere
+204 R tuşu son ekran görüntüsünün alanını yineler
+205 Spot ışığı, S tuşu: önemli olanın çevresi kararır
+206 QR kodları doğrudan ekrandan okunur

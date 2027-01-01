@@ -14,7 +14,7 @@
 14 Urungkan
 15 Ulangi
 16 Pipet warna
-17 Salin teks dari gambar
+17 Salin teks atau kode QR
 18 Sematkan di layar
 19 Tutup
 20 Simpan ke file
@@ -161,7 +161,7 @@
 161 NitSnap memperbarui diri dan menampilkan yang baru. Anda dapat mematikannya di pengaturan.
 162 NitSnap {0} tersedia
 163 Klik untuk membuka halaman unduhan
-164 Periksa pembaruan otomatis
+164 Beri tahu saya tentang versi baru
 165 Periksa pembaruan
 166 NitSnap memberi tahu saat ada versi yang lebih baru
 167 Terpasang:
@@ -181,3 +181,26 @@
 181 Bilah alat muat di layar kecil
 182 Tangkapan layar besar disalin lebih cepat dan memakai lebih sedikit memori
 183 Emoji memerlukan fon berwarna, misalnya paket {0}
+184 Warna
+185 Biru
+186 Hijau
+187 Merah
+188 Ungu
+189 Merah muda
+190 Oranye
+191 Abu-abu
+192 Warna sendiri
+193 Pilih warna NitSnap: tujuh warna siap pakai atau warna Anda sendiri
+194 Lampu sorot
+195 Seret untuk memilih area atau klik jendela
+196 area terakhir
+197 Klik di sini untuk memperbarui.
+198 Kode QR
+199 Buka tautan
+200 Versi baru
+201 Hanya beri tahu
+202 Tanpa pengingat
+203 Satu klik mengambil seluruh jendela
+204 Tombol R mengulang area tangkapan layar terakhir
+205 Lampu sorot, tombol S: semua di sekitar hal utama menjadi gelap
+206 Kode QR dibaca langsung dari layar

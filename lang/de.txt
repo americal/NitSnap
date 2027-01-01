@@ -14,7 +14,7 @@
 14 Rückgängig
 15 Wiederholen
 16 Farbpipette
-17 Text aus Bild kopieren
+17 Text oder QR-Code lesen
 18 Am Bildschirm anheften
 19 Schließen
 20 In Datei speichern
@@ -161,7 +161,7 @@
 161 NitSnap aktualisiert sich selbst und zeigt, was neu ist. In den Einstellungen lässt sich das ausschalten.
 162 NitSnap {0} ist verfügbar
 163 Klicken, um die Download-Seite zu öffnen
-164 Automatisch nach Updates suchen
+164 Über neue Versionen informieren
 165 Nach Updates suchen
 166 NitSnap sagt Bescheid, wenn es eine neuere Version gibt
 167 Installiert:
@@ -181,3 +181,26 @@
 181 Die Werkzeugleiste passt auf kleine Bildschirme
 182 Große Screenshots werden schneller kopiert und brauchen weniger Speicher
 183 Emojis brauchen eine farbige Schrift, zum Beispiel das Paket {0}
+184 Farbe
+185 Blau
+186 Grün
+187 Rot
+188 Lila
+189 Rosa
+190 Orange
+191 Grau
+192 Eigene Farbe
+193 Die Farbe von NitSnap ist wählbar: sieben fertige oder eine eigene
+194 Spotlight
+195 Bereich aufziehen oder Fenster anklicken
+196 letzter Bereich
+197 Zum Aktualisieren hier klicken.
+198 QR-Code
+199 Link öffnen
+200 Neue Versionen
+201 Nur informieren
+202 Nicht erinnern
+203 Ein Klick nimmt ein ganzes Fenster auf
+204 Taste R wiederholt den Bereich des letzten Screenshots
+205 Spotlight, Taste S: Alles um das Wichtige herum wird dunkel
+206 QR-Codes werden direkt vom Bildschirm gelesen

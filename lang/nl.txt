@@ -14,7 +14,7 @@
 14 Ongedaan maken
 15 Opnieuw
 16 Kleurpipet
-17 Tekst uit afbeelding kopiëren
+17 Tekst of QR-code kopiëren
 18 Vastzetten op het scherm
 19 Sluiten
 20 Opslaan in bestand
@@ -161,7 +161,7 @@
 161 NitSnap werkt zichzelf bij en laat zien wat er nieuw is. U kunt dit uitzetten in de instellingen.
 162 NitSnap {0} is beschikbaar
 163 Klik om de downloadpagina te openen
-164 Automatisch naar updates zoeken
+164 Nieuwe versies melden
 165 Naar updates zoeken
 166 NitSnap meldt het als er een nieuwere versie is
 167 Geïnstalleerd:
@@ -181,3 +181,26 @@
 181 De werkbalk past op kleine schermen
 182 Grote schermafbeeldingen worden sneller gekopieerd en gebruiken minder geheugen
 183 Emoji hebben een kleurenlettertype nodig, bijvoorbeeld het pakket {0}
+184 Kleur
+185 Blauw
+186 Groen
+187 Rood
+188 Paars
+189 Roze
+190 Oranje
+191 Grijs
+192 Eigen kleur
+193 Kies de kleur van NitSnap: zeven kant-en-klare of je eigen kleur
+194 Spotlight
+195 Sleep om een gebied te selecteren of klik op een venster
+196 laatste gebied
+197 Klik hier om bij te werken.
+198 QR-code
+199 Link openen
+200 Nieuwe versies
+201 Alleen melden
+202 Geen herinneringen
+203 Met één klik een heel venster vastleggen
+204 Toets R herhaalt het gebied van de laatste schermafbeelding
+205 Spotlight, toets S: alles rond het belangrijkste wordt donker
+206 QR-codes worden direct van het scherm gelezen

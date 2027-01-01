@@ -14,7 +14,7 @@
 14 Fortryd
 15 Gentag
 16 Farvepipette
-17 Kopiér tekst fra billedet
+17 Kopiér tekst eller QR-kode
 18 Fastgør på skærmen
 19 Luk
 20 Gem som fil
@@ -161,7 +161,7 @@
 161 NitSnap opdaterer sig selv og viser nyhederne. Du kan slå det fra i indstillingerne.
 162 NitSnap {0} er klar til hentning
 163 Klik for at åbne siden med filerne
-164 Søg automatisk efter opdateringer
+164 Giv besked om nye versioner
 165 Søg efter opdateringer
 166 NitSnap siger til, når der er en nyere version
 167 Installeret:
@@ -181,3 +181,26 @@
 181 Værktøjslinjen passer på små skærme
 182 Store skærmbilleder kopieres hurtigere og bruger mindre hukommelse
 183 Emojier kræver en skrifttype i farver, for eksempel pakken {0}
+184 Farve
+185 Blå
+186 Grøn
+187 Rød
+188 Lilla
+189 Lyserød
+190 Orange
+191 Grå
+192 Egen farve
+193 Vælg farven på NitSnap: syv færdige eller din egen
+194 Spotlys
+195 Træk for at vælge et område, eller klik på et vindue
+196 seneste område
+197 Klik her for at opdatere.
+198 QR-kode
+199 Åbn linket
+200 Nye versioner
+201 Giv kun besked
+202 Ingen påmindelser
+203 Ét klik tager et helt vindue
+204 Tast R gentager området fra det seneste skærmbillede
+205 Spotlys, tast S: alt omkring det vigtigste bliver mørkt
+206 QR-koder læses direkte fra skærmen

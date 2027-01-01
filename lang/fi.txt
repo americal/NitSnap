@@ -14,7 +14,7 @@
 14 Kumoa
 15 Tee uudelleen
 16 Väripipetti
-17 Kopioi teksti kuvasta
+17 Kopioi teksti tai QR-koodi
 18 Kiinnitä näytölle
 19 Sulje
 20 Tallenna tiedostoon
@@ -161,7 +161,7 @@
 161 NitSnap päivittyy itse ja näyttää, mitä uutta on. Voit poistaa tämän käytöstä asetuksissa.
 162 NitSnap {0} on saatavilla
 163 Avaa lataussivu napsauttamalla
-164 Etsi päivityksiä automaattisesti
+164 Ilmoita uusista versioista
 165 Etsi päivityksiä
 166 NitSnap kertoo, kun uudempi versio ilmestyy
 167 Asennettu:
@@ -181,3 +181,26 @@
 181 Työkalupalkki mahtuu pienille näytöille
 182 Suuret kuvakaappaukset kopioituvat nopeammin ja vievät vähemmän muistia
 183 Emojit tarvitsevat värillisen fontin, esimerkiksi paketin {0}
+184 Väri
+185 Sininen
+186 Vihreä
+187 Punainen
+188 Violetti
+189 Vaaleanpunainen
+190 Oranssi
+191 Harmaa
+192 Oma väri
+193 Valitse NitSnapin väri: seitsemän valmista tai oma
+194 Valokeila
+195 Valitse alue vetämällä tai napsauta ikkunaa
+196 viimeisin alue
+197 Päivitä napsauttamalla tätä.
+198 QR-koodi
+199 Avaa linkki
+200 Uudet versiot
+201 Ilmoita vain
+202 Ei muistutuksia
+203 Yksi napsautus kaappaa koko ikkunan
+204 Näppäin R toistaa viimeisimmän kaappauksen alueen
+205 Valokeila, näppäin S: kaikki tärkeimmän ympärillä tummenee
+206 QR-koodit luetaan suoraan näytöltä

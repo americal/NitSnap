@@ -14,7 +14,7 @@
 14 Visszavonás
 15 Újra
 16 Színválasztó
-17 Szöveg másolása a képről
+17 Szöveg vagy QR-kód másolása
 18 Rögzítés a képernyőn
 19 Bezárás
 20 Mentés fájlba
@@ -161,7 +161,7 @@
 161 A NitSnap magától frissül, és megmutatja az újdonságokat. Ezt a beállításokban kikapcsolhatja.
 162 Elérhető a NitSnap {0}
 163 Kattintson a letöltési oldal megnyitásához
-164 Frissítések automatikus keresése
+164 Értesítés az új verziókról
 165 Frissítések keresése
 166 A NitSnap szól, ha újabb verzió jelenik meg
 167 Telepített:
@@ -181,3 +181,26 @@
 181 Az eszköztár kis képernyőkön is elfér
 182 A nagy képernyőképek gyorsabban másolódnak és kevesebb memóriát foglalnak
 183 Az emojikhoz színes betűtípus kell, például a(z) {0} csomag
+184 Szín
+185 Kék
+186 Zöld
+187 Piros
+188 Lila
+189 Rózsaszín
+190 Narancssárga
+191 Szürke
+192 Saját szín
+193 Válassza ki a NitSnap színét: hét kész szín vagy egy saját
+194 Reflektor
+195 Jelöljön ki egy területet, vagy kattintson egy ablakra
+196 utolsó terület
+197 A frissítéshez kattintson ide.
+198 QR-kód
+199 Hivatkozás megnyitása
+200 Új verziók
+201 Csak értesítés
+202 Nincs emlékeztető
+203 Egy kattintás egy teljes ablakot rögzít
+204 Az R billentyű megismétli az utolsó kép területét
+205 Reflektor, S billentyű: a lényeg körül minden elsötétül
+206 A QR-kódok közvetlenül a képernyőről olvashatók

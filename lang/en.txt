@@ -14,7 +14,7 @@
 14 Undo
 15 Redo
 16 Color picker
-17 Copy text from image
+17 Copy text or QR code
 18 Pin to screen
 19 Close
 20 Save to file
@@ -161,7 +161,7 @@
 161 NitSnap updates itself and shows what is new. You can turn this off in the settings.
 162 NitSnap {0} is available
 163 Click to open the download page
-164 Check for updates automatically
+164 Tell me about new versions
 165 Check for updates
 166 NitSnap tells you when a newer version is out
 167 Installed:
@@ -181,3 +181,26 @@
 181 The toolbar fits on small screens
 182 Large screenshots are copied faster and take less memory
 183 Emoji need a color font, for example the package {0}
+184 Color
+185 Blue
+186 Green
+187 Red
+188 Purple
+189 Pink
+190 Orange
+191 Gray
+192 Your own color
+193 The color of NitSnap is up to you: seven ready ones or your own
+194 Spotlight
+195 Drag to select an area or click a window
+196 last area
+197 Click here to update.
+198 QR code
+199 Open the link
+200 New versions
+201 Only tell me
+202 No reminders
+203 One click takes a whole window
+204 Key R repeats the area of the last screenshot
+205 Spotlight, key S: everything around the main thing is dark
+206 QR codes are read right from the screen
