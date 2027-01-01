@@ -34,7 +34,7 @@ cat > "$app/Contents/Info.plist" <<EOF
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$version</string>
   <key>CFBundleVersion</key><string>$version</string>
-  <key>NSHumanReadableCopyright</key><string>© 2026 Michael Shapar. GNU GPL version 3</string>
+  <key>NSHumanReadableCopyright</key><string>© 2026-2027 Michael Shapar. GNU GPL version 3</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
@@ -46,5 +46,10 @@ codesign --force --deep --sign - "$app"   # no paid certificate: macOS asks the 
 codesign --verify --deep --strict "$app"
 
 mkdir "$work/dmg"; cp -R "$app" "$work/dmg/"; ln -s /Applications "$work/dmg/Applications"
-hdiutil create -quiet -volname NitSnap -srcfolder "$work/dmg" -ov -format UDZO "$out/NitSnap-$version-mac-$name.dmg"
+# The system sometimes still holds the new files ("Resource busy"), so try a few times.
+for try in 1 2 3 4 5; do
+  hdiutil create -volname NitSnap -srcfolder "$work/dmg" -ov -format UDZO "$out/NitSnap-$version-mac-$name.dmg" && break
+  [ "$try" = 5 ] && exit 1
+  sleep $((try * 5))
+done
 ls -l "$out"

@@ -45,7 +45,7 @@ cp -r "$work/app/." "$root/opt/nitsnap/"
 ln -s /opt/nitsnap/NitSnap "$root/usr/bin/nitsnap"
 cp "$work/nitsnap.desktop" "$root/usr/share/applications/"
 cp ../assets/logo.png "$root/usr/share/icons/hicolor/256x256/apps/nitsnap.png"
-{ printf 'NitSnap, https://github.com/americal/NitSnap\nCopyright 2026 Michael Shapar\nLicense: GPL-3.0-only, the full text is below. The licenses of the included libraries are in /opt/nitsnap/Licenses.txt\n\n'; cat ../LICENSE; } > "$root/usr/share/doc/nitsnap/copyright"
+{ printf 'NitSnap, https://github.com/americal/NitSnap\nCopyright 2026-2027 Michael Shapar\nLicense: GPL-3.0-only, the full text is below. The licenses of the included libraries are in /opt/nitsnap/Licenses.txt\n\n'; cat ../LICENSE; } > "$root/usr/share/doc/nitsnap/copyright"
 cat > "$root/DEBIAN/control" <<EOF
 Package: nitsnap
 Version: $version

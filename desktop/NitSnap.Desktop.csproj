@@ -10,7 +10,7 @@
     <Product>NitSnap</Product>
     <Company>Michael Shapar</Company>
     <Authors>Michael Shapar</Authors>
-    <Copyright>© 2026 Michael Shapar. GNU GPL version 3</Copyright>
+    <Copyright>© 2026-2027 Michael Shapar. GNU GPL version 3</Copyright>
     <Nullable>disable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
