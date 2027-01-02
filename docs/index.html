@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NitSnap: free screenshot tool for Windows, macOS and Linux</title>
+<meta name="description" content="NitSnap is a small, free, open-source screenshot tool. Select an area or a window, draw, blur, pin, copy text and QR codes. Screenshots look right even on HDR monitors.">
+<link rel="canonical" href="https://americal.github.io/NitSnap/">
+<link rel="alternate" hreflang="en" href="https://americal.github.io/NitSnap/">
+<link rel="alternate" hreflang="ru" href="https://americal.github.io/NitSnap/ru/">
+<link rel="alternate" hreflang="x-default" href="https://americal.github.io/NitSnap/">
+<link rel="icon" href="logo.png" type="image/png">
+<link rel="stylesheet" href="style.css">
+<meta name="theme-color" content="#0f1631">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="NitSnap">
+<meta property="og:title" content="NitSnap: free screenshot tool for Windows, macOS and Linux">
+<meta property="og:description" content="Select, mark up, copy. Screenshots that match your screen, even in HDR.">
+<meta property="og:url" content="https://americal.github.io/NitSnap/">
+<meta property="og:image" content="https://americal.github.io/NitSnap/en/hero.png">
+<meta property="og:image:width" content="1600">
+<meta property="og:image:height" content="900">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "NitSnap",
+  "description": "Free, open-source screenshot tool with drawing, blur, pinning, text and QR code recognition and correct HDR colors on Windows.",
+  "url": "https://americal.github.io/NitSnap/",
+  "image": "https://americal.github.io/NitSnap/logo.png",
+  "screenshot": "https://americal.github.io/NitSnap/en/hero.png",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "Windows 10, Windows 11, macOS 13 or newer, Linux",
+  "downloadUrl": "https://github.com/americal/NitSnap/releases/latest",
+  "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+  "sameAs": "https://github.com/americal/NitSnap",
+  "author": { "@type": "Person", "name": "Michael Shapar" },
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<div class="night">
+  <header>
+    <a class="brand" href="./"><img src="logo.png" width="34" height="34" alt="">NitSnap</a>
+    <nav aria-label="Main">
+      <a href="#features">Features</a>
+      <a href="#download">Download</a>
+      <a href="https://github.com/americal/NitSnap">GitHub</a>
+      <a href="ru/" hreflang="ru" lang="ru">Русский</a>
+    </nav>
+  </header>
+  <div class="hero">
+    <div class="in">
+      <h1>Screenshots that match your screen, even in HDR</h1>
+      <div><p>NitSnap is a small, free screenshot tool for Windows, macOS and Linux. Press the key, select an area or click a window, draw on it if you like, and copy it.</p>
+      <div class="get">
+        <a class="btn" id="get" href="https://github.com/americal/NitSnap/releases/latest/download/NitSnapSetup.exe">Download for Windows</a>
+        <a href="#download">All systems</a>
+      </div>
+      <small id="size">About 6 MB, no administrator rights needed. Free and open source, no account.</small></div>
+    </div>
+    <div class="stage"><img src="en/hero.png" width="1600" height="900" alt="The NitSnap editor: a selected area with an arrow, a frame, a highlighted line, numbered steps and a blurred card number, and the toolbar under it"></div>
+  </div>
+</div>
+
+<main id="main">
+<section class="band hdr">
+  <div class="in">
+    <div>
+      <h2>Why HDR screenshots come out too bright</h2>
+      <p>With HDR on, the colors of a monitor go beyond the ordinary 0 to 255. The usual way of copying the screen cuts off everything above that limit, so whites swallow the details and colors turn neon.</p>
+      <p>On Windows, NitSnap reads the real HDR picture, asks the system how bright ordinary white is on that monitor, and converts the colors back. Brightness is measured in nits, hence the name.</p>
+    </div>
+    <div>
+      <div class="compare" id="compare">
+        <img src="en/hdr-nitsnap.png" width="940" height="530" loading="lazy" alt="A dashboard with correct colors, as NitSnap takes it">
+        <img class="over" src="en/hdr-blown.png" width="940" height="530" loading="lazy" alt="The same dashboard blown out: white areas without details, neon colors">
+        <i></i>
+        <input type="range" id="split" min="0" max="100" value="50" aria-label="Compare the blown-out screenshot with NitSnap">
+      </div>
+      <div class="ends"><span>Blown-out screenshot</span><span>NitSnap</span></div>
+      <span class="note">The left side is a simulation of the problem. Exact HDR colors are a feature of the Windows version.</span>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="features" style="padding-top:0">
+  <div class="in shows">
+    <div class="show">
+      <img src="en/window.png" width="1600" height="900" loading="lazy" alt="A window lights up under the mouse, everything around it is dark">
+      <div><h2>A whole window with one click</h2><p>Windows light up under the mouse, a click takes the one you want. Need the same place again? Press <kbd>R</kbd>.</p></div>
+    </div>
+    <div class="show">
+      <img src="en/spotlight.png" width="980" height="740" loading="lazy" alt="One bright place on a dark screenshot, with an arrow to it">
+      <div><h2>A spotlight on the main thing</h2><p>Everything around it gets dark. Arrows, shapes, marker, text, step numbers and emoji do the rest, and you can move or recolor them later.</p></div>
+    </div>
+    <div class="show">
+      <img src="en/text.png" width="620" height="360" loading="lazy" alt="A window with the text that NitSnap read from a picture">
+      <div><h2>Text and QR codes from the screen</h2><p>Select a picture and get its text, without the internet. The same button reads QR codes. A link opens only when you click it.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band more">
+  <div class="in">
+    <h2>Everything for a quick screenshot</h2>
+    <div class="lists">
+      <div><h3>Mark up</h3><ul>
+        <li>Pencil, line, arrow, six shapes, marker and text in 8 colors</li>
+        <li>Blur for emails, card numbers and faces</li>
+        <li>Step numbers for instructions, 30 emoji</li>
+        <li>Eraser and undo for every step</li>
+        <li>Color picker with the exact color code</li>
+      </ul></div>
+      <div><h3>Keep and share</h3><ul>
+        <li>Copied at once with <kbd>Ctrl</kbd>+<kbd>C</kbd></li>
+        <li>Saved into a folder for each day, if you like</li>
+        <li>PNG, JPEG and WebP, on Windows also BMP and TIFF</li>
+        <li>Pin a screenshot above all windows and resize it</li>
+        <li>The last 20 screenshots are one click away</li>
+      </ul></div>
+      <div><h3>Your way</h3><ul>
+        <li>Choose your own key for every action</li>
+        <li>One monitor or all of them in one picture</li>
+        <li>32 interface languages</li>
+        <li>Dark and light theme, any accent color</li>
+        <li>Light mode for slow computers</li>
+      </ul></div>
+    </div>
+  </div>
+</section>
+
+<section class="band night" id="download">
+  <div class="in">
+    <h2>Download NitSnap</h2>
+    <div class="os">
+      <div><h3>Windows 10 and 11</h3>
+        <ol><li>Run the installer and choose the language.</li><li>Press <kbd>Print Screen</kbd>.</li></ol>
+        <a class="btn" href="https://github.com/americal/NitSnap/releases/latest/download/NitSnapSetup.exe">Download the installer</a>
+        <p>64-bit, about 6 MB. NitSnap then updates itself, which you can turn off.</p></div>
+      <div><h3>macOS 13 or newer</h3>
+        <ol><li>Take the <code>.dmg</code> for an Apple chip or for Intel.</li><li>Drag NitSnap to Applications and allow screen recording.</li><li>Press <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>2</kbd>.</li></ol>
+        <a class="btn" href="https://github.com/americal/NitSnap/releases/latest">Choose the file</a>
+        <p><a href="https://github.com/americal/NitSnap#install-on-macos">Step by step for macOS</a></p></div>
+      <div><h3>Linux</h3>
+        <ol><li>Take the <code>.deb</code> for Ubuntu, Debian and Mint, or the <code>.tar.xz</code> for others.</li><li>Press <kbd>Print Screen</kbd>.</li></ol>
+        <a class="btn" href="https://github.com/americal/NitSnap/releases/latest">Choose the file</a>
+        <p><a href="https://github.com/americal/NitSnap#install-on-linux">Step by step for Linux and Wayland</a></p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="in two">
+    <div>
+      <h2>The keys to remember</h2>
+      <table class="keys">
+        <tr><td><kbd>Print Screen</kbd></td><td>Screenshot of an area or a window</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>Print Screen</kbd></td><td>Copy the whole monitor</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd></td><td>Copy and close</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>Save to a file</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>P</kbd></td><td>Pin to the screen</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd></td><td>Copy text or a QR code</td></tr>
+      </table>
+      <span class="note">Every key can be changed. On a Mac, use ⌘ instead of Ctrl inside the editor.</span>
+    </div>
+    <div class="ask">
+      <h2>Questions</h2>
+      <details open><summary>Is NitSnap really free?</summary><p>Yes. It is open source under the GNU GPL version 3, without ads, paid features or an account.</p></details>
+      <details><summary>Are my screenshots sent anywhere?</summary><p>No. Screenshots stay on your computer, and text is recognized there too. NitSnap goes online only to look for a new version and, on Windows, to download an extra recognition language when you ask for it.</p></details>
+      <details><summary>Why does Windows or macOS warn me?</summary><p>The installer has no paid signing certificate, so the system may not know it yet. You can compare its SHA-256 with the one on the release page, or build NitSnap yourself from the source code.</p></details>
+      <details><summary>Print Screen opens another program. What now?</summary><p>In Windows 11 turn off the Print Screen option in Settings, Accessibility, Keyboard. Or choose another key in the settings of NitSnap.</p></details>
+      <details><summary>Does it work on Wayland?</summary><p>Yes, with limits: you assign the screenshot key once in the system settings, and the one-click window and the mouse cursor are not available there.</p></details>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="night"><div class="in">
+  <span>© 2026–2027 Michael Shapar</span>
+  <a href="https://github.com/americal/NitSnap">Source code</a>
+  <a href="https://github.com/americal/NitSnap/releases">All versions</a>
+  <a href="https://github.com/americal/NitSnap/issues">Report a problem</a>
+  <a href="https://github.com/americal/NitSnap/blob/main/LICENSE">GNU GPL version 3</a>
+</div></footer>
+<script>
+{
+  const split = document.getElementById('split'), box = document.getElementById('compare');
+  const move = () => box.style.setProperty('--x', split.value + '%'); split.addEventListener('input', move); move();
+  const ua = navigator.userAgent, mac = /Macintosh/.test(ua) && navigator.maxTouchPoints < 2, linux = /Linux/.test(ua) && !/Android/.test(ua);
+  if (mac || linux) {
+    const get = document.getElementById('get'); get.textContent = 'Download for ' + (mac ? 'macOS' : 'Linux'); get.href = '#download';
+    document.getElementById('size').textContent = 'Free and open source, no account.';
+  }
+}
+</script>
+</body>
+</html>
