@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NitSnap: бесплатная программа для скриншотов в Windows, macOS и Linux</title>
+<meta name="description" content="NitSnap: маленькая бесплатная программа для скриншотов с открытым кодом. Выделите область или окно, рисуйте, размывайте, закрепляйте, копируйте текст и QR-коды. Точные цвета даже на HDR-мониторах.">
+<link rel="canonical" href="https://americal.github.io/NitSnap/ru/">
+<link rel="alternate" hreflang="en" href="https://americal.github.io/NitSnap/">
+<link rel="alternate" hreflang="ru" href="https://americal.github.io/NitSnap/ru/">
+<link rel="alternate" hreflang="x-default" href="https://americal.github.io/NitSnap/">
+<link rel="icon" href="../logo.png" type="image/png">
+<link rel="stylesheet" href="../style.css">
+<meta name="theme-color" content="#0f1631">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="NitSnap">
+<meta property="og:title" content="NitSnap: бесплатная программа для скриншотов в Windows, macOS и Linux">
+<meta property="og:description" content="Выделите, отметьте важное, скопируйте. Скриншоты, которые совпадают с экраном, даже в HDR.">
+<meta property="og:url" content="https://americal.github.io/NitSnap/ru/">
+<meta property="og:image" content="https://americal.github.io/NitSnap/ru/hero.png">
+<meta property="og:image:width" content="1600">
+<meta property="og:image:height" content="900">
+<meta property="og:locale" content="ru_RU">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "NitSnap",
+  "description": "Бесплатная программа для скриншотов с открытым кодом: рисование, размытие, закрепление на экране, распознавание текста и QR-кодов, точные цвета HDR в Windows.",
+  "inLanguage": "ru",
+  "url": "https://americal.github.io/NitSnap/ru/",
+  "image": "https://americal.github.io/NitSnap/logo.png",
+  "screenshot": "https://americal.github.io/NitSnap/ru/hero.png",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "Windows 10, Windows 11, macOS 13 или новее, Linux",
+  "downloadUrl": "https://github.com/americal/NitSnap/releases/latest",
+  "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+  "sameAs": "https://github.com/americal/NitSnap",
+  "author": { "@type": "Person", "name": "Michael Shapar" },
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">К содержанию</a>
+<div class="night">
+  <header>
+    <a class="brand" href="./"><img src="../logo.png" width="34" height="34" alt="">NitSnap</a>
+    <nav aria-label="Главное меню">
+      <a href="#features">Возможности</a>
+      <a href="#download">Скачать</a>
+      <a href="https://github.com/americal/NitSnap/blob/main/README.ru.md">GitHub</a>
+      <a href="../" hreflang="en" lang="en">English</a>
+    </nav>
+  </header>
+  <div class="hero">
+    <div class="in">
+      <h1>Скриншоты, которые совпадают с&nbsp;экраном, даже в&nbsp;HDR</h1>
+      <div><p>NitSnap это маленькая бесплатная программа для скриншотов в Windows, macOS и Linux. Нажмите клавишу, выделите область или щёлкните окно, при желании порисуйте сверху и скопируйте.</p>
+      <div class="get">
+        <a class="btn" id="get" href="https://github.com/americal/NitSnap/releases/latest/download/NitSnapSetup.exe">Скачать для Windows</a>
+        <a href="#download">Все системы</a>
+      </div>
+      <small id="size">Около 6 МБ, права администратора не нужны. Бесплатно, с открытым кодом и без аккаунта.</small></div>
+    </div>
+    <div class="stage"><img src="hero.png" width="1600" height="900" alt="Редактор NitSnap: выделенная область со стрелкой, рамкой, маркером, номерами шагов и размытым номером карты, под ней панель инструментов"></div>
+  </div>
+</div>
+
+<main id="main">
+<section class="band hdr">
+  <div class="in">
+    <div>
+      <h2>Почему скриншоты в HDR слишком яркие</h2>
+      <p>Когда включён HDR, цвета монитора выходят за обычные пределы от 0 до 255. Привычный способ копирования экрана просто обрезает всё, что выше, поэтому белый съедает детали, а цвета становятся неоновыми.</p>
+      <p>В Windows NitSnap берёт настоящую HDR-картинку, узнаёт у системы, насколько ярок обычный белый на этом мониторе, и пересчитывает цвета обратно. Яркость измеряют в нитах, отсюда и название.</p>
+    </div>
+    <div>
+      <div class="compare" id="compare">
+        <img src="hdr-nitsnap.png" width="940" height="530" loading="lazy" alt="Страница с графиком в правильных цветах, как её снимает NitSnap">
+        <img class="over" src="hdr-blown.png" width="940" height="530" loading="lazy" alt="Та же страница пересвечена: белое без деталей, неоновые цвета">
+        <i></i>
+        <input type="range" id="split" min="0" max="100" value="50" aria-label="Сравнить пересвеченный снимок и NitSnap">
+      </div>
+      <div class="ends"><span>Пересвеченный снимок</span><span>NitSnap</span></div>
+      <span class="note">Слева имитация проблемы. Точные цвета HDR есть только в версии для Windows.</span>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="features" style="padding-top:0">
+  <div class="in shows">
+    <div class="show">
+      <img src="window.png" width="1600" height="900" loading="lazy" alt="Окно под мышкой подсвечено, всё вокруг тёмное">
+      <div><h2>Окно целиком одним щелчком</h2><p>Окна подсвечиваются под мышкой, щелчок берёт нужное. Снова то же место? Нажмите <kbd>R</kbd>.</p></div>
+    </div>
+    <div class="show">
+      <img src="spotlight.png" width="980" height="740" loading="lazy" alt="Одно светлое место на затемнённом снимке и стрелка к нему">
+      <div><h2>Прожектор на главное</h2><p>Всё вокруг затемняется. Остальное сделают стрелки, фигуры, маркер, текст, номера шагов и эмодзи, и всё это можно потом подвинуть или перекрасить.</p></div>
+    </div>
+    <div class="show">
+      <img src="text.png" width="620" height="360" loading="lazy" alt="Окно с текстом, который NitSnap прочитала с картинки">
+      <div><h2>Текст и QR-коды прямо с экрана</h2><p>Выделите картинку и получите её текст, без интернета. Та же кнопка читает QR-коды. Ссылка открывается, только если вы нажмёте.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band more">
+  <div class="in">
+    <h2>Всё для быстрого снимка</h2>
+    <div class="lists">
+      <div><h3>Отметить</h3><ul>
+        <li>Карандаш, линия, стрелка, шесть фигур, маркер и текст, 8 цветов</li>
+        <li>Размытие для почты, номеров карт и лиц</li>
+        <li>Номера шагов для инструкций, 30 эмодзи</li>
+        <li>Ластик и отмена каждого шага</li>
+        <li>Пипетка с точным кодом цвета</li>
+      </ul></div>
+      <div><h3>Сохранить и отправить</h3><ul>
+        <li>Сразу в буфер по <kbd>Ctrl</kbd>+<kbd>C</kbd></li>
+        <li>По желанию в папку для каждого дня</li>
+        <li>PNG, JPEG и WebP, в Windows ещё BMP и TIFF</li>
+        <li>Снимок можно закрепить поверх окон и растянуть</li>
+        <li>Последние 20 снимков всегда под рукой</li>
+      </ul></div>
+      <div><h3>Под себя</h3><ul>
+        <li>Своя клавиша для каждого действия</li>
+        <li>Один монитор или все одной картинкой</li>
+        <li>32 языка интерфейса</li>
+        <li>Тёмная и светлая тема, любой цвет кнопок</li>
+        <li>Облегчённый режим для слабых компьютеров</li>
+      </ul></div>
+    </div>
+  </div>
+</section>
+
+<section class="band night" id="download">
+  <div class="in">
+    <h2>Скачать NitSnap</h2>
+    <div class="os">
+      <div><h3>Windows 10 и 11</h3>
+        <ol><li>Запустите установщик и выберите язык.</li><li>Нажмите <kbd>Print Screen</kbd>.</li></ol>
+        <a class="btn" href="https://github.com/americal/NitSnap/releases/latest/download/NitSnapSetup.exe">Скачать установщик</a>
+        <p>64-разрядная, около 6 МБ. Дальше NitSnap обновляется сама, это можно отключить.</p></div>
+      <div><h3>macOS 13 или новее</h3>
+        <ol><li>Возьмите файл <code>.dmg</code> для чипа Apple или для Intel.</li><li>Перетащите NitSnap в «Программы» и разрешите запись экрана.</li><li>Нажмите <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>2</kbd>.</li></ol>
+        <a class="btn" href="https://github.com/americal/NitSnap/releases/latest">Выбрать файл</a>
+        <p><a href="https://github.com/americal/NitSnap/blob/main/README.ru.md#установка-на-macos">Подробно для macOS</a></p></div>
+      <div><h3>Linux</h3>
+        <ol><li>Возьмите <code>.deb</code> для Ubuntu, Debian и Mint или <code>.tar.xz</code> для остальных.</li><li>Нажмите <kbd>Print Screen</kbd>.</li></ol>
+        <a class="btn" href="https://github.com/americal/NitSnap/releases/latest">Выбрать файл</a>
+        <p><a href="https://github.com/americal/NitSnap/blob/main/README.ru.md#установка-на-linux">Подробно для Linux и Wayland</a></p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="in two">
+    <div>
+      <h2>Главные клавиши</h2>
+      <table class="keys">
+        <tr><td><kbd>Print Screen</kbd></td><td>Снимок области или окна</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>Print Screen</kbd></td><td>Скопировать весь экран</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd></td><td>Скопировать и закрыть</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>Сохранить в файл</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>P</kbd></td><td>Закрепить на экране</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd></td><td>Прочитать текст или QR-код</td></tr>
+      </table>
+      <span class="note">Любую клавишу можно сменить. На Mac в редакторе вместо Ctrl используйте ⌘.</span>
+    </div>
+    <div class="ask">
+      <h2>Вопросы</h2>
+      <details open><summary>NitSnap правда бесплатная?</summary><p>Да. Это программа с открытым кодом под лицензией GNU GPL версии 3, без рекламы, платных функций и аккаунта.</p></details>
+      <details><summary>Мои снимки куда-нибудь отправляются?</summary><p>Нет. Снимки остаются на вашем компьютере, и текст распознаётся там же. В интернет NitSnap выходит, только чтобы узнать о новой версии, а в Windows ещё и чтобы скачать дополнительный язык распознавания, когда вы об этом попросите.</p></details>
+      <details><summary>Почему Windows или macOS предупреждает о программе?</summary><p>У установщика нет платной цифровой подписи, поэтому система может его пока не знать. Можно сверить SHA-256 файла с тем, что указан на странице выпуска, или собрать NitSnap самостоятельно из исходного кода.</p></details>
+      <details><summary>Print Screen открывает другую программу. Что делать?</summary><p>В Windows 11 отключите захват экрана клавишей Print Screen: Параметры, Специальные возможности, Клавиатура. Или выберите другую клавишу в настройках NitSnap.</p></details>
+      <details><summary>Работает ли она в Wayland?</summary><p>Да, но с ограничениями: клавишу снимка нужно один раз назначить в настройках системы, а снимок окна одним щелчком и курсор мыши там недоступны.</p></details>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="night"><div class="in">
+  <span>© 2026–2027 Michael Shapar</span>
+  <a href="https://github.com/americal/NitSnap">Исходный код</a>
+  <a href="https://github.com/americal/NitSnap/releases">Все версии</a>
+  <a href="https://github.com/americal/NitSnap/issues">Сообщить о проблеме</a>
+  <a href="https://github.com/americal/NitSnap/blob/main/LICENSE">GNU GPL версии 3</a>
+</div></footer>
+<script>
+{
+  const split = document.getElementById('split'), box = document.getElementById('compare');
+  const move = () => box.style.setProperty('--x', split.value + '%'); split.addEventListener('input', move); move();
+  const ua = navigator.userAgent, mac = /Macintosh/.test(ua) && navigator.maxTouchPoints < 2, linux = /Linux/.test(ua) && !/Android/.test(ua);
+  if (mac || linux) {
+    const get = document.getElementById('get'); get.textContent = 'Скачать для ' + (mac ? 'macOS' : 'Linux'); get.href = '#download';
+    document.getElementById('size').textContent = 'Бесплатно, с открытым кодом и без аккаунта.';
+  }
+}
+</script>
+</body>
+</html>
