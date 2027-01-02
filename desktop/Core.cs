@@ -117,6 +117,7 @@ class Settings
     }
     public void Save()
     {
+        if (UiTest.Active) return; // tests never touch the settings of the person at the computer
         try { lock (gate) { App.Private(App.DataDir); File.WriteAllText(FilePath + ".new", JsonSerializer.Serialize(this)); File.Move(FilePath + ".new", FilePath, true); } } // never half a file
         catch (Exception ex) { App.Log("settings: " + ex.Message); }
     }

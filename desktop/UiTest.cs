@@ -7,9 +7,11 @@ namespace NitSnap;
 /// nitsnap --uitest DIR: drives the editor without a real mouse, then checks the result and saves pictures.
 static class UiTest
 {
+    public static bool Active { get; private set; }
+
     public static int Run(string dir)
     {
-        Directory.CreateDirectory(dir);
+        Active = true; Directory.CreateDirectory(dir);
         var log = new StringBuilder(); bool ok = true;
         void Expect(string what, object got, object want) { bool same = Equals(got, want); ok &= same; log.AppendLine($"{(same ? "ok  " : "FAIL")} {what}: {got}{(same ? "" : $" (expected {want})")}"); }
         try
