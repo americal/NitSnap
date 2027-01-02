@@ -61,6 +61,7 @@ echo "== own keys"
 "$exe" --quit; sleep 2
 if kill -0 $pid 2>/dev/null; then echo "FAIL it does not quit"; bad=1; kill $pid; else echo "ok   it quits"; fi
 
+grep -q Exception "$data/log.txt" && { echo "FAIL there is an exception in the log"; bad=1; }
 echo "== log"; cat "$data/log.txt"; head -20 "$res/app.log"; cp "$data/log.txt" "$res/log.txt"
 for f in "$res"/*.png "$res"/ui/*2x.png; do sips -Z 1600 "$f" >/dev/null 2>&1; done
 [ $bad = 0 ] && echo "RESULT: PASS" || echo "RESULT: FAIL"

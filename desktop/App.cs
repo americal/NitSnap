@@ -314,7 +314,11 @@ class App : Application
         Add(L.T("Check for updates", "Проверить обновления"), () => LookForUpdate(true));
         Add(L.T("About NitSnap", "О программе"), () => new AboutWindow().Show());
         Add(L.T("Quit NitSnap", "Выйти из NitSnap"), Quit);
-        tray.Menu = m;
+        if (OperatingSystem.IsMacOS() && tray.Menu is { } old) // Avalonia refuses a second menu there: the first one gets the new items
+        {
+            var items = m.Items.ToArray(); m.Items.Clear(); old.Items.Clear(); foreach (var i in items) old.Items.Add(i);
+        }
+        else tray.Menu = m;
         tray.ToolTipText = "NitSnap";
     }
 
