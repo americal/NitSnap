@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  English · <a href="README.ru.md">Русский</a>
+  English · <a href="README.ru.md">Русский</a> · <a href="https://americal.github.io/NitSnap/">Website</a>
 </p>
 
 ![A selected area with an arrow, a frame, a highlighted line, numbered steps and a blurred card number](docs/en/hero.png)
@@ -241,7 +241,7 @@ The macOS and Linux version needs only the .NET SDK 10 (and Xcode tools on a Mac
 | `lang` | Translations of the interface, used by all versions |
 | `ocr` | Builds Tesseract for Windows from its source code and gets the built-in languages |
 | `setup`, `uninstall` | The Windows installer and the program that removes NitSnap |
-| `docs` | Pictures for this page, drawn by the program itself with `NitSnap.exe --docs <folder> en` |
+| `docs` | The [website](https://americal.github.io/NitSnap/) and the pictures for it and for this page, drawn by the program itself with `NitSnap.exe --docs <folder> en` |
 
 These commands are only in the version with the tests: `.\build.ps1 -Tests` puts it into `test`. `NitSnap.exe --selftest <folder>` briefly shows a color pattern on every monitor and checks that the screenshot has the same colors. `NitSnap.exe --bench <folder>` measures how fast the editor draws.
 
